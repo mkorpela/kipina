@@ -1,0 +1,168 @@
+/// The WebAssembly exports. The page holds a game by its handle, calls `kip_tick` sixty times a
+/// second and draws what `kip_read` writes.
+namespace kipina
+
+@export("kip_new")
+pub fn kip_new(sturdy: u32, seed: u32) -> u64 { std.hot.box_new<Game>(Game.new(sturdy != 0, seed.to_u64())) }
+
+/// Rebuild a game from the eight numbers of a save. Answers 0 if they make no sense.
+@export("kip_load")
+pub fn kip_load(save: [u32], seed: u32) -> u64 {
+    if Game.load(save, seed.to_u64()) is .Some(g) { std.hot.box_new<Game>(g) } else { 0 }
+}
+
+@export("kip_free")
+pub fn kip_free(game: u64) -> u32 { if std.hot.try_box_drop<Game>(game) { 1 } else { 0 } }
+
+@export("kip_tick")
+pub fn kip_tick(game: u64, input: u32) {
+    let .Some(g) = std.hot.try_box_take<Game>(game) else { return }
+    g.tick(input)
+    let _ = std.hot.try_box_put<Game>(game, move g)
+}
+
+@export("kip_save")
+pub fn kip_save(game: u64, mut out: [u32]) -> u32 {
+    let .Some(g) = std.hot.try_box_take<Game>(game) else { return 0 }
+    let save = g.save()
+    let ok = out.len() >= SAVE_LEN
+    if ok { for i in 0..SAVE_LEN { out[i] = save[i] } }
+    let _ = std.hot.try_box_put<Game>(game, move g)
+    if ok { 1 } else { 0 }
+}
+
+/// Collects numbers for the page and drops any that do not fit.
+struct Sheet { at: u64 }
+
+@inline
+priv fn Sheet.put(mut s: Sheet, mut out: [f32], v: f32) {
+    if s.at < out.len() { out[s.at] = v }
+    s.at += 1
+}
+
+@inline
+priv fn Sheet.flag(mut s: Sheet, mut out: [f32], v: bool) { s.put(mut out, if v { 1.0 } else { 0.0 }) }
+
+pub const HEAD: u64 = 40
+pub const FOE_LEN: u64 = 10
+pub const SHOT_LEN: u64 = 5
+pub const EVENT_LEN: u64 = 4
+
+/// Write the frame: 40 numbers about the player and the game, then foes, shots and events.
+/// `web/game.js` names every slot. Answers how many numbers there were.
+@export("kip_read")
+pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
+    let .Some(g) = std.hot.try_box_take<Game>(game) else { return 0 }
+    let s = Sheet { at: 0 }
+    let b = g.body
+    s.put(mut out, b.x)
+    s.put(mut out, b.y)
+    s.put(mut out, b.vx)
+    s.put(mut out, b.vy)
+    s.put(mut out, b.face)
+    s.flag(mut out, b.grounded)
+    s.put(mut out, if b.sliding { b.wall } else { 0.0 })
+    s.put(mut out, b.dash.to_f32())
+    s.put(mut out, g.strike.to_f32())
+    s.put(mut out, g.aim.to_f32())
+    s.put(mut out, g.mercy.to_f32())
+    s.put(mut out, g.hp.to_f32())
+    s.put(mut out, g.max_hp().to_f32())
+    s.put(mut out, g.charge.to_f32())
+    s.put(mut out, g.mending.to_f32())
+    s.put(mut out, g.abilities.to_f32())
+    s.put(mut out, g.taken.to_f32())
+    s.put(mut out, g.room.to_f32())
+    s.put(mut out, g.seen.to_f32())
+    s.put(mut out, g.cam_x)
+    s.put(mut out, g.cam_y)
+    s.put(mut out, g.frames.to_f32())
+    s.put(mut out, g.deaths.to_f32())
+    s.put(mut out, g.dead.to_f32())
+    s.put(mut out, g.spiked.to_f32())
+    s.flag(mut out, g.fighting)
+    s.flag(mut out, g.freed)
+    s.flag(mut out, g.done)
+    s.put(mut out, g.freeze.to_f32())
+    s.flag(mut out, g.resting)
+    s.put(mut out, g.foes.len().to_f32())
+    s.put(mut out, g.shots.len().to_f32())
+    s.put(mut out, g.events.len().to_f32())
+    s.flag(mut out, g.sturdy)
+    s.flag(mut out, b.dash_ready)
+    s.flag(mut out, b.flare_ready)
+    s.at = HEAD
+    for f in g.foes {
+        s.put(mut out, f.kind.to_f32())
+        s.put(mut out, f.x)
+        s.put(mut out, f.y)
+        s.put(mut out, f.vx)
+        s.put(mut out, f.vy)
+        s.put(mut out, f.face)
+        s.put(mut out, f.hp.to_f32())
+        s.put(mut out, f.state.to_f32())
+        s.put(mut out, f.clock.to_f32())
+        s.put(mut out, f.hurt.to_f32())
+    }
+    for shot in g.shots {
+        s.put(mut out, shot.x)
+        s.put(mut out, shot.y)
+        s.put(mut out, shot.vx)
+        s.put(mut out, shot.vy)
+        s.flag(mut out, shot.wave)
+    }
+    for e in g.events {
+        s.put(mut out, e.what.to_f32())
+        s.put(mut out, e.x)
+        s.put(mut out, e.y)
+        s.put(mut out, e.value.to_f32())
+    }
+    let _ = std.hot.try_box_put<Game>(game, move g)
+    s.at.to_u32()
+}
+
+/// Write the ship's tiles, row by row. Answers how many there are.
+@export("kip_tiles")
+pub fn kip_tiles(mut out: [u8]) -> u32 {
+    let w = World.new()
+    if out.len() < w.tiles.len() { return 0 }
+    for i in 0..w.tiles.len() { out[i] = w.tiles[i] }
+    w.tiles.len().to_u32()
+}
+
+/// Write the finds and then the pods as letter, column and row. Answers how many there are.
+@export("kip_marks")
+pub fn kip_marks(mut out: [u8]) -> u32 {
+    let g = Game.new(false, 1)
+    let n: u64 = 0
+    for list in 0..2u64 {
+        for m in (if list == 0 { g.finds.view_of() } else { g.pods.view_of() }) {
+            if n * 3 + 2 < out.len() {
+                out[n * 3] = m.what
+                out[n * 3 + 1] = m.col.to_u8()
+                out[n * 3 + 2] = m.row.to_u8()
+            }
+            n += 1
+        }
+    }
+    n.to_u32()
+}
+
+/// The build's entry. It reaches every export so that none is dropped as unused.
+@export("kip_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x4b49_5049 {
+        let sheet: [f32; 40] = [0.0; 40]
+        let save: [u32; 8] = [0; 8]
+        let bytes: [u8; 8] = [0; 8]
+        let game = kip_new(0, 1)
+        kip_tick(game, 0)
+        let _ = kip_read(game, mut sheet)
+        let _ = kip_save(game, mut save)
+        let _ = kip_load(save, 1)
+        let _ = kip_free(game)
+        let _ = kip_tiles(mut bytes)
+        let _ = kip_marks(mut bytes)
+    }
+    flag
+}

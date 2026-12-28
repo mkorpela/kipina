@@ -1,0 +1,587 @@
+/// The whole game, one frame at a time: fighting, picking things up, resting, dying and saving.
+namespace kipina
+
+pub const VIEW_W: f32 = 400.0
+pub const VIEW_H: f32 = 225.0
+
+/// What happened this frame, for the page to draw and sound out.
+pub const JUMPED: u8 = 1
+pub const KICKED: u8 = 2
+pub const FLARED: u8 = 3
+pub const DASHED: u8 = 4
+pub const LANDED: u8 = 5
+pub const SWUNG: u8 = 6
+pub const STRUCK: u8 = 7
+pub const BEAT: u8 = 8
+pub const HURT: u8 = 9
+pub const SPIKED: u8 = 10
+pub const DIED: u8 = 11
+pub const WOKE: u8 = 12
+pub const TOOK: u8 = 13
+pub const RESTED: u8 = 14
+pub const MENDED: u8 = 15
+pub const FIRED: u8 = 16
+pub const PARRIED: u8 = 17
+pub const FIGHT: u8 = 18
+pub const SLAMMED: u8 = 19
+pub const ENRAGED: u8 = 20
+pub const FREED: u8 = 21
+pub const ENTERED: u8 = 22
+pub const BOUNCED: u8 = 23
+pub const WARNED: u8 = 24
+pub const DAWN: u8 = 25
+
+@derive(Copy)
+pub struct Event {
+    what: u8
+    x: f32
+    y: f32
+    value: u32
+}
+
+const START_HP: u8 = 4
+const STURDY_HP: u8 = 7
+const CHARGE_MAX: u8 = 9
+const MEND_COST: u8 = 3
+const MEND_FRAMES: u8 = 42
+const STRIKE_FRAMES: u8 = 13
+/// The claws are out while the strike timer is above this.
+const STRIKE_ENDS: u8 = 5
+const STRIKE_REST: u8 = 21
+const MERCY: u8 = 80
+const DEATH_FRAMES: u8 = 80
+const SPIKE_FRAMES: u8 = 26
+
+pub const AHEAD: u8 = 0
+pub const ABOVE: u8 = 1
+pub const BELOW: u8 = 2
+
+pub struct Game {
+    world: World
+    body: Body
+    foes: Vec<Foe>
+    shots: Vec<Shot>
+    events: Vec<Event>
+    abilities: u32
+    /// Things lying around, and one bit each for the ones already taken.
+    finds: Vec<Mark>
+    taken: u32
+    pods: Vec<Mark>
+    /// Where to wake up: an index into `pods`, or the start of the game if there is no such pod.
+    pod: u64
+    resting: bool
+    sturdy: bool
+    hp: u8
+    charge: u8
+    mending: u8
+    strike: u8
+    strike_rest: u8
+    strike_wish: u8
+    aim: u8
+    swing: u32
+    mercy: u8
+    /// Frames of stillness after a solid hit.
+    freeze: u8
+    /// Frames until waking up after death, or until being put back after spikes.
+    dead: u8
+    spiked: u8
+    safe_x: f32
+    safe_y: f32
+    room: u64
+    /// One bit for each room visited.
+    seen: u32
+    cam_x: f32
+    cam_y: f32
+    frames: u32
+    deaths: u32
+    fighting: bool
+    freed: bool
+    done: bool
+    rng: u64
+}
+
+/// xorshift64*, high half.
+@inline
+@overflow(wrap)
+pub fn random(mut state: u64) -> u32 {
+    state = state ^ (state >> 12)
+    state = state ^ (state << 25)
+    state = state ^ (state >> 27)
+    ((state * 0x2545_f491_4f6c_dd1d) >> 32).to_u32()
+}
+
+pub fn Game.new(sturdy: bool, seed: u64) -> Game {
+    let world = World.new()
+    let finds: Vec<Mark> = []
+    let pods: Vec<Mark> = []
+    for m in world.marks {
+        match m.what {
+            '1' | '2' | '3' | '*' | '+' => finds.push(m),
+            'S' => pods.push(m),
+            _ => {}
+        }
+    }
+    let g = Game {
+        world,
+        body: Body.new(0.0, 0.0),
+        foes: [],
+        shots: [],
+        events: [],
+        abilities: 0,
+        finds,
+        taken: 0,
+        pods,
+        pod: 999,
+        resting: false,
+        sturdy,
+        hp: 1,
+        charge: 0,
+        mending: 0,
+        strike: 0,
+        strike_rest: 0,
+        strike_wish: 0,
+        aim: AHEAD,
+        swing: 0,
+        mercy: 0,
+        freeze: 0,
+        dead: 0,
+        spiked: 0,
+        safe_x: 0.0,
+        safe_y: 0.0,
+        room: 0,
+        seen: 0,
+        cam_x: 0.0,
+        cam_y: 0.0,
+        frames: 0,
+        deaths: 0,
+        fighting: false,
+        freed: false,
+        done: false,
+        rng: seed | 1,
+    }
+    g.wake()
+    g
+}
+
+pub fn Game.max_hp(g: Game) -> u8 {
+    let max = if g.sturdy { STURDY_HP } else { START_HP }
+    for i in 0..g.finds.len() {
+        if g.finds[i].what == '+' && g.taken & (1u32 << i.to_u32()) != 0 { max += 1 }
+    }
+    max
+}
+
+priv fn Game.say(mut g: Game, what: u8, value: u32) {
+    let (x, y) = g.middle()
+    g.events.push(Event { what, x, y, value })
+}
+
+pub fn Game.middle(g: Game) -> (f32, f32) { (g.body.x + BODY_W * 0.5, g.body.y + BODY_H * 0.5) }
+
+/// Put every foe back in its place. Foes in room `except` are left as they are.
+priv fn Game.restock(mut g: Game, except: u64) {
+    let kept: Vec<Foe> = []
+    for f in g.foes { if room_at(f.home_x, f.home_y) == except { kept.push(f) } }
+    for m in g.world.marks {
+        if Foe.from_mark(m) is .Some(f) {
+            let room = room_at(f.home_x, f.home_y)
+            if room != except && !(f.kind == WARDEN && g.freed) { kept.push(f) }
+        }
+    }
+    g.foes = kept
+}
+
+/// Wake up at the last pod, whole again, with the ship's machines back in place.
+pub fn Game.wake(mut g: Game) {
+    let at = Mark { what: 'P', col: 1, row: 1 }
+    if g.pod < g.pods.len() {
+        at = g.pods[g.pod]
+    } else {
+        for m in g.world.marks { if m.what == 'P' { at = m } }
+    }
+    g.body = Body.new(at.col.to_f32() * TILE + 3.0, at.row.to_f32() * TILE + 2.0)
+    g.safe_x = g.body.x
+    g.safe_y = g.body.y
+    g.hp = g.max_hp()
+    g.dead = 0
+    g.spiked = 0
+    g.strike = 0
+    g.mending = 0
+    g.mercy = 40
+    g.freeze = 0
+    g.shots.clear()
+    g.fighting = false
+    g.world.shut = false
+    g.resting = true
+    g.restock(999)
+    let (x, y) = g.middle()
+    g.room = room_at(x, y)
+    g.seen |= 1u32 << g.room.to_u32()
+    g.aim_camera(1.0)
+    g.say(WOKE, 0)
+}
+
+/// Ease the camera toward the player, looking a little ahead, without leaving the room.
+priv fn Game.aim_camera(mut g: Game, ease: f32) {
+    let r = ROOMS[g.room]
+    let left = (r.col * SCREEN_W).to_f32() * TILE
+    let top = (r.row * SCREEN_H).to_f32() * TILE
+    let right = left + (r.wide * SCREEN_W).to_f32() * TILE
+    let bottom = top + (r.high * SCREEN_H).to_f32() * TILE
+    let (x, y) = g.middle()
+    let goal_x = std.num.clamp(x + g.body.face * 22.0 - VIEW_W * 0.5, left, right - VIEW_W)
+    let goal_y = std.num.clamp(y - 14.0 - VIEW_H * 0.5, top, bottom - VIEW_H)
+    g.cam_x += (goal_x - g.cam_x) * ease
+    g.cam_y += (goal_y - g.cam_y) * ease
+}
+
+@inline
+priv fn overlap(ax: f32, ay: f32, aw: f32, ah: f32, bx: f32, by: f32, bw: f32, bh: f32) -> bool {
+    ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah
+}
+
+/// Advance one sixtieth of a second with these buttons held.
+pub fn Game.tick(mut g: Game, input: u32) {
+    g.events.clear()
+    if g.dead > 0 {
+        g.dead -= 1
+        if g.dead == 0 { g.wake() }
+        return
+    }
+    if g.spiked > 0 {
+        g.spiked -= 1
+        if g.spiked == 0 {
+            g.body = Body.new(g.safe_x, g.safe_y)
+            g.body.held = input
+            g.mercy = MERCY
+        }
+        g.aim_camera(0.12)
+        return
+    }
+    let pressed = input & (0xffff ^ g.body.held)
+    // A strike pressed during the short stillness of a hit still counts.
+    if pressed & STRIKE != 0 { g.strike_wish = 7 }
+    if g.freeze > 0 {
+        g.freeze -= 1
+        return
+    }
+    if !g.done { g.frames += 1 }
+    g.mercy = tick(g.mercy)
+
+    g.move_body(input)
+    g.swing_claws(input)
+    g.run_foes()
+    g.run_shots()
+    g.settle_contact()
+    g.pick_up()
+    g.rest()
+    g.change_room()
+    g.aim_camera(0.12)
+}
+
+priv fn Game.move_body(mut g: Game, input: u32) {
+    let still = input & MEND != 0 && g.body.grounded && g.charge >= MEND_COST && g.hp < g.max_hp() && g.strike == 0
+    if still {
+        g.mending += 1
+        if g.mending >= MEND_FRAMES {
+            g.mending = 0
+            g.hp += 1
+            g.charge -= MEND_COST
+            g.say(MENDED, 0)
+        }
+    } else {
+        g.mending = 0
+    }
+    let did = g.body.step(g.world, if still { 0 } else { input }, g.abilities)
+    g.body.held = input
+    match did {
+        .Nothing => {}
+        .Jumped => g.say(JUMPED, 0),
+        .Kicked => g.say(KICKED, 0),
+        .Flared => g.say(FLARED, 0),
+        .Dashed => g.say(DASHED, 0),
+        .Landed => g.say(LANDED, 0),
+    }
+
+    if g.body.on_spikes(g.world) {
+        g.say(SPIKED, 0)
+        g.hp -= 1
+        if g.hp == 0 { g.die() } else { g.spiked = SPIKE_FRAMES }
+        return
+    }
+    if g.body.grounded { g.remember_safe_ground() }
+}
+
+/// Remember solid ground well away from any edge or spikes, to come back to after spikes.
+priv fn Game.remember_safe_ground(mut g: Game) {
+    let row = cell(g.body.y + BODY_H + 2.0)
+    for col in cell(g.body.x) - 1..cell(g.body.x + BODY_W) + 2 {
+        let tile = g.world.tile(col, row)
+        if tile != HULL && tile != SLICK { return }
+    }
+    g.safe_x = g.body.x
+    g.safe_y = g.body.y
+}
+
+priv fn Game.swing_claws(mut g: Game, input: u32) {
+    g.strike = tick(g.strike)
+    g.strike_rest = tick(g.strike_rest)
+    g.strike_wish = tick(g.strike_wish)
+    if g.strike_wish > 0 && g.strike_rest == 0 && g.body.dash == 0 && g.mending == 0 && g.spiked == 0 {
+        g.strike_wish = 0
+        g.strike = STRIKE_FRAMES
+        g.strike_rest = STRIKE_REST
+        g.swing += 1
+        g.aim = if input & UP != 0 { ABOVE } else if input & DOWN != 0 && !g.body.grounded { BELOW } else { AHEAD }
+        g.say(SWUNG, g.aim.to_u32())
+    }
+    if g.strike <= STRIKE_ENDS { return }
+
+    let (x, y, wide, high) = g.reach()
+    let landed = false
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.hp == 0 || f.swing == g.swing || f.state == KNEEL || f.state == WATCH { continue }
+        let (fw, fh) = f.size()
+        if !overlap(x, y, wide, high, f.x, f.y, fw, fh) { continue }
+        landed = true
+        f.swing = g.swing
+        f.hp -= 1
+        f.hurt = 12
+        let at_x = f.x + fw * 0.5
+        let at_y = f.y + fh * 0.5
+        if f.kind == WISP {
+            f.vx = if g.aim == AHEAD { g.body.face * 2.6 } else { 0.0 }
+            f.vy = if g.aim == ABOVE { -2.4 } else if g.aim == BELOW { 2.4 } else { -0.6 }
+        }
+        if f.kind == WARDEN && f.hp == WARDEN_HP / 2 { g.events.push(Event { what: ENRAGED, x: at_x, y: at_y, value: 0 }) }
+        g.events.push(Event { what: STRUCK, x: at_x, y: at_y, value: f.kind.to_u32() })
+        g.charge = std.num.min(g.charge + 1, CHARGE_MAX)
+        g.freeze = 4
+        if f.hp == 0 {
+            if f.kind == WARDEN {
+                f.hp = 1
+                f.state = KNEEL
+                f.clock = 0
+                f.vx = 0.0
+                g.freed = true
+                g.fighting = false
+                g.world.shut = false
+                g.freeze = 40
+                g.shots.clear()
+                g.events.push(Event { what: FREED, x: at_x, y: at_y, value: 0 })
+            } else {
+                g.freeze = 6
+                g.events.push(Event { what: BEAT, x: at_x, y: at_y, value: f.kind.to_u32() })
+            }
+        }
+        g.foes[i] = f
+    }
+    for i in 0..g.shots.len() {
+        let s = g.shots[i]
+        if s.wave || s.life == 0 || !overlap(x, y, wide, high, s.x, s.y, SHOT_SIZE, SHOT_SIZE) { continue }
+        g.shots[i].life = 0
+        landed = true
+        g.events.push(Event { what: PARRIED, x: s.x, y: s.y, value: 0 })
+    }
+    if !landed { return }
+    if g.aim == BELOW {
+        g.body.vy = -5.0
+        g.body.spring = 16
+        g.body.dash_ready = true
+        g.body.flare_ready = true
+        g.say(BOUNCED, 0)
+    } else if g.aim == AHEAD {
+        g.body.vx = -g.body.face * 1.8
+    }
+}
+
+/// The box the claws sweep, as x, y, width and height.
+pub fn Game.reach(g: Game) -> (f32, f32, f32, f32) {
+    let b = g.body
+    match g.aim {
+        ABOVE => (b.x - 9.0, b.y - 25.0, 28.0, 28.0),
+        BELOW => (b.x - 9.0, b.y + BODY_H - 3.0, 28.0, 26.0),
+        _ => (if b.face > 0.0 { b.x + BODY_W - 3.0 } else { b.x + 3.0 - 30.0 }, b.y - 6.0, 30.0, 25.0),
+    }
+}
+
+priv fn Game.run_foes(mut g: Game) {
+    if !g.fighting && !g.freed && g.room == ARENA_ROOM {
+        let gate = (ROOMS[ARENA_ROOM].col * SCREEN_W).to_f32() * TILE
+        if g.body.x > gate + 5.0 * TILE {
+            g.fighting = true
+            g.world.shut = true
+            for i in 0..g.foes.len() {
+                if g.foes[i].kind == WARDEN {
+                    g.foes[i].state = WANDER
+                    g.foes[i].clock = 0
+                }
+            }
+            g.say(FIGHT, 0)
+        }
+    }
+    let (px, py) = g.middle()
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.hp == 0 || room_at(f.home_x, f.home_y) != g.room { continue }
+        f.step(g.world, px, py, mut g.shots, mut g.events, mut g.rng)
+        g.foes[i] = f
+    }
+}
+
+priv fn Game.run_shots(mut g: Game) {
+    for i in 0..g.shots.len() {
+        let s = g.shots[i]
+        if s.life == 0 { continue }
+        s.x += s.vx
+        s.y += s.vy
+        s.life -= 1
+        if g.world.blocked(s.x + 2.0, s.y + 2.0, SHOT_SIZE - 4.0, SHOT_SIZE - 4.0, false) { s.life = 0 }
+        g.shots[i] = s
+    }
+    g.shots.retain { s => s.life > 0 }
+}
+
+priv fn Game.settle_contact(mut g: Game) {
+    // Dashing passes through trouble.
+    if g.mercy > 0 || g.body.dash > 0 || g.spiked > 0 || g.dead > 0 { return }
+    let x = g.body.x + 1.0
+    let y = g.body.y + 2.0
+    for f in g.foes {
+        if f.hp == 0 || f.state == KNEEL || f.state == WATCH { continue }
+        let (fw, fh) = f.size()
+        if overlap(x, y, BODY_W - 2.0, BODY_H - 3.0, f.x + 2.0, f.y + 2.0, fw - 4.0, fh - 3.0) {
+            g.take_hit(f.x + fw * 0.5)
+            return
+        }
+    }
+    for i in 0..g.shots.len() {
+        let s = g.shots[i]
+        if overlap(x, y, BODY_W - 2.0, BODY_H - 3.0, s.x + 1.0, s.y + 1.0, SHOT_SIZE - 2.0, SHOT_SIZE + 2.0) {
+            if !s.wave { g.shots[i].life = 0 }
+            g.take_hit(s.x - s.vx * 4.0)
+            return
+        }
+    }
+}
+
+priv fn Game.take_hit(mut g: Game, from_x: f32) {
+    let (x, _) = g.middle()
+    g.hp -= 1
+    g.say(HURT, 0)
+    g.mending = 0
+    if g.hp == 0 {
+        g.die()
+        return
+    }
+    g.mercy = MERCY
+    g.freeze = 7
+    g.body.vx = if x < from_x { -2.8 } else { 2.8 }
+    g.body.vy = -3.2
+    g.body.spring = 10
+    g.body.lock = 12
+}
+
+priv fn Game.die(mut g: Game) {
+    g.deaths += 1
+    g.dead = DEATH_FRAMES
+    g.say(DIED, 0)
+}
+
+/// Middle of the tile a mark stands in.
+priv fn Mark.middle(m: Mark) -> (f32, f32) { (m.col.to_f32() * TILE + 8.0, m.row.to_f32() * TILE + 8.0) }
+
+priv fn Game.pick_up(mut g: Game) {
+    let (x, y) = g.middle()
+    for i in 0..g.finds.len() {
+        let bit = 1u32 << i.to_u32()
+        if g.taken & bit != 0 { continue }
+        let m = g.finds[i]
+        let (mx, my) = m.middle()
+        if distance(x - mx) > 13.0 || distance(y - my) > 14.0 { continue }
+        g.taken |= bit
+        match m.what {
+            '1' => g.abilities |= CLAWS,
+            '2' => g.abilities |= PHASE,
+            '3' => g.abilities |= FLARE,
+            '+' => g.hp = g.max_hp(),
+            _ => {}
+        }
+        g.events.push(Event { what: TOOK, x: mx, y: my, value: i.to_u32() })
+    }
+    // Reaching the freed Warden ends the game.
+    if g.freed && !g.done {
+        for f in g.foes {
+            if f.state == KNEEL && f.clock > 90 && distance(x - f.x - 20.0) < 34.0 && distance(y - f.y - 30.0) < 40.0 {
+                g.done = true
+            }
+        }
+        if g.done { g.say(DAWN, 0) }
+    }
+}
+
+priv fn Game.rest(mut g: Game) {
+    let (x, y) = g.middle()
+    let close = false
+    for i in 0..g.pods.len() {
+        let (mx, my) = g.pods[i].middle()
+        if distance(y - my) > 20.0 { continue }
+        if distance(x - mx) < 44.0 { close = true }
+        if distance(x - mx) > 12.0 || !g.body.grounded || g.resting { continue }
+        g.resting = true
+        g.pod = i
+        g.hp = g.max_hp()
+        g.restock(g.room)
+        g.say(RESTED, i.to_u32())
+    }
+    if !close { g.resting = false }
+}
+
+priv fn Game.change_room(mut g: Game) {
+    let (x, y) = g.middle()
+    let room = room_at(x, y)
+    if room == g.room { return }
+    g.room = room
+    g.shots.clear()
+    g.seen |= 1u32 << room.to_u32()
+    g.say(ENTERED, room.to_u32())
+}
+
+// ── Saving ─────────────────────────────────────────────────────────────────
+
+pub const SAVE_VERSION: u32 = 1
+pub const SAVE_LEN: u64 = 8
+
+pub fn Game.save(g: Game) -> [u32; 8] {
+    let flags: u32 = 0
+    if g.sturdy { flags |= 1 }
+    if g.freed { flags |= 2 }
+    if g.done { flags |= 4 }
+    [SAVE_VERSION, g.abilities, g.taken, g.pod.to_u32(), g.seen, g.frames, g.deaths, flags]
+}
+
+/// Rebuild a game from a save, or answer nothing for one that makes no sense.
+pub fn Game.load(save: [u32], seed: u64) -> Option<Game> {
+    if save.len() < SAVE_LEN || save[0] != SAVE_VERSION { return .None }
+    let g = Game.new(save[7] & 1 != 0, seed)
+    if save[2] >> g.finds.len().to_u32() != 0 { return .None }
+    g.taken = save[2]
+    // Abilities follow from what was taken, so the two can never disagree.
+    for i in 0..g.finds.len() {
+        if g.taken & (1u32 << i.to_u32()) == 0 { continue }
+        match g.finds[i].what {
+            '1' => g.abilities |= CLAWS,
+            '2' => g.abilities |= PHASE,
+            '3' => g.abilities |= FLARE,
+            _ => {}
+        }
+    }
+    g.pod = save[3].to_u64()
+    g.seen = save[4] & 0x3ff
+    g.frames = save[5]
+    g.deaths = save[6]
+    g.freed = save[7] & 2 != 0
+    g.wake()
+    .Some(g)
+}

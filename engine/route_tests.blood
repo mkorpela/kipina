@@ -17,6 +17,8 @@ struct Search {
     /// Tiles the body has been in, and tiles it has stood in.
     been: Vec<bool>
     stood: Vec<bool>
+    /// The bodies that first stood in each of those tiles.
+    standing: Vec<Body>
     queue: Vec<Body>
 }
 
@@ -39,6 +41,7 @@ priv fn Search.new() -> Search {
         seen: Vec.filled(SPOTS_X * SPOTS_Y * KINDS / 64 + 1, 0),
         been: Vec.filled(MAP_W * MAP_H, false),
         stood: Vec.filled(MAP_W * MAP_H, false),
+        standing: [],
         queue: [],
     }
 }
@@ -52,7 +55,10 @@ priv fn tile_under(b: Body) -> u64 {
 priv fn Search.visit(mut s: Search, b: Body) {
     let at = tile_under(b)
     s.been[at] = true
-    if b.grounded { s.stood[at] = true }
+    if b.grounded && !s.stood[at] {
+        s.stood[at] = true
+        s.standing.push(b)
+    }
     let key = situation(b)
     let bit = 1u64 << (key % 64)
     if s.seen[key / 64] & bit == 0 {
@@ -61,12 +67,30 @@ priv fn Search.visit(mut s: Search, b: Body) {
     }
 }
 
-/// Everywhere a body starting in tile `from` can get to. Stops early at a tile in `goals`.
-priv fn explore(w: World, from: u64, abilities: u32, goals: [bool]) -> Search {
+/// Forget the last walk by wiping only what it touched, which is far less than the whole table.
+priv fn Search.reset(mut s: Search) {
+    for b in s.queue {
+        s.seen[situation(b) / 64] = 0
+        let at = tile_under(b)
+        s.been[at] = false
+        s.stood[at] = false
+    }
+    s.queue.clear()
+    s.standing.clear()
+}
+
+/// Everywhere a body can get to.
+priv fn explore(w: World, from: Body, abilities: u32) -> Search {
     let s = Search.new()
-    let x = (from % MAP_W).to_f32() * TILE + 3.0
-    let y = (from / MAP_W).to_f32() * TILE + 2.0
-    s.visit(Body.new(x, y))
+    let _ = s.walk(w, from, abilities, nowhere())
+    s
+}
+
+/// Walk from `from` until nothing new turns up, or until a tile in `goals` is reached, which
+/// answers true.
+priv fn Search.walk(mut s: Search, w: World, from: Body, abilities: u32, goals: [bool]) -> bool {
+    s.reset()
+    s.visit(from)
     let head: u64 = 0
     while head < s.queue.len() {
         let start = s.queue[head]
@@ -84,11 +108,11 @@ priv fn explore(w: World, from: u64, abilities: u32, goals: [bool]) -> Search {
                 }
                 if hurt { continue }
                 s.visit(b)
-                if goals[tile_under(b)] { return s }
+                if goals[tile_under(b)] { return true }
             }
         }
     }
-    s
+    false
 }
 
 priv fn nowhere() -> Vec<bool> { Vec.filled(MAP_W * MAP_H, false) }
@@ -114,9 +138,9 @@ priv fn Search.count(s: Search, w: World, what: u8) -> u64 {
     total
 }
 
-priv fn start_of(w: World) -> u64 {
+priv fn start_of(w: World) -> Body {
     let p = find(w, 'P')
-    p.row * MAP_W + p.col
+    Body.new(p.col.to_f32() * TILE + 3.0, p.row.to_f32() * TILE + 2.0)
 }
 
 test "every screen is 30 by 17 and the ship has one of each key thing" {
@@ -138,14 +162,14 @@ test "every screen is 30 by 17 and the ship has one of each key thing" {
 
 test "with no abilities only the claws are in reach" {
     let w = World.new()
-    let s = explore(w, start_of(w), 0, nowhere())
+    let s = explore(w, start_of(w), 0)
     assert s.found(find(w, '1'))
     assert !s.found(find(w, '2')) && !s.found(find(w, '3')) && !s.found(find(w, 'W'))
 }
 
 test "the claws open the way to the dash and no further" {
     let w = World.new()
-    let s = explore(w, start_of(w), CLAWS, nowhere())
+    let s = explore(w, start_of(w), CLAWS)
     assert s.found(find(w, '2'))
     assert !s.found(find(w, '3'))
     assert !s.found(find(w, 'W'))
@@ -153,14 +177,14 @@ test "the claws open the way to the dash and no further" {
 
 test "the dash opens the way to the flare and no further" {
     let w = World.new()
-    let s = explore(w, start_of(w), CLAWS | PHASE, nowhere())
+    let s = explore(w, start_of(w), CLAWS | PHASE)
     assert s.found(find(w, '3'))
     assert !s.found(find(w, 'W'))
 }
 
 test "with everything, the Warden, all pages and all cells are in reach" {
     let w = World.new()
-    let s = explore(w, start_of(w), CLAWS | PHASE | FLARE, nowhere())
+    let s = explore(w, start_of(w), CLAWS | PHASE | FLARE)
     assert s.found(find(w, 'W'))
     assert s.count(w, '*') == 8
     assert s.count(w, '+') == 3
@@ -169,24 +193,22 @@ test "with everything, the Warden, all pages and all cells are in reach" {
 /// From every tile a player can stand in, a recharge pod can be reached again.
 priv fn stuck_spots(abilities: u32) -> Vec<u64> {
     let w = World.new()
-    let reach = explore(w, start_of(w), abilities, nowhere())
+    let reach = explore(w, start_of(w), abilities)
     let safe = nowhere()
     for m in w.marks { if m.what == 'S' { safe[m.row * MAP_W + m.col] = true } }
     let stuck: Vec<u64> = []
     // Sweep outward from what is known to be safe, so each check is a short walk.
-    let waiting: Vec<u64> = []
-    for at in 0..reach.stood.len() { if reach.stood[at] && !safe[at] { waiting.push(at) } }
-    for at in waiting {
-        let s = explore(w, at, abilities, safe)
-        let home = false
-        for i in 0..safe.len() { if safe[i] && s.been[i] { home = true; break } }
-        if home { safe[at] = true } else { stuck.push(at) }
+    let s = Search.new()
+    for b in reach.standing {
+        let at = tile_under(b)
+        if safe[at] { continue }
+        if s.walk(w, b, abilities, safe) { safe[at] = true } else { stuck.push(at) }
     }
     stuck
 }
 
 /// Fail with the places by name: screen column and row, then tile column and row within it.
-priv fn assert_no_stuck_spots(abilities: u32) {
+priv fn assert_no_stuck_spots(abilities: u32) needs { std.test.Asserts } {
     let spots = stuck_spots(abilities)
     let list = ""
     for at in spots {
@@ -194,7 +216,7 @@ priv fn assert_no_stuck_spots(abilities: u32) {
         let row = at / MAP_W
         list.push(" ${col / SCREEN_W},${row / SCREEN_H}:${col % SCREEN_W},${row % SCREEN_H}")
     }
-    std.r#test.assert_eq("stuck at screen:tile", list, "")
+    std.r#test.assert_eq("stuck at screen:tile$list", spots.len(), 0)
 }
 
 @timeout(ms: 120000)

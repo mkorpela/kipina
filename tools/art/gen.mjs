@@ -3,36 +3,33 @@
 //   node tools/art/gen.mjs tools/art/<jobs>.json [name ...]
 //
 // A jobs file is { style, jobs: [{ name, prompt, aspect, size, refs: [name or path], plain }] }.
-// Images land in art/raw/<name>.png. An image that exists is kept; delete it to draw it again.
-// Every call is written to art/ledger.json, and the run stops before the budget is reached.
+// Images land in art/raw/<name>.jpg. An image that exists is kept; delete it to draw it again.
+// Every call is logged in tools/ledger.jsonl, and the run stops before the budget is reached.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { record, spent, BUDGET_EUR } from '../ledger.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const RAW = join(ROOT, 'art/raw');
-const LEDGER = join(ROOT, 'art/ledger.json');
 const MODEL = process.env.KIPINA_IMAGE_MODEL || 'gemini-nano-banana-3';
 const KEY = process.env.GEMINI_API_KEY;
-const BUDGET_EUR = 200;
 // A deliberately high guess per image, so the count can only overstate what was spent.
 const EUR_PER_IMAGE = 0.25;
 const AT_ONCE = 4;
 
 if (!KEY) throw new Error('GEMINI_API_KEY is not set');
 mkdirSync(RAW, { recursive: true });
-const ledger = existsSync(LEDGER) ? JSON.parse(readFileSync(LEDGER, 'utf8')) : [];
-const spent = () => ledger.filter((e) => e.ok).length * EUR_PER_IMAGE;
 
 const [file, ...only] = process.argv.slice(2);
 const { style = '', jobs } = JSON.parse(readFileSync(resolve(file), 'utf8'));
-const pathOf = (ref) => (existsSync(join(RAW, `${ref}.png`)) ? join(RAW, `${ref}.png`) : resolve(ROOT, ref));
+const pathOf = (ref) => (existsSync(join(RAW, `${ref}.jpg`)) ? join(RAW, `${ref}.jpg`) : resolve(ROOT, ref));
 
 async function draw(job) {
-  const out = join(RAW, `${job.name}.png`);
+  const out = join(RAW, `${job.name}.jpg`);
   if (existsSync(out)) return `${job.name}: kept`;
   const parts = (job.refs || []).map((ref) => ({
-    inlineData: { mimeType: 'image/png', data: readFileSync(pathOf(ref)).toString('base64') },
+    inlineData: { mimeType: 'image/jpeg', data: readFileSync(pathOf(ref)).toString('base64') },
   }));
   parts.push({ text: job.plain ? job.prompt : `${job.prompt}\n\n${style}` });
   const body = {
@@ -53,8 +50,7 @@ async function draw(job) {
     if (res.ok) {
       const json = await res.json();
       const image = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
-      ledger.push({ name: job.name, model: MODEL, ok: !!image, size: job.size || '1K', usage: json.usageMetadata, at: new Date().toISOString() });
-      writeFileSync(LEDGER, JSON.stringify(ledger, null, 1));
+      record({ name: job.name, model: MODEL, ok: !!image, eur: EUR_PER_IMAGE, size: job.size || '1K', tokens: json.usageMetadata?.totalTokenCount });
       if (image) {
         writeFileSync(out, Buffer.from(image.inlineData.data, 'base64'));
         return `${job.name}: drawn (${image.inlineData.mimeType}, ${json.usageMetadata?.candidatesTokenCount ?? '?'} tokens)`;
@@ -74,4 +70,4 @@ const queue = [...todo];
 await Promise.all(Array.from({ length: AT_ONCE }, async () => {
   while (queue.length) console.log(await draw(queue.shift()));
 }));
-console.log(`${ledger.filter((e) => e.ok).length} images so far, at most about EUR ${spent().toFixed(2)}`);
+console.log(`At most about EUR ${spent().toFixed(2)} spent so far`);

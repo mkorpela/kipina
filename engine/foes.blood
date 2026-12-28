@@ -1,0 +1,329 @@
+/// The ship's machines: how each one moves and when it attacks. Nothing here hurts anybody. A foe
+/// only says where it is and what it fires, and `Game` settles the contact.
+namespace kipina
+
+pub const CRAWLER: u8 = 0
+pub const WISP: u8 = 1
+pub const SENTRY: u8 = 2
+pub const WARDEN: u8 = 3
+
+/// What a foe is doing. The drawing picks its pose from this.
+pub const WANDER: u8 = 0
+pub const WIND_UP: u8 = 1
+pub const RUSH: u8 = 2
+pub const RECOVER: u8 = 3
+/// The Warden's own.
+pub const CROUCH: u8 = 4
+pub const LEAP: u8 = 5
+pub const VOLLEY: u8 = 6
+pub const STUNNED: u8 = 7
+pub const KNEEL: u8 = 8
+/// Waiting for the fight to start.
+pub const WATCH: u8 = 9
+
+pub const WARDEN_HP: u8 = 34
+const WARDEN_HALF: u8 = 17
+
+@derive(Copy)
+pub struct Foe {
+    kind: u8
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    home_x: f32
+    home_y: f32
+    face: f32
+    hp: u8
+    state: u8
+    /// Frames spent in this state.
+    clock: u32
+    /// Frames before it may attack again.
+    rest: u8
+    /// Frames of flashing after a hit.
+    hurt: u8
+    /// The last swing that hit it, so that one swing hits once.
+    swing: u32
+}
+
+@derive(Copy)
+pub struct Shot {
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    /// A wave runs along the floor. Anything else is an orb.
+    wave: bool
+    life: u32
+}
+
+pub const SHOT_SIZE: f32 = 8.0
+
+/// Width and height of a foe's body.
+pub fn Foe.size(f: Foe) -> (f32, f32) {
+    match f.kind {
+        CRAWLER => (20.0, 13.0),
+        WISP => (14.0, 16.0),
+        SENTRY => (16.0, 18.0),
+        _ => (40.0, 46.0),
+    }
+}
+
+/// The foe a map letter stands for, set down on the floor of its tile.
+pub fn Foe.from_mark(m: Mark) -> Option<Foe> {
+    let kind: u8 = 0
+    let hp: u8 = 0
+    match m.what {
+        'c' => { kind = CRAWLER; hp = 3 }
+        'f' => { kind = WISP; hp = 2 }
+        't' => { kind = SENTRY; hp = 3 }
+        'W' => { kind = WARDEN; hp = WARDEN_HP }
+        _ => return .None
+    }
+    let f = Foe {
+        kind,
+        x: 0.0,
+        y: 0.0,
+        vx: 0.0,
+        vy: 0.0,
+        home_x: 0.0,
+        home_y: 0.0,
+        face: -1.0,
+        hp,
+        state: if kind == WARDEN { WATCH } else { WANDER },
+        clock: 0,
+        rest: 0,
+        hurt: 0,
+        swing: 0,
+    }
+    let (wide, high) = f.size()
+    f.x = m.col.to_f32() * TILE + (TILE - wide) * 0.5
+    f.y = (m.row + 1).to_f32() * TILE - high
+    f.home_x = f.x
+    f.home_y = f.y
+    .Some(f)
+}
+
+@inline
+pub fn distance(v: f32) -> f32 { if v < 0.0 { -v } else { v } }
+
+@inline
+priv fn sign(v: f32) -> f32 { if v < 0.0 { -1.0 } else { 1.0 } }
+
+priv fn Foe.enter(mut f: Foe, state: u8) {
+    f.state = state
+    f.clock = 0
+}
+
+/// One frame of a foe's life. `px` and `py` are the middle of the player.
+pub fn Foe.step(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, mut events: Vec<Event>, mut rng: u64) {
+    f.clock += 1
+    f.rest = tick(f.rest)
+    f.hurt = tick(f.hurt)
+    match f.kind {
+        CRAWLER => f.crawl(w, px, py),
+        WISP => f.drift(w, px, py),
+        SENTRY => f.watch(w, px, py, mut shots, mut events),
+        _ => f.guard(w, px, py, mut shots, mut events, mut rng),
+    }
+}
+
+/// Would walking on lead off an edge, into a wall or onto spikes?
+priv fn Foe.at_edge(f: Foe, w: World) -> bool {
+    let (wide, high) = f.size()
+    let ahead = if f.face > 0.0 { f.x + wide + 2.0 } else { f.x - 2.0 }
+    if w.stops(w.tile(cell(ahead), cell(f.y + high * 0.5)), false) { return true }
+    let floor = w.tile(cell(ahead), cell(f.y + high + 2.0))
+    !(w.stops(floor, false) || floor == LEDGE)
+}
+
+priv fn Foe.crawl(mut f: Foe, w: World, px: f32, py: f32) {
+    let (wide, high) = f.size()
+    let mid = f.x + wide * 0.5
+    let near = distance(px - mid) < 100.0 && distance(py - f.y - high * 0.5) < 22.0
+    match f.state {
+        WIND_UP => {
+            f.vx = -f.face * 0.3
+            if f.clock > 26 { f.enter(RUSH) }
+        }
+        RUSH => {
+            f.vx = f.face * 2.1
+            if f.clock > 42 || f.at_edge(w) {
+                f.enter(WANDER)
+                f.rest = 70
+            }
+        }
+        _ => {
+            if f.at_edge(w) { f.face = -f.face }
+            f.vx = f.face * 0.5
+            if near && f.rest == 0 {
+                f.face = sign(px - mid)
+                f.enter(WIND_UP)
+            }
+        }
+    }
+    let next = f.x + f.vx
+    // Backing off or rushing never carries it over an edge.
+    if !w.blocked(next, f.y, wide, high, false) && (f.state != WIND_UP || w.blocked(next, f.y + 2.0, 1.0, high, false)) {
+        f.x = next
+    }
+}
+
+priv fn Foe.drift(mut f: Foe, w: World, px: f32, py: f32) {
+    let (wide, high) = f.size()
+    let dx = px - f.x - wide * 0.5
+    let dy = py - f.y - high * 0.5
+    let away = std.f32.sqrt(dx * dx + dy * dy) + 0.01
+    let hunting = away < 120.0
+    f.state = if hunting { RUSH } else { WANDER }
+    if f.hurt == 0 {
+        if hunting {
+            f.vx = toward(f.vx, dx / away * 1.25, 0.05)
+            f.vy = toward(f.vy, dy / away * 1.25, 0.05)
+        } else {
+            // Bob gently around home.
+            let beat = (f.clock % 120).to_f32() / 60.0 - 1.0
+            let bob = (0.5 - distance(beat)) * 0.8
+            f.vx = toward(f.vx, std.num.clamp((f.home_x - f.x) * 0.03, -0.8, 0.8), 0.04)
+            f.vy = toward(f.vy, std.num.clamp((f.home_y - f.y) * 0.03, -0.8, 0.8) + bob, 0.04)
+        }
+    }
+    if distance(f.vx) > 0.1 { f.face = sign(if hunting { dx } else { f.vx }) }
+    if w.blocked(f.x + f.vx, f.y, wide, high, false) { f.vx = -f.vx * 0.5 } else { f.x += f.vx }
+    if w.blocked(f.x, f.y + f.vy, wide, high, false) { f.vy = -f.vy * 0.5 } else { f.y += f.vy }
+}
+
+/// Can a shot fly straight between two points?
+priv fn World.clear_line(w: World, x: f32, y: f32, to_x: f32, to_y: f32) -> bool {
+    for i in 1..24u64 {
+        let t = i.to_f32() / 24.0
+        if w.stops(w.tile(cell(x + (to_x - x) * t), cell(y + (to_y - y) * t)), false) { return false }
+    }
+    true
+}
+
+/// Fire an orb from a point at another, turned aside by `lean`.
+priv fn fire(mut shots: Vec<Shot>, x: f32, y: f32, to_x: f32, to_y: f32, lean: f32, speed: f32) {
+    let dx = to_x - x
+    let dy = to_y - y
+    let away = std.f32.sqrt(dx * dx + dy * dy) + 0.01
+    let ax = dx / away - dy / away * lean
+    let ay = dy / away + dx / away * lean
+    let size = std.f32.sqrt(ax * ax + ay * ay)
+    shots.push(Shot {
+        x: x - SHOT_SIZE * 0.5,
+        y: y - SHOT_SIZE * 0.5,
+        vx: ax / size * speed,
+        vy: ay / size * speed,
+        wave: false,
+        life: 240,
+    })
+}
+
+priv fn Foe.watch(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, mut events: Vec<Event>) {
+    let (wide, high) = f.size()
+    let x = f.x + wide * 0.5
+    let y = f.y + high * 0.4
+    let near = distance(px - x) < 210.0 && distance(py - y) < 150.0 && w.clear_line(x, y, px, py)
+    match f.state {
+        WANDER => if near && f.clock > 50 { f.enter(WIND_UP) }
+        WIND_UP => {
+            f.face = sign(px - x)
+            if f.clock > 34 {
+                f.enter(RECOVER)
+                fire(mut shots, x + f.face * 8.0, y, px, py, 0.0, 2.0)
+                events.push(Event { what: FIRED, x, y, value: 0 })
+            }
+        }
+        _ => if f.clock > 18 { f.enter(WANDER) }
+    }
+}
+
+// ── The Warden ─────────────────────────────────────────────────────────────
+
+const WARDEN_FALL: f32 = 0.3
+const WARDEN_JUMP: f32 = 6.9
+/// Frames a leap lasts, up and down.
+const WARDEN_AIR: f32 = 46.0
+
+priv fn Foe.guard(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, mut events: Vec<Event>, mut rng: u64) {
+    let (wide, high) = f.size()
+    let mid = f.x + wide * 0.5
+    let angry = f.hp <= WARDEN_HALF
+    match f.state {
+        WANDER => {
+            f.vx = 0.0
+            f.face = sign(px - mid)
+            if f.clock > (if angry { 26 } else { 44 }) {
+                let roll = random(mut rng) % 100
+                let close = distance(px - mid) < 90.0
+                if roll < (if close { 55 } else { 35 }) {
+                    f.enter(CROUCH)
+                } else if roll < 72 {
+                    f.enter(WIND_UP)
+                } else {
+                    f.enter(VOLLEY)
+                }
+                events.push(Event { what: WARNED, x: mid, y: f.y, value: f.state.to_u32() })
+            }
+        }
+        CROUCH => if f.clock > (if angry { 22 } else { 30 }) {
+            f.enter(LEAP)
+            f.vy = -WARDEN_JUMP
+            f.vx = std.num.clamp((px - mid) / WARDEN_AIR, -4.2, 4.2)
+        }
+        LEAP => {}
+        WIND_UP => {
+            f.face = sign(px - mid)
+            if f.clock > (if angry { 26 } else { 36 }) { f.enter(RUSH) }
+        }
+        RUSH => f.vx = f.face * (if angry { 4.7 } else { 4.0 })
+        VOLLEY => {
+            let again = angry && f.clock == 48
+            if f.clock == 28 || again {
+                let y = f.y + high * 0.45
+                for i in 0..5i64 {
+                    fire(mut shots, mid, y, px, py, (i - 2).to_f32() * 0.3 + if again { 0.15 } else { 0.0 }, 2.3)
+                }
+                events.push(Event { what: FIRED, x: mid, y, value: 1 })
+            }
+            if f.clock > (if angry { 66 } else { 50 }) { f.enter(WANDER) }
+        }
+        STUNNED => {
+            f.vx = 0.0
+            if f.clock > 54 { f.enter(WANDER) }
+        }
+        RECOVER => {
+            f.vx = 0.0
+            if f.clock > 26 { f.enter(WANDER) }
+        }
+        _ => f.vx = 0.0
+    }
+
+    if w.blocked(f.x + f.vx, f.y, wide, high, false) {
+        if f.state == RUSH {
+            f.enter(STUNNED)
+            events.push(Event { what: SLAMMED, x: mid + f.face * wide * 0.5, y: f.y + high * 0.5, value: 1 })
+        }
+        f.vx = 0.0
+    } else {
+        f.x += f.vx
+    }
+    f.vy += WARDEN_FALL
+    if w.blocked(f.x, f.y + f.vy, wide, high, false) {
+        if f.vy > 0.0 {
+            f.y = cell(f.y + f.vy + high - 0.01).to_f32() * TILE - high
+            if f.state == LEAP {
+                f.enter(RECOVER)
+                let floor = f.y + high - 12.0
+                shots.push(Shot { x: mid - 8.0, y: floor, vx: -2.7, vy: 0.0, wave: true, life: 120 })
+                shots.push(Shot { x: mid, y: floor, vx: 2.7, vy: 0.0, wave: true, life: 120 })
+                if angry { for i in 0..3i64 { fire(mut shots, mid, f.y, mid, f.y - 50.0, (i - 1).to_f32() * 0.7, 2.0) } }
+                events.push(Event { what: SLAMMED, x: mid, y: f.y + high, value: 0 })
+            }
+        }
+        f.vy = 0.0
+    } else {
+        f.y += f.vy
+    }
+}

@@ -23,10 +23,10 @@ pub const BODY_H: f32 = 14.0
 
 const RUN: f32 = 2.2
 const RUN_GAIN: f32 = 0.45
-const AIR_GAIN: f32 = 0.34
+const AIR_GAIN: f32 = 0.42
 const JUMP_SPEED: f32 = 5.4
 const FLARE_SPEED: f32 = 4.9
-const WALL_KICK: f32 = 3.0
+const WALL_KICK: f32 = 2.6
 const WALL_JUMP: f32 = 5.0
 const SLIDE: f32 = 1.1
 const FALL_MAX: f32 = 5.6
@@ -40,7 +40,7 @@ const DASH_REST: u8 = 24
 /// Late and early jumps still count, within this many frames.
 const COYOTE: u8 = 7
 const BUFFER: u8 = 7
-const KICK_LOCK: u8 = 9
+const KICK_LOCK: u8 = 6
 
 @derive(Copy)
 pub struct Body {
@@ -62,6 +62,8 @@ pub struct Body {
     lock: u8
     /// Frames for which ledges are ignored after pressing down and jump.
     sink: u8
+    /// Frames for which rising is not cut short, after a bounce or a hit.
+    spring: u8
     dash: u8
     dash_rest: u8
     dash_ready: bool
@@ -94,6 +96,7 @@ pub fn Body.new(x: f32, y: f32) -> Body {
         buffer: 0,
         lock: 0,
         sink: 0,
+        spring: 0,
         dash: 0,
         dash_rest: 0,
         dash_ready: false,
@@ -101,8 +104,9 @@ pub fn Body.new(x: f32, y: f32) -> Body {
     }
 }
 
+/// Count a timer down to zero.
 @inline
-priv fn tick(n: u8) -> u8 { if n > 0 { n - 1 } else { 0 } }
+pub fn tick(n: u8) -> u8 { if n > 0 { n - 1 } else { 0 } }
 
 @inline
 pub fn toward(v: f32, goal: f32, by: f32) -> f32 {
@@ -121,6 +125,7 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
     b.buffer = tick(b.buffer)
     b.lock = tick(b.lock)
     b.sink = tick(b.sink)
+    b.spring = tick(b.spring)
     b.dash_rest = tick(b.dash_rest)
     if pressed & JUMP != 0 { b.buffer = BUFFER }
 
@@ -152,7 +157,7 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
             b.vx = toward(b.vx, steer * RUN, gain)
             if steer != 0.0 { b.face = steer }
         }
-        let pull = if b.vy >= 0.0 { FALL } else if input & JUMP != 0 { FLOAT } else { CUT }
+        let pull = if b.vy >= 0.0 { FALL } else if input & JUMP != 0 || b.spring > 0 { FLOAT } else { CUT }
         b.vy = std.num.min(b.vy + pull, FALL_MAX)
         b.sliding = abilities & CLAWS != 0 && !b.grounded && b.wall != 0.0 && steer == b.wall && b.vy > 0.0
         if b.sliding { b.vy = std.num.min(b.vy, SLIDE) }
@@ -254,7 +259,7 @@ priv fn Body.slide_y(mut b: Body, w: World, phasing: bool) {
     }
 }
 
-/// Claws hold on hull only, and only if the hand and the foot side both touch something solid.
+/// Claws hold on hull only, at the height of the middle of the body.
 priv fn Body.find_wall(mut b: Body, w: World) {
     b.wall = 0.0
     let row = cell(b.y + BODY_H * 0.5)

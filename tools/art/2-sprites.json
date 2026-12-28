@@ -1,0 +1,87 @@
+{
+ "style": "Style: match the reference image's modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "hero-run",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate full-body drawings of the same character as in the reference image, arranged in a clean grid of 3 columns and 2 rows, one drawing per cell, evenly spaced, generous empty margin around each, nothing overlapping, every drawing at exactly the same scale, strict side view facing RIGHT. IMPORTANT CHANGES from the reference: NO flame tail and NO scarf anywhere, the character has no tail at all, just a small round dark socket on the lower back, and a bare dark neck joint. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow, no effects. The six drawings are the six consecutive key frames of a lively RUN cycle, reading left to right, top to bottom: 1 right leg stretched forward touching down, left leg far back; 2 weight sinking on the bent right leg; 3 left leg passing under the body; 4 left leg stretched forward touching down, right leg far back; 5 weight sinking on the bent left leg; 6 right leg passing under the body. Body leans forward, arms pump opposite to the legs.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "hero-ref"
+   ]
+  },
+  {
+   "name": "hero-air",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate full-body drawings of the same character as in the reference image, arranged in a clean grid of 3 columns and 2 rows, one drawing per cell, evenly spaced, generous empty margin around each, nothing overlapping, every drawing at exactly the same scale, strict side view facing RIGHT. IMPORTANT CHANGES from the reference: NO flame tail and NO scarf anywhere, the character has no tail at all, just a small round dark socket on the lower back, and a bare dark neck joint. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow, no effects. The six poses: 1 leaping upward, one knee up, arms swept down, looking up; 2 floating at the top of a jump, legs tucked; 3 falling, legs dangling apart, arms raised, looking down; 4 horizontal DASH, body stretched out flat like an arrow, arms back along the body; 5 clinging to an invisible vertical wall that is on the RIGHT edge of the pose, both hands and both feet pressed to it, body to the left of it; 6 curled up tight in a somersault ball.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "hero-ref"
+   ]
+  },
+  {
+   "name": "hero-strike",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate full-body drawings of the same character as in the reference image, arranged in a clean grid of 3 columns and 2 rows, one drawing per cell, evenly spaced, generous empty margin around each, nothing overlapping, every drawing at exactly the same scale, strict side view facing RIGHT. IMPORTANT CHANGES from the reference: NO flame tail and NO scarf anywhere, the character has no tail at all, just a small round dark socket on the lower back, and a bare dark neck joint. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow, no effects. The six poses: 1 winding up for a claw swipe, right arm drawn back behind the head; 2 full forward claw swipe, right arm fully extended to the right with small glowing yellow claws, body lunging; 3 follow-through of the swipe, arm low across the body; 4 swiping straight UP above the head, body stretched; 5 swiping straight DOWN below the feet in mid-air, body folded, claws under the feet; 6 hit and hurt, body thrown backwards to the left, eyes squeezed into two short lines.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "hero-ref"
+   ]
+  },
+  {
+   "name": "hero-rest",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate full-body drawings of the same character as in the reference image, arranged in a clean grid of 3 columns and 2 rows, one drawing per cell, evenly spaced, generous empty margin around each, nothing overlapping, every drawing at exactly the same scale, strict side view facing RIGHT. IMPORTANT CHANGES from the reference: NO flame tail and NO scarf anywhere, the character has no tail at all, just a small round dark socket on the lower back, and a bare dark neck joint. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow, no effects. The six poses: 1 standing relaxed, alert; 2 standing relaxed with the chest a little lower as if breathing out, ears slightly back; 3 standing and looking up; 4 kneeling on one knee with both hands pressed to the glowing chest, eyes closed, concentrating; 5 sitting on the ground with legs stretched out, looking happy, eyes curved in a smile; 6 lying powered down on its side, visor dark, eyes off.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "hero-ref"
+   ]
+  },
+  {
+   "name": "foe-crawler",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 4 separate drawings of the same creature, arranged in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, all at exactly the same scale, strict side view facing RIGHT. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes. Creature: a rust-mite, a knee-high maintenance robot gone feral, like a flat armoured woodlouse of corroded teal and rust-orange plates on six short stubby legs, one round cracked red eye-lamp in front, low and wide silhouette. Poses: 1 walking, front legs forward; 2 walking, front legs back; 3 rearing back and coiling before an attack, eye glaring bright; 4 charging flat and fast, plates bristling.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "hero-ref"
+   ]
+  },
+  {
+   "name": "foe-wisp",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 4 separate drawings of the same creature, arranged in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, all at exactly the same scale, strict side view facing RIGHT. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes. Creature: a wisp drone, a small floating lantern-like machine the shape of a jellyfish: a cracked glass bell with a cold cyan light inside, dark metal collar, and four thin dangling cable tentacles. Poses: 1 hovering, cables hanging; 2 hovering, cables swept a little left; 3 angry, light turned pink-red, cables flared wide; 4 diving to the right, cables streaming behind.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "hero-ref"
+   ]
+  },
+  {
+   "name": "foe-sentry",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 4 separate drawings of the same creature, arranged in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, all at exactly the same scale, strict side view facing RIGHT. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes. Creature: a sentry, a squat round tripod turret robot like an old diving helmet on three bent legs, brass and dark petrol-blue, one short barrel snout pointing right, one slit eye. Poses: 1 asleep, eye dark, barrel drooping; 2 awake, eye red, barrel level; 3 charging a shot, barrel glowing hot orange, body leaning back; 4 recoiling just after a shot, body kicked back to the left.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "hero-ref"
+   ]
+  },
+  {
+   "name": "foe-warden",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate drawings of the same creature, arranged in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, all at exactly the same scale, strict side view facing RIGHT. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes. Creature: THE WARDEN, the giant guardian robot of a dead starship, noble and frightening, sympathetic rather than evil: a hulking knight-like machine with a broad cathedral-shaped torso, a tall bell-shaped helm with one single vertical red eye-slit, a torn dark-blue cloak, huge heavy gauntlet hands, short powerful legs, a dark empty crystal lantern set in its chest, dark steel and tarnished gold, frost on the shoulders. Poses: 1 standing guard, fists on the ground; 2 crouching deeply before a leap; 3 in mid-air, both fists raised above the head; 4 slamming both fists into the ground; 5 charging to the right, shoulder first, cloak streaming; 6 kneeling exhausted on one knee, head bowed.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "hero-ref",
+    "cover"
+   ]
+  },
+  {
+   "name": "props",
+   "prompt": "Sheet of exactly 8 separate game props in a clean grid of 4 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, all seen straight from the front, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow. Row 1: 1 a round recharge pod, a cosy open egg-shaped metal cradle with an orange cushion and a dark lamp on top; 2 the same recharge pod switched on, the lamp and the inside rim shining warm yellow; 3 a pair of heavy magnetic claw gauntlets, off-white and orange, crossed; 4 a sleek crystal arrowhead engine with cyan light inside. Row 2: 5 a small star-shaped burner with two layers of orange flame petals; 6 a rolled and slightly torn comic page tied with a red string; 7 a hexagonal glass power cell filled with glowing warm-yellow liquid, brass caps; 8 a tall cracked crystal lantern, empty and dark, in a gold frame.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "hero-ref"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,155 @@
+{
+ "style": "This is a background layer for a side-scrolling game, seen straight from the side with a level horizon. Match the reference image's modern European science-fiction comic album look: black ink outlines, flat cel colours, one shadow tone, halftone dots in the shadows. Keep it atmospheric and calm: medium-low contrast, distant shapes paler and hazier, nothing sharp or bright in the lower middle, so that small characters in front stay readable. No characters, no creatures, no text, no letters, no frame, no border.",
+ "jobs": [
+  {
+   "name": "bg-crash",
+   "prompt": "A dark cargo bay of a derelict starship. A jagged hole in the far wall opens to a starry orange-and-teal nebula, warm light falls through floating dust, toppled containers, bent girders, hanging chains. Palette: burnt orange light, deep petrol-blue shadow.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-roots",
+   "prompt": "A forgotten sub-deck beneath a ship's garden: enormous tangled roots have broken through metal ceilings and pipes, small pale mushrooms glow softly, dripping water, low mist. Palette: dark moss green, plum, small soft-yellow lights.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-spine",
+   "prompt": "The central elevator shaft of a gigantic starship, a very tall vertical view: colossal ribs and cables rise out of sight, stopped lift cabins hang at different heights, small round windows, thin shafts of pale light from above. Palette: slate blue, soft teal, a hint of rose at the very top.",
+   "aspect": "9:16",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-green",
+   "prompt": "A vast overgrown greenhouse deck inside a starship, wide panorama: broken glass vaults, giant ferns, hanging planters, a dry fountain, pink blossoms drifting, soft daylight from failing lamps. Palette: teal green, warm pink accents, pale yellow light.",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-coolant",
+   "prompt": "A flooded coolant works deep in a starship, wide panorama: huge pipes and valves, waterfalls of glowing cyan coolant, round pressure tanks, steam. Palette: strong cyan and deep navy-teal, yellow hazard accents faded with age.",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-cryo",
+   "prompt": "A frozen gallery of sleeping pods in a starship, wide panorama: endless rows of round frosted cryo capsules set in tall curved walls, faint human silhouettes asleep behind the frost, icicles, drifting snow. Palette: ice blue, pale mint, soft lilac, tiny warm lights in some capsules.",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-archive",
+   "prompt": "The great archive of a starship, wide panorama: towering curved shelves of books, tapes and glass data-cards, brass ladders, a huge broken orrery hanging from the vault, sheets of paper frozen in mid-air. Palette: deep crimson, dusty rose, old brass, warm cream lamp light.",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-observatory",
+   "prompt": "A round observatory dome in a starship: a giant brass telescope in the background, a cracked glass dome full of bright stars and a ringed planet, star charts on the walls. Palette: midnight indigo-teal, brass, white starlight.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-stair",
+   "prompt": "A grand ceremonial stairway hall leading to a starship's bridge: tall broken statues of astronauts, long torn banners without symbols, cold green and rose aurora light through high arched windows. Palette: dark teal, aurora green, rose.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-arena",
+   "prompt": "The bridge of a colossal starship like a cathedral nave: one enormous round window filled with stars and a faint sleeping aurora, dark control consoles like choir stalls along the sides, a great dead crystal lamp hanging in the centre. Palette: near-black blue-green, faint rose, cold white.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "wall-crash",
+   "prompt": "Seamless square texture for the inside of solid walls in a side-scrolling comic-style game, filling the whole image evenly edge to edge with no focal point, no horizon, no light source, no border and no text; very dark and low contrast, drawn with thin black ink lines and flat colours, matching the reference image's comic style. Subject: riveted hull plates and bundled cables, dark petrol blue with a little rust.",
+   "aspect": "1:1",
+   "size": "1K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  },
+  {
+   "name": "wall-green",
+   "prompt": "Seamless square texture for the inside of solid walls in a side-scrolling comic-style game, filling the whole image evenly edge to edge with no focal point, no horizon, no light source, no border and no text; very dark and low contrast, drawn with thin black ink lines and flat colours, matching the reference image's comic style. Subject: packed earth, roots and old metal plates, very dark teal green with a little plum.",
+   "aspect": "1:1",
+   "size": "1K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  },
+  {
+   "name": "wall-coolant",
+   "prompt": "Seamless square texture for the inside of solid walls in a side-scrolling comic-style game, filling the whole image evenly edge to edge with no focal point, no horizon, no light source, no border and no text; very dark and low contrast, drawn with thin black ink lines and flat colours, matching the reference image's comic style. Subject: nested pipes and valves, very dark navy-cyan.",
+   "aspect": "1:1",
+   "size": "1K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  },
+  {
+   "name": "wall-cryo",
+   "prompt": "Seamless square texture for the inside of solid walls in a side-scrolling comic-style game, filling the whole image evenly edge to edge with no focal point, no horizon, no light source, no border and no text; very dark and low contrast, drawn with thin black ink lines and flat colours, matching the reference image's comic style. Subject: frosted metal panels and packed ice, dark steel blue.",
+   "aspect": "1:1",
+   "size": "1K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  },
+  {
+   "name": "wall-archive",
+   "prompt": "Seamless square texture for the inside of solid walls in a side-scrolling comic-style game, filling the whole image evenly edge to edge with no focal point, no horizon, no light source, no border and no text; very dark and low contrast, drawn with thin black ink lines and flat colours, matching the reference image's comic style. Subject: stacked closed books and wooden drawers, very dark crimson brown.",
+   "aspect": "1:1",
+   "size": "1K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  },
+  {
+   "name": "wall-bridge",
+   "prompt": "Seamless square texture for the inside of solid walls in a side-scrolling comic-style game, filling the whole image evenly edge to edge with no focal point, no horizon, no light source, no border and no text; very dark and low contrast, drawn with thin black ink lines and flat colours, matching the reference image's comic style. Subject: ornate dark metal reliefs and gothic panels, very dark blue-green with tarnished gold lines.",
+   "aspect": "1:1",
+   "size": "1K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  }
+ ]
+}

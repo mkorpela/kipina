@@ -1,0 +1,14 @@
+{
+  "style": "Instrumental only, no vocals, no spoken words. Game soundtrack that can loop: steady tempo throughout, no big ending, no fade-out. Original composition. Warm analogue synths blended with Nordic folk instruments and small orchestra.",
+  "jobs": [
+    { "name": "title", "prompt": "Title theme for a hopeful science-fiction adventure about a tiny robot fox alone in a vast dead starship. Solo kantele picks a simple memorable five-note melody, answered by soft analogue synth pads and distant wordless-sounding strings. Wonder and loneliness. 72 bpm, D minor turning to F major." },
+    { "name": "crash", "prompt": "Quiet exploration music for a dark cargo bay. Sparse kantele notes, low warm drone, soft metallic taps like cooling metal, a gentle slow pulse. Curious, a little lonely. 80 bpm, D minor." },
+    { "name": "green", "prompt": "Exploration music for an overgrown greenhouse on a starship. Playful pizzicato strings, wooden flute, marimba and soft bubbling synth arpeggio. Fresh, green, gently mysterious. 96 bpm, F major with lydian colour." },
+    { "name": "coolant", "prompt": "Exploration music for glowing coolant works. Driving but restrained electronic pulse, watery synth arpeggios, muted bass, glassy percussion, a bowed nyckelharpa melody. Tense and cool. 108 bpm, A minor." },
+    { "name": "cryo", "prompt": "Exploration music for a frozen gallery of sleeping people. Celesta and glass harmonica, slow deep synth breaths, very soft strings. Fragile, sad and beautiful. 66 bpm, B minor." },
+    { "name": "archive", "prompt": "Exploration music for a huge abandoned archive. Clockwork ticking percussion, bass clarinet, plucked harpsichord and warm strings, a sly waltz feeling. Mysterious, clever. 3/4 time, 104 bpm, G minor." },
+    { "name": "bridge", "prompt": "Solemn music for the stairway to a starship's bridge. Low brass, slow heartbeat drum, aurora-like shimmering synths, a kantele melody returning in fragments. Awe before a great challenge. 60 bpm, D minor." },
+    { "name": "warden", "prompt": "Boss battle music. A giant guardian machine fights a tiny robot fox. Pounding taiko and industrial percussion, driving synth bass, urgent strings, heroic horns, frantic kantele runs. Fierce but noble, never evil. 152 bpm, D minor." },
+    { "name": "dawn", "prompt": "Ending music. The lights of a dead starship come back on and the sleepers wake under an aurora. Kantele states a simple five-note melody, full warm strings and synths bloom, gentle drums enter, joyful and moving. 84 bpm, F major." }
+  ]
+}
