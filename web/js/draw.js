@@ -434,9 +434,10 @@ K.Art = class {
     wardenShadow(x, y, top, kind) {
       const floor = 15 * 16;
       const high = Math.max(0, floor - (top + kind.h));
+      const near = Math.max(0, 1 - high / 260);
       this.g.fillStyle = 'rgba(5,6,16,.45)';
       this.g.beginPath();
-      this.g.ellipse(x, floor, 26 * (1 - high / 260), 3.4 * (1 - high / 260), 0, 0, 7);
+      this.g.ellipse(x, floor, 26 * near, 3.4 * near, 0, 0, 7);
       this.g.fill();
     }
 

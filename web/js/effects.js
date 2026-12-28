@@ -69,7 +69,7 @@ K.Effects = class {
   draw(g, blend) {
     g.lineJoin = g.lineCap = 'round';
     for (const b of this.bits) {
-      const t = (b.age + blend) / b.life;
+      const t = Math.min(1, (b.age + blend) / b.life);
       const x = b.x + b.vx * blend;
       const y = b.y + b.vy * blend;
       g.fillStyle = b.color;
@@ -124,7 +124,7 @@ K.Effects = class {
   // Comic words, drawn over everything in the room.
   drawWords(g, blend, small) {
     for (const w of this.words) {
-      const t = (w.age + blend) / w.life;
+      const t = Math.min(1, (w.age + blend) / w.life);
       const pop = t < 0.14 ? 0.4 + (t / 0.14) * 0.85 : t < 0.24 ? 1.25 - ((t - 0.14) / 0.1) * 0.25 : 1;
       const size = w.size * pop * small;
       g.save();

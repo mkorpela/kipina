@@ -18,7 +18,7 @@ K.RECTS = [[1, 3, 1, 1], [0, 3, 1, 1], [2, 1, 1, 3], [0, 2, 2, 1], [3, 3, 2, 1],
   .map(([c, r, w, h]) => ({ x: c * 480, y: r * 272, w: w * 480, h: h * 272 }));
 
 // Slots 0 to 36 of what kip_read writes. As in engine/web.blood.
-const HEAD = ['x', 'y', 'vx', 'vy', 'face', 'grounded', 'sliding', 'dash', 'strike', 'aim', 'mercy', 'hp', 'maxHp', 'charge', 'mending',
+K.HEAD = ['x', 'y', 'vx', 'vy', 'face', 'grounded', 'sliding', 'dash', 'strike', 'aim', 'mercy', 'hp', 'maxHp', 'charge', 'mending',
   'abilities', 'taken', 'room', 'seen', 'camX', 'camY', 'frames', 'deaths', 'dead', 'spiked', 'fighting', 'freed', 'done', 'freeze',
   'resting', 'foeCount', 'shotCount', 'eventCount', 'sturdy', 'dashReady', 'flareReady', 'pod'];
 
@@ -86,7 +86,7 @@ K.Engine = class {
     this.e.kip_read(this.game, this.sheet, this.room);
     const f = new Float32Array(this.e.memory.buffer, this.sheet, this.room);
     const s = {};
-    HEAD.forEach((name, i) => { s[name] = f[i]; });
+    K.HEAD.forEach((name, i) => { s[name] = f[i]; });
     let at = 40;
     s.foes = [];
     for (let i = 0; i < s.foeCount; i++, at += 10) {
