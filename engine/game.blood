@@ -183,9 +183,15 @@ priv fn Game.restock(mut g: Game, except: u64) {
     let kept: Vec<Foe> = []
     for f in g.foes { if room_at(f.home_x, f.home_y) == except { kept.push(f) } }
     for m in g.world.marks {
-        if Foe.from_mark(m) is .Some(f) {
-            let room = room_at(f.home_x, f.home_y)
-            if room != except && !(f.kind == WARDEN && g.freed) { kept.push(f) }
+        if Foe.from_mark(m) is .Some(fresh) {
+            let f = fresh
+            if room_at(f.home_x, f.home_y) == except { continue }
+            if f.kind == WARDEN && g.freed {
+                // It stays where it knelt down, waiting for the spark.
+                f.state = KNEEL
+                f.hp = 1
+            }
+            kept.push(f)
         }
     }
     g.foes = kept

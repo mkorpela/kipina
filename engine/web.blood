@@ -32,6 +32,7 @@ pub fn kip_save(game: u64, mut out: [u32]) -> u32 {
 }
 
 /// Collects numbers for the page and drops any that do not fit.
+@derive(Copy)
 struct Sheet { at: u64 }
 
 @inline

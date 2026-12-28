@@ -1,0 +1,12 @@
+{
+ "style": "Style: match the reference image's modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, crisp clean silhouettes. No text, no letters, no logos, no watermark, no speech bubbles.",
+ "jobs": [
+  {
+   "name": "fox-ref",
+   "aspect": "1:1",
+   "size": "2K",
+   "refs": ["hero-ref"],
+   "prompt": "Redraw exactly the same character as in the reference image, same head, visor, ears, body plates, orange scarf and proportions, same side view facing right, but REPLACE THE TAIL COMPLETELY. There is no fire and no flame anywhere. The new tail is a real, big, soft, bushy FOX TAIL of thick orange fur: it grows from the small of the back just above the hips, curves up in a proud S shape behind the character to about shoulder height, thickest in the middle, with a few clean pointed fur tufts, and a cream-white tip. Only the very end of the white tip glows softly warm yellow, like a lantern. No sparks, no lightning, no smoke. Plain, perfectly flat pure magenta #FF00FF background with no shadow, no floor and no gradient."
+  }
+ ]
+}

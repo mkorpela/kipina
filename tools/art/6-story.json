@@ -1,0 +1,223 @@
+{
+ "style": "Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, dramatic light, warm and readable for children. One single full-bleed illustration, no panel borders, no frame. No text, no letters, no numbers, no logos, no watermark, no speech bubbles, no captions.",
+ "jobs": [
+  {
+   "name": "title-art",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover",
+    "fox-ref"
+   ],
+   "prompt": "Redraw the scene of the first reference image with the same composition, colours and scale, but the small robot is the fox robot of the second reference image, seen from behind at the lower left, with its big bushy orange fur tail curving upward and a softly glowing cream tip. There is no fire and no flame anywhere. The glowing tail tip is the only warm light and it lights the gantry around it. Large calm dark area in the upper left third for a title to be placed later."
+  },
+  {
+   "name": "intro-1",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ],
+   "prompt": "A colossal, beautiful generation starship seen from outside, long and ribbed like a whale made of cathedrals, thousands of tiny warm windows lit, a green and rose aurora of light streaming around it, sailing through deep teal space toward a distant golden star."
+  },
+  {
+   "name": "intro-2",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "bg-arena"
+   ],
+   "prompt": "Inside the dark bridge of a starship, the giant knight-like guardian robot of the first reference image, seen from behind and below as a huge silhouette, closes its two enormous gauntlets around a big glowing aurora crystal, and its light goes out between the fingers. Last rays of green and rose light escape. Sad and solemn, not violent."
+  },
+  {
+   "name": "intro-3",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ],
+   "prompt": "Seen from outside in space: a tiny round courier capsule, a small bright dot at the FRONT of a very long thin orange heat trail, streaks down diagonally from the starry upper left corner of the picture and at this very moment punches INTO the side of a gigantic dark dead starship at the lower right. White impact flash and a ring of flying hull plates around the point of impact. The trail comes from the open sky, not from the ship. Cold blue space. Strong diagonal composition, action comic."
+  },
+  {
+   "name": "intro-4",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "bg-crash"
+   ],
+   "prompt": "Close, eye-level view, the character fills a third of the picture: the small fox robot of the first reference image sits up in its cracked open egg capsule in the dark cargo bay of the second reference image, looks around with wide curious eyes and hugs a big cream-coloured sealed paper letter with a red wax seal in front of its chest with both paws, the letter clearly visible. Its bushy orange fur tail with the glowing cream tip lights the wreckage around it. No fire. Curious, hopeful."
+  },
+  {
+   "name": "get-claws",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "props"
+   ],
+   "prompt": "Dynamic comic action pose: the small fox robot of the first reference image clings to a vertical metal wall with heavy off-white and orange magnetic claw gauntlets, blue magnetic arcs around the claws, ready to kick off, bushy orange fur tail with glowing cream tip swinging. Bold orange and dark teal background with radiating speed lines. No fire."
+  },
+  {
+   "name": "get-dash",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "props"
+   ],
+   "prompt": "Dynamic comic action pose: the small fox robot of the first reference image shoots horizontally to the right like an arrow, a cyan crystal engine glowing on its back, passing through a shimmering wall of cyan static, leaving three fading cyan after-images behind it, bushy orange fur tail streaming. Bold cyan and dark indigo background with horizontal speed lines. No fire."
+  },
+  {
+   "name": "get-flare",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "props"
+   ],
+   "prompt": "Dynamic comic action pose: the small fox robot of the first reference image leaps a second time in mid-air, pushing off a bright star-shaped burst of golden light under its feet, arms up, joyful, bushy orange fur tail with glowing cream tip curling. Bold golden yellow and deep crimson background with radiating lines."
+  },
+  {
+   "name": "page-1",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "bg-stair"
+   ],
+   "prompt": "Memory of a happy day long ago, warm golden light: the giant knight-like guardian robot of the first reference image gently carries small sleepy children in its huge gauntlets up the grand stairs into the starship. One cheeky four-year-old girl with two short dark pigtails and a yellow raincoat sits in its left hand and bites its enormous metal thumb, and the robot looks down at her, puzzled. Families with bags walk beside it, waving. The robot is brand new here: polished steel and bright gold, a clean whole dark-blue cloak, NO frost, NO ice, NO snow, NO rust, a gentle soft BLUE eye-slit and a brightly glowing aurora crystal in its chest."
+  },
+  {
+   "name": "page-2",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "bg-green"
+   ],
+   "prompt": "Funny warm memory: in the sunny spaceship greenhouse, the giant knight-like guardian robot of the first reference image sits hunched on the ground holding a tiny watering can between two fingers, watering a small bed of roses and completely flooding it. A gardener throws up their hands, and a four-year-old girl with two short dark pigtails and a yellow raincoat has fallen over backwards laughing in the puddle. The robot is brand new here: polished steel and bright gold, a clean whole dark-blue cloak, NO frost, NO ice, NO snow, NO rust, a gentle soft BLUE eye-slit and a brightly glowing aurora crystal in its chest."
+  },
+  {
+   "name": "page-3",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ],
+   "prompt": "Ominous memory: a glowing starship sails small in the distance while in the foreground a silent swarm of huge black moth-like machines with thin violet edges unfolds its wings in the dark of space, all of them turning toward the ship's light."
+  },
+  {
+   "name": "page-4",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "bg-arena"
+   ],
+   "prompt": "Quiet tender memory: an old woman ship's captain with a silver braid and a dark blue coat stands on the bridge and lays her small hand on the huge gauntlet of the kneeling giant guardian robot of the first reference image, which has a soft blue eye and a glowing aurora crystal in its chest. She looks up at it, trusting. Through the window behind them, faraway black moth shapes."
+  },
+  {
+   "name": "page-5",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "bg-cryo"
+   ],
+   "prompt": "Quiet memory at night: the giant guardian robot of the first reference image walks down a long hall of round glass sleeping pods with sleeping people inside, and covers a small glowing lamp with its huge hand. Behind it everything is dark blue, in front of it the last warm lamps are still lit. From the nearest open pod a four-year-old girl with two short dark pigtails looks up at it and points at the last lamp. The robot is brand new here: polished steel and gold, whole cloak, NO frost on it, a gentle sad soft BLUE eye-slit, never red."
+  },
+  {
+   "name": "page-6",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "bg-arena"
+   ],
+   "prompt": "Lonely memory: the giant guardian robot of the first reference image sits alone against a wall in the cold dark bridge, frost on its shoulders, its cloak torn, scratching one more short line into a wall that is completely covered with thousands of tally marks. The eye is a dim blue turning red. Snow drifts."
+  },
+  {
+   "name": "page-7",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "foe-warden"
+   ],
+   "prompt": "Sad memory, close-up: the bell-shaped helm of the giant guardian robot of the first reference image, frost-covered, its single vertical eye-slit now red, and reflected in its dark polished chest plate one tiny firefly of light which its enormous fingers are about to snuff out. Deep blue and black, one spot of warm light."
+  },
+  {
+   "name": "page-8",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "fox-ref"
+   ],
+   "prompt": "Warm memory: in a cosy cluttered workshop full of letters, stamps and tools, with a night window, the hands and arms of a smiling mechanic in a mustard sweater tie an orange scarf around the neck of the small new fox robot of the reference image, sitting on the workbench with a sealed paper letter with a red wax seal in its paws and its bushy orange fur tail with glowing cream tip curled around it. No fire."
+  },
+  {
+   "name": "boss",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "bg-arena"
+   ],
+   "prompt": "Extreme wide close-up of the bell-shaped helm and frosted shoulders of the giant guardian robot of the first reference image, leaning out of the darkness toward the viewer, the single vertical eye-slit blazing red, cloak like torn wings. Black and deep blue with a strong red rim light. Intimidating but noble."
+  },
+  {
+   "name": "end-1",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "fox-ref",
+    "bg-arena"
+   ],
+   "prompt": "The giant guardian robot of the first reference image kneels exhausted, head bowed, its eye dim. The tiny fox robot of the second reference image stands before it on tiptoe and holds up a paper letter with a red wax seal. The glowing cream tip of its bushy orange fur tail lights both faces. Dark bridge around them. Tender, quiet. No fire."
+  },
+  {
+   "name": "end-2",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "fox-ref",
+    "cover"
+   ],
+   "prompt": "The most joyful picture of the whole book, very bright: a gigantic explosion of aurora light in green, rose and gold pours out of the crystal in the chest of the kneeling giant guardian robot of the first reference image and fills the ENTIRE picture with swirling ribbons, sparkles and radiating beams, all darkness is gone. In front of the crystal the tiny fox robot of the second reference image, seen as a small happy figure with its arms thrown up and its bushy orange fur tail raised. The giant looks down with a soft blue eye, astonished and happy. No fire."
+  },
+  {
+   "name": "end-3",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "fox-ref",
+    "bg-green"
+   ],
+   "prompt": "Bright warm morning in the starship greenhouse, all lamps lit, aurora shining through the glass roof: people of all ages in simple sleeping clothes wake up, hug and look around in wonder, children climb on the big happy giant guardian robot of the first reference image, now with a soft blue eye and a glowing aurora crystal in its chest, holding a tiny watering can. On its shoulder the small fox robot of the second reference image sleeps curled up in its bushy orange tail. No fire."
+  },
+  {
+   "name": "end-moths",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "intro-1",
+    "page-3"
+   ],
+   "prompt": "Wide, wondrous, peaceful picture: the great starship of the first reference image floats in space with every single window lit warm gold and a green and rose aurora around it. Thousands of the giant moths of the second reference image come out of the dark toward it and settle gently around it like petals, but now their wings are translucent and glow softly in rose, gold and green, beautiful and kind, no longer frightening. A golden sun is close. Joy and relief."
+  },
+  {
+   "name": "end-letter",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "page-2",
+    "fox-ref"
+   ],
+   "prompt": "Funny and warm picture in golden light: the giant guardian robot of the first reference image, clean and polished with a soft blue eye and a glowing aurora crystal in its chest, sits bent over a tiny writing desk in the starship greenhouse and writes a letter with a tiny pencil held between two enormous fingers, concentrating very hard, crumpled paper balls everywhere. The four-year-old girl with two short dark pigtails and a yellow raincoat sits on its knee and tells it what to write. The small fox robot of the second reference image sleeps on top of the desk, curled up in its bushy orange tail, and one small glowing moth sits on its nose. No fire."
+  }
+ ]
+}

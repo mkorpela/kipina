@@ -1,0 +1,378 @@
+/// Fighting, resting, dying, saving and the ending, each played out on the real map.
+namespace kipina
+
+priv fn fresh() -> Game { Game.new(false, 7) }
+
+/// Drop the player into a tile with these abilities, past the mercy of waking up.
+priv fn Game.put(mut g: Game, col: u64, row: u64) {
+    g.body = Body.new(col.to_f32() * TILE + 3.0, row.to_f32() * TILE + 2.0)
+    let (x, y) = g.middle()
+    g.room = room_at(x, y)
+    g.mercy = 0
+    g.resting = false
+    for _ in 0..12 { g.tick(0) }
+}
+
+/// Hold these buttons for some frames and count how often `what` happened.
+priv fn Game.hold(mut g: Game, input: u32, frames: u32, what: u8) -> u32 {
+    let times: u32 = 0
+    for _ in 0..frames {
+        g.tick(input)
+        for e in g.events { if e.what == what { times += 1 } }
+    }
+    times
+}
+
+/// Leave a single foe in the world, standing at a tile and doing nothing on its own.
+priv fn Game.only(mut g: Game, letter: u8, col: u64, row: u64) {
+    g.foes.clear()
+    if Foe.from_mark(Mark { what: letter, col, row }) is .Some(f) { g.foes.push(f) }
+}
+
+priv fn index_of(g: Game, what: u8) -> u64 {
+    for i in 0..g.finds.len() { if g.finds[i].what == what { return i } }
+    999
+}
+
+test "a new game wakes at the start, whole, with the ship stocked" {
+    let g = fresh()
+    assert g.hp == 4 && g.max_hp() == 4
+    assert g.room == 0 && g.abilities == 0 && g.taken == 0
+    assert g.finds.len() == 14
+    assert g.pods.len() == 6
+    let wardens: u64 = 0
+    for f in g.foes { if f.kind == WARDEN { wardens += 1 } }
+    assert wardens == 1
+    let easy = Game.new(true, 7)
+    assert easy.hp == 7
+}
+
+test "three swings beat a crawler and fill the charge" {
+    let g = fresh()
+    g.put(38, 65)
+    g.only('c', 39, 65)
+    g.body.face = 1.0
+    let beaten: u32 = 0
+    for _ in 0..4 {
+        if g.foes[0].hp == 0 { break }
+        // Hold it still in front of the claws.
+        g.foes[0].x = g.body.x + 16.0
+        g.foes[0].state = WANDER
+        g.foes[0].rest = 60
+        g.mercy = 60
+        beaten += g.hold(STRIKE, 2, BEAT)
+        beaten += g.hold(0, 30, BEAT)
+    }
+    assert beaten == 1
+    assert g.foes[0].hp == 0
+    assert g.charge == 3
+}
+
+test "one swing hits a foe only once" {
+    let g = fresh()
+    g.put(38, 65)
+    g.only('t', 39, 65)
+    g.body.face = 1.0
+    assert g.hold(STRIKE, 20, STRUCK) == 1
+    assert g.foes[0].hp == 2
+}
+
+test "touching a foe costs one health and gives a moment of mercy" {
+    let g = fresh()
+    g.put(38, 65)
+    g.only('t', 38, 65)
+    assert g.hold(0, 40, HURT) == 1
+    assert g.hp == 3
+    assert g.mercy > 0
+}
+
+test "dashing goes through a foe unharmed" {
+    let g = fresh()
+    g.abilities = CLAWS | PHASE
+    g.put(36, 65)
+    g.only('t', 38, 65)
+    g.body.face = 1.0
+    let before = g.body.x
+    let hurt = g.hold(DASH, 1, HURT) + g.hold(0, 10, HURT)
+    assert hurt == 0
+    assert g.body.x > before + 40.0
+}
+
+test "striking down on a foe bounces the player up and gives the dash and flare back" {
+    let g = fresh()
+    g.abilities = CLAWS | PHASE | FLARE
+    g.put(38, 65)
+    g.only('t', 38, 65)
+    g.body.y = g.foes[0].y - 34.0
+    g.body.grounded = false
+    g.body.vy = 1.0
+    g.body.dash_ready = false
+    g.body.flare_ready = false
+    let bounced: u32 = 0
+    for _ in 0..12 {
+        g.tick(DOWN | STRIKE)
+        for e in g.events { if e.what == BOUNCED { bounced += 1 } }
+        if bounced > 0 { break }
+    }
+    assert bounced == 1
+    assert g.body.vy < -4.0
+    assert g.body.dash_ready && g.body.flare_ready
+    // The bounce carries on upward without the jump button.
+    let from = g.body.y
+    let _ = g.hold(0, 20, HURT)
+    assert g.body.y < from - 30.0
+}
+
+test "claws knock an orb out of the air" {
+    let g = fresh()
+    g.put(38, 65)
+    g.foes.clear()
+    g.body.face = 1.0
+    g.shots.push(Shot { x: g.body.x + 40.0, y: g.body.y + 2.0, vx: -2.0, vy: 0.0, wave: false, life: 240 })
+    assert g.hold(STRIKE, 14, PARRIED) == 1
+    assert g.shots.len() == 0
+    assert g.hp == 4
+}
+
+test "a sentry sees, warns and fires, and the orb hurts" {
+    let g = fresh()
+    g.put(38, 65)
+    g.only('t', 48, 65)
+    let fired: u32 = 0
+    let hurt: u32 = 0
+    for _ in 0..240 {
+        g.tick(0)
+        for e in g.events {
+            if e.what == FIRED { fired += 1 }
+            if e.what == HURT { hurt += 1 }
+        }
+    }
+    assert fired >= 2
+    assert hurt >= 1
+}
+
+test "mending costs three charge, takes time and gives one health" {
+    let g = fresh()
+    g.put(38, 65)
+    g.foes.clear()
+    g.hp = 2
+    g.charge = 4
+    assert g.hold(MEND, 41, MENDED) == 0
+    assert g.hold(MEND, 60, MENDED) == 1
+    assert g.hp == 3 && g.charge == 1
+}
+
+test "spikes cost health and put the player back on safe ground" {
+    let g = fresh()
+    g.put(45, 65)
+    g.foes.clear()
+    let safe = g.safe_x
+    let spiked: u32 = 0
+    for _ in 0..200 {
+        g.tick(if spiked == 0 { RIGHT } else { 0 })
+        for e in g.events { if e.what == SPIKED { spiked += 1 } }
+    }
+    assert spiked == 1
+    assert g.hp == 3
+    assert g.body.grounded
+    assert !g.body.on_spikes(g.world)
+    assert g.safe_x >= safe
+}
+
+test "losing all health wakes the player at the last pod with everything kept" {
+    let g = fresh()
+    g.put(38, 65)
+    g.foes.clear()
+    g.taken = 1u32 << index_of(g, '1').to_u32()
+    g.abilities = CLAWS
+    g.hp = 1
+    g.only('t', 38, 65)
+    let died = g.hold(0, 1, DIED)
+    assert died == 1
+    let woke = g.hold(0, 100, WOKE)
+    assert woke == 1
+    assert g.hp == 4 && g.deaths == 1
+    assert g.abilities == CLAWS
+    assert g.foes.len() > 5
+}
+
+test "a pod heals, restocks the ship and becomes the place to wake" {
+    let g = fresh()
+    g.hp = 1
+    let pod = g.pods[2]
+    for i in 0..g.foes.len() { g.foes[i].hp = 0 }
+    g.put(pod.col, pod.row)
+    assert g.pod == 2
+    assert g.hp == 4
+    let standing: u64 = 0
+    for f in g.foes { if f.hp > 0 { standing += 1 } }
+    assert standing > 5
+    g.hp = 1
+    g.wake()
+    let (x, _) = g.middle()
+    assert distance(x - pod.col.to_f32() * TILE - 8.0) < 2.0
+}
+
+test "picking up an ability, a page and a cell" {
+    let g = fresh()
+    for what in b"1*+" {
+        let i = index_of(g, what)
+        let m = g.finds[i]
+        g.foes.clear()
+        g.put(m.col, m.row)
+        assert g.taken & (1u32 << i.to_u32()) != 0
+    }
+    assert g.abilities == CLAWS
+    assert g.max_hp() == 5 && g.hp == 5
+}
+
+test "a save comes back the same and nonsense is refused" {
+    let g = fresh()
+    g.taken = (1u32 << index_of(g, '1').to_u32()) | (1u32 << index_of(g, '+').to_u32())
+    g.abilities = CLAWS
+    g.pod = 1
+    g.seen = 13
+    g.frames = 4000
+    g.deaths = 3
+    let save = g.save()
+    let .Some(back) = Game.load(save, 1) else { assert false; return }
+    assert back.abilities == CLAWS && back.taken == g.taken && back.pod == 1
+    assert back.max_hp() == 5 && back.hp == 5
+    assert back.frames == 4000 && back.deaths == 3
+    assert back.seen & 13 == 13
+
+    let old = save
+    old[0] = 9
+    assert Game.load(old, 1) is .None
+    let odd = save
+    odd[2] = 0xffff_ffff
+    assert Game.load(odd, 1) is .None
+    let short: [u32; 3] = [1, 0, 0]
+    assert Game.load(short, 1) is .None
+    // A pod that does not exist falls back to the start of the game.
+    let lost = save
+    lost[3] = 500
+    let .Some(there) = Game.load(lost, 1) else { assert false; return }
+    assert there.room == 0
+}
+
+const ARENA_FLOOR: u64 = 14
+
+priv fn enter_arena() -> Game {
+    let g = fresh()
+    g.abilities = CLAWS | PHASE | FLARE
+    g.put(92, ARENA_FLOOR)
+    g
+}
+
+priv fn warden_of(g: Game) -> u64 {
+    for i in 0..g.foes.len() { if g.foes[i].kind == WARDEN { return i } }
+    999
+}
+
+test "the Warden waits until the player is well inside, then the gate shuts" {
+    let g = enter_arena()
+    assert !g.fighting && !g.world.shut
+    assert g.foes[warden_of(g)].state == WATCH
+    assert g.hold(RIGHT, 60, FIGHT) == 1
+    assert g.fighting && g.world.shut
+    // The gate really is a wall now.
+    g.mercy = 80
+    let _ = g.hold(LEFT, 60, HURT)
+    let gate = 92.0 * TILE
+    assert g.body.x >= gate
+}
+
+test "the Warden uses every attack and never leaves the arena" {
+    let g = enter_arena()
+    let _ = g.hold(RIGHT, 60, FIGHT)
+    let leaps: u32 = 0
+    let rushes: u32 = 0
+    let volleys: u32 = 0
+    for i in 0..6000u32 {
+        g.hp = 4
+        g.mercy = 10
+        g.tick(if (i / 90) % 2 == 0 { RIGHT } else { LEFT })
+        let f = g.foes[warden_of(g)]
+        if f.clock == 0 {
+            if f.state == LEAP { leaps += 1 }
+            if f.state == RUSH { rushes += 1 }
+            if f.state == VOLLEY { volleys += 1 }
+        }
+        assert f.x >= 92.0 * TILE && f.x + 40.0 <= 118.0 * TILE
+        assert f.y + 46.0 <= 15.0 * TILE + 0.5
+        assert g.shots.len() < 60
+    }
+    assert leaps > 3 && rushes > 3 && volleys > 3
+}
+
+/// Bring the Warden down to its last blow and land it.
+priv fn free_the_warden(mut g: Game) {
+    let _ = g.hold(RIGHT, 60, FIGHT)
+    let i = warden_of(g)
+    g.foes[i].hp = 1
+    g.foes[i].state = STUNNED
+    g.foes[i].clock = 0
+    g.shots.clear()
+    g.mercy = 60
+    g.body.face = 1.0
+    g.foes[i].x = g.body.x + 16.0
+    let _ = g.hold(STRIKE, 2, FREED)
+}
+
+test "the last blow frees the Warden, and going to it brings the dawn" {
+    let g = enter_arena()
+    free_the_warden(mut g)
+    assert g.freed && !g.fighting && !g.world.shut && !g.done
+    // The player already stands beside it, so waiting for it to calm down is enough.
+    assert g.hold(0, 60, DAWN) == 0
+    let dawns = g.hold(0, 80, DAWN)
+    let i = warden_of(g)
+    assert g.foes[i].state == KNEEL
+    // It no longer hurts to stand by it.
+    let hp = g.hp
+    g.mercy = 0
+    for _ in 0..200 {
+        if g.done { break }
+        let (x, _) = g.middle()
+        g.tick(if x < g.foes[i].x + 10.0 { RIGHT } else { LEFT })
+        for e in g.events { if e.what == DAWN { dawns += 1 } }
+    }
+    assert g.done && dawns == 1
+    assert g.hp == hp
+}
+
+test "a game saved after the fight can still be finished" {
+    let g = enter_arena()
+    free_the_warden(mut g)
+    let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
+    assert back.freed && !back.done
+    let i = warden_of(back)
+    assert i != 999
+    assert back.foes[i].state == KNEEL
+    back.put(108, ARENA_FLOOR)
+    assert !back.fighting
+    let dawns = back.hold(RIGHT, 20, DAWN)
+    for _ in 0..300 {
+        if back.done { break }
+        let (x, _) = back.middle()
+        dawns += back.hold(if x < back.foes[i].x + 10.0 { RIGHT } else { LEFT }, 1, DAWN)
+    }
+    assert back.done && dawns == 1
+}
+
+test "dying in the fight opens the gate and heals the Warden" {
+    let g = enter_arena()
+    let _ = g.hold(RIGHT, 60, FIGHT)
+    let i = warden_of(g)
+    g.foes[i].hp = 5
+    g.hp = 1
+    g.mercy = 0
+    g.foes[i].x = g.body.x
+    let died = g.hold(0, 5, DIED)
+    assert died == 1
+    let _ = g.hold(0, 100, WOKE)
+    assert !g.fighting && !g.world.shut
+    assert g.foes[warden_of(g)].hp == WARDEN_HP
+    assert g.foes[warden_of(g)].state == WATCH
+}
