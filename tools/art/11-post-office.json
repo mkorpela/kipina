@@ -1,0 +1,25 @@
+{
+ "style": "Style: match the reference image's modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "props-3",
+   "prompt": "Sheet of exactly 8 separate game props in a clean grid of 4 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, all seen straight from the front, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow. Row 1: 1 a small old-fashioned park bench of dark iron and warm wood slats standing under an antique curved iron street lamp that is switched off, lamp glass dark, bench and lamp are one object; 2 exactly the same bench and street lamp, the lamp switched on and shining warm yellow; 3 the cracked empty half shell of an egg-shaped white metal escape pod, broken open and dented, with an orange cushion inside, tilted a little; 4 one shiny brass hexagonal nut, seen from the front. Row 2: 5 a folded paper map with a red pin, no writing; 6 a small brass oil can with a long thin spout; 7 a copper coil spring; 8 a stack of brass hexagonal nuts.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "props",
+    "fox-ref"
+   ]
+  },
+  {
+   "name": "npc-lokero",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 4 separate drawings of the same character, arranged in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, all at exactly the same scale, seen from the front turned slightly to the LEFT. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes. Character: a friendly old post-office robot whose whole body is an upright wooden cabinet of small pigeonholes stuffed with letters and parcels, on one single wheel, with a round brass clock-like face on top with two kind blue lamp eyes, a small dark-blue postman's cap, and four thin jointed brass arms. Poses: 1 standing still, all hands folded; 2 waving hello with one hand; 3 busily sorting letters with all four arms, looking down; 4 delighted, arms thrown up, eyes shining.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "foe-stoker"
+   ]
+  }
+ ]
+}

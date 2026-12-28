@@ -11,21 +11,40 @@ pub const DOWN: u32 = 8
 pub const JUMP: u32 = 16
 pub const STRIKE: u32 = 32
 pub const DASH: u32 = 64
-pub const MEND: u32 = 128
+/// Give the nearest thing a spark: light a lamp, wake a machine, tend the garden, talk.
+pub const SPARK: u32 = 128
 
 /// Abilities, as bits.
 pub const CLAWS: u32 = 1
 pub const PHASE: u32 = 2
 pub const FLARE: u32 = 4
-/// The stamps: a longer reach, quicker mending and a quicker dash.
+/// The stamps: a longer reach, quicker mending by lamplight and a quicker dash.
 pub const EXPRESS: u32 = 8
 pub const FRAGILE: u32 = 16
 pub const AIRMAIL: u32 = 32
+/// Bought at the post office: quicker feet, cheaper lamps, a full map and a spare cell.
+pub const FAST: u32 = 64
+pub const THRIFTY: u32 = 128
+pub const CHART: u32 = 256
+pub const SPARE: u32 = 512
+/// Parcel stickers. Any one of them makes a swipe throw sparks, and each adds something of its own:
+/// three sparks, bouncing, seeking, swiping twice, big ones, and orbs that turn back.
+pub const FAN: u32 = 1024
+pub const BOUNCY: u32 = 2048
+pub const SEEKING: u32 = 4096
+pub const COPY: u32 = 8192
+pub const BIG: u32 = 16384
+pub const RETURN: u32 = 32768
+pub const STICKERS: u32 = 64512
+/// Grown in the garden: a spare cell, and a tail that charges twice as fast.
+pub const ROSE: u32 = 65536
+pub const LIVELY: u32 = 131072
 
 pub const BODY_W: f32 = 10.0
 pub const BODY_H: f32 = 14.0
 
 const RUN: f32 = 2.2
+const FAST_RUN: f32 = 2.7
 const RUN_GAIN: f32 = 0.45
 const AIR_GAIN: f32 = 0.42
 const JUMP_SPEED: f32 = 5.4
@@ -143,6 +162,7 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
     let steer: f32 = 0.0
     if input & RIGHT != 0 { steer += 1.0 }
     if input & LEFT != 0 { steer -= 1.0 }
+    let run = if abilities & FAST != 0 { FAST_RUN } else { RUN }
     let did: Move = .Nothing
 
     if pressed & DASH != 0 && abilities & PHASE != 0 && b.dash_ready && b.dash_rest == 0 {
@@ -161,11 +181,11 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
         b.dash = tick(b.dash)
         b.vx = b.face * DASH_SPEED
         b.vy = 0.0
-        if b.dash == 0 && !in_static { b.vx = b.face * RUN }
+        if b.dash == 0 && !in_static { b.vx = b.face * run }
     } else {
         if b.lock == 0 {
             let gain = if b.grounded { RUN_GAIN } else { AIR_GAIN }
-            b.vx = toward(b.vx, steer * RUN, gain)
+            b.vx = toward(b.vx, steer * run, gain)
             if steer != 0.0 { b.face = steer }
         }
         let pull = if b.vy >= 0.0 { FALL } else if input & JUMP != 0 || b.spring > 0 { FLOAT } else { CUT }
@@ -237,7 +257,7 @@ priv fn Body.on_ledge(b: Body, w: World) -> bool {
 
 priv fn Body.slide_x(mut b: Body, w: World, phasing: bool) {
     let next = b.x + b.vx
-    if !w.blocked(next, b.y, BODY_W, BODY_H, phasing) {
+    if !w.bars(next, b.y, BODY_W, BODY_H, phasing) {
         b.x = next
         return
     }
@@ -254,7 +274,7 @@ priv fn Body.slide_y(mut b: Body, w: World, phasing: bool) {
     b.grounded = false
     let next = b.y + b.vy
     if b.vy < 0.0 {
-        if w.blocked(b.x, next, BODY_W, BODY_H, phasing) {
+        if w.bars(b.x, next, BODY_W, BODY_H, phasing) {
             b.y = (cell(next) + 1).to_f32() * TILE
             b.vy = 0.0
         } else {
@@ -264,7 +284,7 @@ priv fn Body.slide_y(mut b: Body, w: World, phasing: bool) {
     }
     let row = cell(next + BODY_H - 0.01)
     let top = row.to_f32() * TILE
-    let lands = w.blocked(b.x, next, BODY_W, BODY_H, phasing)
+    let lands = w.bars(b.x, next, BODY_W, BODY_H, phasing)
     if !lands && b.sink == 0 && b.y + BODY_H <= top + 0.01 {
         lands = w.touches(b.x, top, BODY_W, 1.0, LEDGE)
     }

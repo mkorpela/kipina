@@ -203,13 +203,13 @@ K.Effects = class {
     const kind = K.ROOMS[room].mote;
     const look = {
       snow: [0.1, 0.42, '#f3fbff'], spore: [0.08, -0.16, '#e9f2a0'], petal: [0.3, 0.3, '#ffb3c6'], paper: [0.24, 0.2, '#f3e6c4'],
-      bubble: [0.03, -0.45, '#a8fff4'], dust: [0.09, -0.05, '#d8e4ea'], spark: [0.14, 0.1, '#ffc46b'],
+      bubble: [0.03, -0.45, '#a8fff4'], dust: [0.09, -0.05, '#d8e4ea'], spark: [0.14, 0.1, '#ffc46b'], ember: [0.1, -0.5, '#ff9a4d'], star: [0.02, 0, '#e8edff'],
     }[kind];
     for (const m of this.motes) {
       const wrap = (v, n) => ((v % n) + n) % n;
       const x = camX - 20 + wrap(m.x + time * look[0] * m.z + Math.sin(time * 0.017 + m.s * 9) * 9 - camX * m.z, 440);
       const y = camY - 18 + wrap(m.y + time * look[1] * m.z - camY * m.z, 261);
-      g.globalAlpha = (0.25 + m.s * 0.5) * (kind === 'spark' ? 0.5 + 0.5 * Math.sin(time * 0.1 + m.s * 40) : 1);
+      g.globalAlpha = (0.25 + m.s * 0.5) * (kind === 'spark' || kind === 'ember' || kind === 'star' ? 0.5 + 0.5 * Math.sin(time * 0.1 + m.s * 40) : 1);
       g.fillStyle = look[2];
       g.beginPath();
       if (kind === 'paper') {

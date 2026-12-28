@@ -25,7 +25,7 @@ K.Art = class {
 {
   const mix = (a, b, t) => a + (b - a) * t;
   const near = (a, b) => Math.abs(a - b) < 40;
-  const { STATIC, GATE } = K.TILE;
+  const { STATIC } = K.TILE;
 
   K.Painter = class {
     constructor(canvas, engine, art) {
@@ -42,15 +42,13 @@ K.Art = class {
       this.idle = 0;
       this.spin = 0;
       this.squash = 0;
-      this.gate = 0;
       this.statics = [];
-      this.gates = [];
       for (let r = 0; r < K.MAP_H; r++) {
         for (let c = 0; c < K.MAP_W; c++) {
           if (engine.tile(c, r) === STATIC) this.statics.push([c, r]);
-          if (engine.tile(c, r) === GATE) this.gates.push([c, r]);
         }
       }
+      this.findThings();
       // Every picture again in plain white, for the flash when something is hit.
       const src = art.images.sprites;
       this.white = document.createElement('canvas');
@@ -91,12 +89,16 @@ K.Art = class {
       this.fx.step();
       const moving = s.grounded && Math.abs(s.vx) > 0.4;
       this.stride = moving ? this.stride + Math.abs(s.vx) : 0;
-      this.idle = moving || !s.grounded || s.strike || s.mending ? 0 : this.idle + 1;
+      this.idle = moving || !s.grounded || s.strike ? 0 : this.idle + 1;
       if (this.spin > 0) this.spin--;
       this.squash *= 0.8;
       this.tail.step(s.vx, s.vy, s.face);
       this.scarf.step(s.vx, s.vy, s.face, 0.6);
-      this.gate += ((s.fighting ? 1 : 0) - this.gate) * 0.16;
+      this.stepThings(s);
+      // Kneel for a moment when a spark is given.
+      if (this.tending > 0) this.tending--;
+      const own = s.abilities;
+      this.colors = K.STICKERS.slice(0, 6).filter((_, i) => own & (1024 << i)).map((k) => k.color);
     }
 
     // Which drawing of Kipinä fits this moment.
@@ -109,7 +111,7 @@ K.Art = class {
         if (s.aim === 2) return 'down';
         return s.strike > 11 ? 'wind' : s.strike > 5 ? 'swipe' : 'follow';
       }
-      if (s.mending) return 'mend';
+      if (this.tending > 0 && s.grounded && Math.abs(s.vx) < 0.6) return 'mend';
       if (s.sliding) return 'cling';
       if (!s.grounded) return this.spin ? 'flip' : s.vy < -1.6 ? 'leap' : s.vy < 1.6 ? 'apex' : 'fall';
       if (Math.abs(s.vx) > 0.4) return K.RUN[Math.floor(this.stride / 8.5) % K.RUN.length];
@@ -155,14 +157,19 @@ K.Art = class {
       const py = at('y') + 14;
       this.glow(px, py - 8, 60, `rgba(255,190,90,${0.2 * this.spark(s)})`);
       this.drawStatics();
-      this.drawPodsAndFinds(s);
+      this.drawThings(s);
+      this.drawFinds(s);
+      this.drawEcho(s);
       this.drawFoes(was, s, blend);
       this.drawFox(s, px, py, blend);
       this.drawShots(was, s, blend);
-      this.drawGate();
+      this.drawFlaps();
+      this.drawHeat(s);
       this.fx.draw(g, blend);
       this.fx.drift(g, s.room, camX, camY, this.time + blend);
       this.darkness(px, py - 8, s);
+      this.drawLamplight(s);
+      this.drawPrompt(s);
       this.fx.drawWords(g, blend, this.small);
       this.drawBubbles(s, camX);
       if (this.fx.flash > 0.02) {
@@ -313,58 +320,23 @@ K.Art = class {
       }
     }
 
-    drawGate() {
-      if (this.gate < 0.02 || !this.gates.length) return;
+    drawFinds(s) {
       const g = this.g;
-      const x = this.gates[0][0] * 16;
-      const y = this.gates[0][1] * 16;
-      const high = 48 * this.gate;
-      g.fillStyle = '#3c4048';
-      g.strokeStyle = K.INK;
-      g.lineWidth = 2;
-      for (const side of [0, 16]) {
-        g.beginPath();
-        g.rect(x + side + 2, y - 2, 12, high);
-        g.fillStyle = side ? '#565b63' : '#3f434b';
-        g.fill();
-        g.stroke();
-        g.fillStyle = '#c9a24c';
-        for (let i = 8; i < high - 4; i += 12) g.fillRect(x + side + 4, y + i, 8, 2.4);
-      }
-    }
-
-    drawPodsAndFinds(s) {
-      const g = this.g;
-      const sprites = this.art.images.sprites;
-      const cam = this.cam;
-      const inView = (x, y) => x > cam.x - 40 && x < cam.x + 440 && y > cam.y - 40 && y < cam.y + 265;
-      this.engine.pods.forEach((p, i) => {
-        const x = p.col * 16 + 8;
-        const y = p.row * 16 + 16;
-        if (!inView(x, y)) return;
-        const lit = s.pod === i;
-        if (lit) this.glow(x, y - 16, 54, 'rgba(255,205,110,.36)');
-        const a = K.ATLAS.pod1;
-        const name = lit ? 'pod1' : 'pod0';
-        const b = K.ATLAS[name];
-        K.sprite(g, sprites, name, x, y + 1, 0.2, 1, b[4] + a[2] / 2, b[5] + b[3]);
-      });
       this.engine.finds.forEach((f, i) => {
-        if (s.taken & (1 << i)) return;
+        if (s.taken & (1 << i) || f.what === 'L') return;
+        const look = K.FINDS[f.what];
         const bob = Math.sin(this.time * 0.05 + i) * 2.2;
         const x = f.col * 16 + 8;
         const y = f.row * 16 + 6 + bob;
-        if (!inView(x, y)) return;
-        const name = { 1: 'claws', 2: 'dashgem', 3: 'flare', '*': 'page', '+': 'cell' }[f.what];
-        const gift = f.what > '0' && f.what < '4';
-        const color = { 1: '255,150,70', 2: '90,220,255', 3: '255,190,70', '*': '255,240,200', '+': '255,200,90' }[f.what];
-        this.glow(x, y, gift ? 58 : 32, `rgba(${color},.4)`);
+        if (!this.sees(x, y)) return;
+        const gift = f.what > '0' && f.what < '7';
+        this.glow(x, y, gift ? 58 : 32, `rgba(${look.light},.4)`);
         if (gift) {
           // Turning rays, so an ability is seen from across a room.
           g.save();
           g.translate(x, y);
           g.rotate(this.time * 0.008);
-          g.fillStyle = `rgba(${color},.16)`;
+          g.fillStyle = `rgba(${look.light},.16)`;
           for (let k = 0; k < 8; k++) {
             g.rotate(Math.PI / 4);
             g.beginPath();
@@ -375,15 +347,51 @@ K.Art = class {
           }
           g.restore();
         }
-        const a = K.ATLAS[name];
-        K.sprite(g, sprites, name, x, y, gift ? 0.15 : 0.085, 1, a[4] + a[2] / 2, a[5] + a[3] / 2);
+        if (f.what === 's') this.drawSeed(x, y, i);
+        else this.place(look.name, x, y, { high: look.high, mid: true });
       });
+    }
+
+    // A seed: a small round pip with a sprout, in a paper cone.
+    drawSeed(x, y, i) {
+      const g = this.g;
+      g.save();
+      g.translate(x, y + 3);
+      g.rotate(Math.sin(this.time * 0.05 + i) * 0.15);
+      g.strokeStyle = K.INK;
+      g.lineWidth = 1.3;
+      g.beginPath();
+      g.moveTo(-6, -3);
+      g.lineTo(0, 9);
+      g.lineTo(6, -3);
+      g.closePath();
+      g.fillStyle = '#f3e6c4';
+      g.fill();
+      g.stroke();
+      g.beginPath();
+      g.ellipse(0, -5, 4.6, 5.4, 0, 0, 7);
+      g.fillStyle = '#b5713a';
+      g.fill();
+      g.stroke();
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(0, -10);
+        g.quadraticCurveTo(side * 2, -17, side * 8, -15);
+        g.quadraticCurveTo(side * 6, -9, 0, -10);
+        g.fillStyle = '#9cc04e';
+        g.fill();
+        g.stroke();
+      }
+      g.restore();
     }
 
     foePose(f) {
       if (f.kind === 0) return f.state === 1 ? 'coil' : f.state === 2 ? 'charge' : (this.time >> 3) % 2 ? 'crawl1' : 'crawl2';
       if (f.kind === 1) return f.hurt ? 'angry' : f.state === 2 ? (Math.hypot(f.vx, f.vy) > 0.9 ? 'dive' : 'angry') : (this.time >> 5) % 2 ? 'wisp1' : 'wisp2';
       if (f.kind === 2) return f.state === 1 ? 'aim' : f.state === 3 ? 'recoil' : f.near ? 'awake' : 'asleep';
+      if (f.kind === 4) return f.hurt ? 'mothOh' : ['moth1', 'moth2', 'moth3', 'moth2'][(this.time >> 2) % 4];
+      if (f.kind === 5) return f.state === 7 ? 'dizzy' : f.state === 2 || Math.abs(f.vx) > 1.2 ? 'ball1' : 'roll0';
+      if (f.kind === 6) return { 1: 'stokeWind', 2: 'stokeBall', 4: 'stokeIn', 5: 'stokeOut', 6: 'stokeWind', 7: 'stokeIn', 8: 'stokeSit' }[f.state] || 'stoker';
       return { 9: 'guard', 0: 'guard', 4: 'crouch', 5: 'midair', 3: 'slam', 1: 'crouch', 2: 'rush', 6: 'guard', 7: 'kneel', 8: 'kneel' }[f.state];
     }
 
@@ -404,7 +412,9 @@ K.Art = class {
         const name = this.foePose(f);
         const [ax, ay] = kind.at[name];
         let x = fx + kind.w / 2 + (f.hurt ? still : 0);
-        const y = fy + (kind.mid ? kind.h / 2 : kind.h);
+        const ball = name === 'ball1' || name === 'stokeBall';
+        const y = fy + (kind.mid || ball ? kind.h / 2 : kind.h);
+        let turn = 0;
         let tall = 1;
         let wide = 1;
         if (f.kind === 0 && f.state === 0) tall = 1 + Math.sin(this.time * 0.3) * 0.025;
@@ -415,19 +425,32 @@ K.Art = class {
           if (f.state === 4) { const k = Math.min(1, f.clock / 14); tall = 1 - 0.1 * k; wide = 1 + 0.07 * k; }
           if (f.state === 3 && f.clock < 8) { tall = 0.86 + f.clock * 0.0175; wide = 1.1 - f.clock * 0.0125; }
           this.wardenShadow(x, y, fy, kind);
-        } else if (f.kind !== 1) {
+        } else if (f.kind !== 1 && f.kind !== 4) {
           g.fillStyle = 'rgba(5,6,16,.4)';
           g.beginPath();
           g.ellipse(x, y, kind.w * 0.75, 2.2, 0, 0, 7);
           g.fill();
         }
+        if (f.kind === 5 && f.state === 1) { x += this.time % 4 < 2 ? 0.8 : -0.8; tall = 0.92; }
+        if (ball) turn = (this.time * (f.kind === 6 ? 0.3 : 0.36)) % (Math.PI * 2);
+        if (f.kind === 6) {
+          if (f.state === 0 || f.state === 9 || f.state === 8) tall = 1 + Math.sin(this.time * 0.06) * 0.014;
+          if (f.state === 1 || f.state === 6) x += this.time % 4 < 2 ? 0.6 : -0.6;
+          if (f.state === 4) { const k = Math.min(1, f.clock / 26); wide = 1 + 0.13 * k; tall = 1 + 0.05 * k; }
+          if (f.state === 7) turn = Math.sin(this.time * 0.09) * 0.07;
+          this.glow(x + f.face * 4, fy + 22, f.state === 8 ? 24 : 34, 'rgba(255,130,50,.4)');
+        }
+        if (f.kind === 4) this.glow(x, y, 26, 'rgba(190,150,255,.28)');
         if (f.kind === 1) this.glow(x, y, 34, f.state === 2 ? 'rgba(255,90,130,.34)' : 'rgba(90,230,255,.3)');
-        const o = { tall, wide };
+        const o = { tall, wide, turn };
         K.sprite(g, sprites, name, x, y, kind.scale, f.face, ax, ay, o);
         if (f.kind === 3) this.wardenLight(f, name, x, y, kind, ax, ay, tall);
         if (f.hurt > 5) K.sprite(g, this.white, name, x, y, kind.scale, f.face, ax, ay, { ...o, alpha: 0.75 });
         if ((f.kind === 0 || f.kind === 2) && f.state === 1) this.alarm(x, fy - 10, f.clock);
+        if (f.kind === 5 && f.state === 1) this.alarm(x, fy - 10, f.clock);
         if (f.kind === 3 && f.state === 7) this.dizzy(x + f.face * 10, fy - 4);
+        if ((f.kind === 5 || f.kind === 6) && f.state === 7) this.dizzy(x, fy - 5);
+        if (f.kind === 6) this.drawBreath(f);
       }
     }
 
@@ -505,7 +528,13 @@ K.Art = class {
       for (const o of s.shots) {
         const x = o.x + 4 - o.vx * (1 - blend);
         const y = o.y + 4 - o.vy * (1 - blend);
-        if (o.wave) {
+        if (o.kind === 3 || o.kind === 4) { this.drawSpark(o, x, y); continue; }
+        if (o.kind === 2) {
+          this.glow(x, y, 22, 'rgba(255,120,50,.5)');
+          this.place('coal', x, y, { wide: 15, mid: true, turn: this.time * 0.2 });
+          continue;
+        }
+        if (o.kind === 1) {
           // A crest of light running along the floor.
           const dir = Math.sign(o.vx);
           g.save();
@@ -613,17 +642,34 @@ K.Art = class {
       g.globalAlpha = 1;
       const flicker = 1 + Math.sin(this.time * 0.21) * 0.08 + Math.sin(this.time * 0.077) * 0.06;
       this.glow(tip[0], tip[1], (12 + 15 * spark) * flicker, `rgba(255,190,80,${0.5 * spark})`);
-      if (s.charge >= 3 && !s.dead) this.glow(px, py - 9, 17, `rgba(110,225,255,${0.1 + 0.06 * Math.sin(this.time * 0.12)})`);
-      if (s.mending) {
-        const t = s.mending / 42;
-        g.strokeStyle = '#ffe9a0';
-        g.lineWidth = 1.6;
-        g.beginPath();
-        g.arc(px, py - 9, 16, -Math.PI / 2, -Math.PI / 2 + t * Math.PI * 2);
-        g.stroke();
-        this.glow(px, py - 9, 26, `rgba(255,220,120,${0.5 * t})`);
-      }
+      this.drawStatic(s, px, py, tip);
       if (s.strike > 2 && !s.dead) this.slash(s, px, py, blend);
+    }
+
+    // Little arcs run along the tail, more of them the more static it holds.
+    drawStatic(s, px, py, tip) {
+      if (s.dead || !s.charge) return;
+      const g = this.g;
+      const full = s.charge / 9;
+      const root = [px - s.face * 4, py - 6];
+      g.lineCap = 'round';
+      for (let i = 0; i < Math.ceil(full * 4); i++) {
+        const seed = (this.time >> 2) % 97;
+        if (K.hash(i, seed) > 0.25 + full * 0.5) continue;
+        const from = K.hash(i, seed, 1) * 0.6;
+        g.beginPath();
+        for (let k = 0; k <= 4; k++) {
+          const t = from + (k / 4) * 0.4;
+          g.lineTo(root[0] + (tip[0] - root[0]) * t + (K.hash(i, k, seed) - 0.5) * 7, root[1] + (tip[1] - root[1]) * t + (K.hash(k, i, seed) - 0.5) * 7);
+        }
+        g.strokeStyle = 'rgba(70,200,240,.55)';
+        g.lineWidth = 2;
+        g.stroke();
+        g.strokeStyle = '#eaffff';
+        g.lineWidth = 0.7;
+        g.stroke();
+      }
+      this.glow(tip[0], tip[1], 9 + 12 * full, `rgba(110,225,255,${0.34 * full})`);
     }
 
     // Three bright claw marks.
@@ -633,6 +679,7 @@ K.Art = class {
       const face = s.face;
       g.save();
       g.translate(px, py - 8);
+      if (s.abilities & 8) g.scale(1.22, 1.22);
       if (s.aim === 0) g.scale(face, 1);
       else g.rotate(s.aim === 1 ? -Math.PI / 2 : Math.PI / 2);
       if (s.aim === 1) g.scale(1, face);
@@ -665,8 +712,8 @@ K.Art = class {
 
     drawBubbles(s, camX) {
       for (const b of this.fx.bubbles) {
-        const w = s.foes.find((f) => f.kind === 3);
-        if (b.who === 'warden' && w) this.fx.drawBubble(this.g, b, w.x + 20, w.y - 12, camX, camX + K.VIEW_W, this.small);
+        const w = s.foes.find((f) => f.kind === { warden: 3, stoker: 6 }[b.who]);
+        if (w) this.fx.drawBubble(this.g, b, w.x + 18, w.y - 12, camX, camX + K.VIEW_W, this.small);
       }
     }
 
@@ -697,54 +744,61 @@ K.Art = class {
       g.arc(cx, cy, 12.5, 0, 7);
       g.stroke();
 
-      // One little lamp for each point of health.
-      for (let i = 0; i < s.maxHp; i++) {
-        const x = 40 + i * 11.5;
-        const y = 14;
+      // A string of bulbs, one for each point of health.
+      const n = s.maxHp;
+      const gap = 11.5;
+      const cord = (x) => 9 + Math.sin(((x - 34) / (n * gap)) * Math.PI) * 2.6;
+      g.beginPath();
+      for (let x = 31; x <= 36 + n * gap; x += 2) g.lineTo(x, cord(x));
+      g.strokeStyle = K.INK;
+      g.lineWidth = 2.4;
+      g.stroke();
+      g.strokeStyle = '#8d7a4e';
+      g.lineWidth = 0.9;
+      g.stroke();
+      for (let i = 0; i < n; i++) {
+        const x = 40 + i * gap;
+        const y = cord(x) + 7.6;
         const lit = i < s.hp;
-        const last = lit && s.hp === 1;
-        g.beginPath();
-        for (let c = 0; c < 6; c++) {
-          const a = (c / 6) * Math.PI * 2 + Math.PI / 6;
-          const r = 5 + (last ? Math.sin(this.time * 0.25) * 0.7 : 0);
-          g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 1.12);
-        }
-        g.closePath();
+        const last = lit && s.hp === 1 && this.time % 30 < 10;
         g.strokeStyle = K.INK;
-        g.lineWidth = 2.6;
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(x - 1.9, y - 4);
+        g.bezierCurveTo(x - 7.4, y + 1.4, x - 3.4, y + 6.4, x, y + 6.4);
+        g.bezierCurveTo(x + 3.4, y + 6.4, x + 7.4, y + 1.4, x + 1.9, y - 4);
+        g.closePath();
         g.stroke();
-        g.fillStyle = lit ? '#ffbf3d' : '#27323f';
+        g.fillStyle = lit && !last ? '#ffbf3d' : '#27323f';
         g.fill();
-        if (lit) {
+        if (lit && !last) {
           g.fillStyle = '#fff3c4';
           g.beginPath();
-          g.ellipse(x - 1, y - 1, 1.9, 2.5, 0.4, 0, 7);
+          g.ellipse(x - 1.2, y + 1.6, 1.4, 2.2, 0.4, 0, 7);
           g.fill();
         }
-      }
-      // Charge: three swipes light a segment, and a segment mends a point.
-      for (let i = 0; i < 3; i++) {
-        const x = 35 + i * 19;
-        const fill = Math.min(1, Math.max(0, (s.charge - i * 3) / 3));
+        g.fillStyle = '#c9a24c';
         g.beginPath();
-        g.roundRect(x, 24, 17, 5, 2);
-        g.strokeStyle = K.INK;
-        g.lineWidth = 2.2;
+        g.rect(x - 2.2, y - 6.6, 4.4, 3.2);
+        g.lineWidth = 1.4;
         g.stroke();
-        g.fillStyle = '#1c2733';
         g.fill();
-        if (fill) {
-          g.beginPath();
-          g.roundRect(x, 24, 17 * fill, 5, 2);
-          g.fillStyle = fill === 1 ? '#6fe9ff' : '#3a98b4';
-          g.fill();
-        }
+      }
+      this.tailMeter(s, 33, 27);
+      // Brass nuts, once there are any.
+      if (s.nuts || this.hadNuts) {
+        this.hadNuts = true;
+        const a = K.ATLAS.nut;
+        const k = (this.nutPop > this.time ? 0.088 : 0.075);
+        K.sprite(g, this.art.images.sprites, 'nut', 14, 43, k, 1, a[4] + a[2] / 2, a[5] + a[3] / 2);
+        this.text(String(s.nuts), 24 + String(s.nuts).length * 2.2, 43.6, 10, '#ffe08a');
       }
       g.restore();
 
       if (s.fighting) {
-        const w = s.foes.find((f) => f.kind === 3);
+        const w = s.foes.find((f) => f.kind === (s.fighting === 2 ? 6 : 3));
         if (!w) return;
+        const [name, most] = s.fighting === 2 ? ['THE STOKER', 22] : ['THE WARDEN', 34];
         this.shown = this.shown === undefined ? w.hp : this.shown + (w.hp - this.shown) * 0.12;
         const wide = 200;
         const ww = this.canvas.width / u;
@@ -757,17 +811,17 @@ K.Art = class {
         g.textBaseline = 'alphabetic';
         g.lineWidth = 3;
         g.strokeStyle = K.INK;
-        g.strokeText('THE WARDEN', 1, -3);
+        g.strokeText(name, 1, -3);
         g.fillStyle = '#fdfaf0';
-        g.fillText('THE WARDEN', 1, -3);
+        g.fillText(name, 1, -3);
         g.beginPath();
         g.roundRect(0, 0, wide, 6, 2.5);
         g.stroke();
         g.fillStyle = '#251a22';
         g.fill();
-        for (const [v, c] of [[this.shown, '#ffd9a0'], [w.hp, w.hp <= 17 ? '#ff5a2c' : '#d8322e']]) {
+        for (const [v, c] of [[this.shown, '#ffd9a0'], [w.hp, w.hp <= most / 2 ? '#ff5a2c' : '#d8322e']]) {
           g.beginPath();
-          g.roundRect(0, 0, Math.max(3, (wide * v) / 34), 6, 2.5);
+          g.roundRect(0, 0, Math.max(3, (wide * v) / most), 6, 2.5);
           g.fillStyle = c;
           g.fill();
         }
@@ -775,21 +829,63 @@ K.Art = class {
       } else this.shown = undefined;
     }
 
+    // Static, as a fox tail that fills up from the root. Marks show what a lamp costs.
+    tailMeter(s, x, y) {
+      const g = this.g;
+      const tail = new Path2D();
+      tail.moveTo(x, y + 1.6);
+      tail.bezierCurveTo(x + 7, y - 3.4, x + 18, y - 6.6, x + 32, y - 4.6);
+      tail.bezierCurveTo(x + 40, y - 3.4, x + 45, y + 0.4, x + 48, y - 1.8);
+      tail.bezierCurveTo(x + 46, y + 5.4, x + 38, y + 8.4, x + 28, y + 7.8);
+      tail.bezierCurveTo(x + 16, y + 7.6, x + 7, y + 5.6, x, y + 1.6);
+      tail.closePath();
+      g.strokeStyle = K.INK;
+      g.lineWidth = 2.6;
+      g.stroke(tail);
+      g.fillStyle = '#27323f';
+      g.fill(tail);
+      this.held = this.held === undefined ? s.charge : this.held + (s.charge - this.held) * 0.2;
+      const to = x + 48 * (this.held / 9);
+      g.save();
+      g.clip(tail);
+      g.fillStyle = '#e8742c';
+      g.fillRect(x, y - 9, to - x, 20);
+      g.fillStyle = '#fdf6e3';
+      g.beginPath();
+      g.moveTo(Math.min(to, x + 36), y - 9);
+      for (let i = 0; i < 7; i++) g.lineTo(Math.min(to, x + 36 + (i % 2 ? 3 : 0)), y - 7 + i * 3);
+      g.lineTo(to, y + 11);
+      g.lineTo(to, y - 9);
+      g.fill();
+      if (this.held > 0.2 && this.held < 8.9) { g.fillStyle = '#8af0ff'; g.fillRect(to - 1.6, y - 9, 1.6, 20); }
+      const cost = s.abilities & 128 ? 2 : 3;
+      g.fillStyle = 'rgba(10,12,21,.6)';
+      for (let v = cost; v < 9; v += cost) g.fillRect(x + (48 * v) / 9 - 0.5, y - 9, 1, 20);
+      g.restore();
+      if (s.charge === 9) {
+        g.strokeStyle = `rgba(138,240,255,${0.5 + 0.4 * Math.sin(this.time * 0.15)})`;
+        g.lineWidth = 1.1;
+        g.stroke(tail);
+      }
+    }
+
     // The ship as a comic page: visited rooms are panels, the rest is still blank.
     drawMap(canvas, s) {
       const g = canvas.getContext('2d');
-      const k = Math.min(canvas.width / 2440, canvas.height / 1128);
+      const k = Math.min(canvas.width / 2920, canvas.height / 1400);
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, canvas.width, canvas.height);
-      g.setTransform(k, 0, 0, k, (canvas.width - 2400 * k) / 2, (canvas.height - 1088 * k) / 2);
+      g.setTransform(k, 0, 0, k, (canvas.width - 2880 * k) / 2, (canvas.height - 1360 * k) / 2);
       g.lineJoin = 'round';
       const pad = 13;
+      const chart = !!(s.abilities & 256);
       K.RECTS.forEach((r, i) => {
         const known = s.seen & (1 << i);
+        const drawn = known || chart;
         g.save();
         g.beginPath();
         g.rect(r.x + pad, r.y + pad, r.w - pad * 2, r.h - pad * 2);
-        if (known) {
+        if (drawn) {
           g.clip();
           const im = this.art.images[`bg-${K.ROOMS[i].bg}`];
           const z = Math.max(r.w / im.width, r.h / im.height);
@@ -801,11 +897,13 @@ K.Art = class {
           for (let row = r.y / 16; row < (r.y + r.h) / 16; row++) {
             for (let c = r.x / 16; c < (r.x + r.w) / 16; c++) {
               const t = this.engine.tile(c, row);
-              if (!t) continue;
-              g.fillStyle = t === 3 ? '#d9c39a' : t === 4 ? '#ff7d8f' : t === 5 ? '#6ff0ff' : 'rgba(10,12,24,.86)';
+              const color = { 0: null, 3: '#d9c39a', 4: '#ff7d8f', 5: '#6ff0ff', 6: null, 7: 'rgba(255,214,170,.35)', 8: s.warm ? null : '#c4602f', 9: null, 10: null, 11: '#35c2b4', 12: '#ee6b9b', 13: null, 14: '#f3b73c', 15: '#c9d1d6' }[t];
+              if (color === null) continue;
+              g.fillStyle = color || 'rgba(10,12,24,.86)';
               g.fillRect(c * 16, row * 16, 16.6, t === 3 ? 6 : 16.6);
             }
           }
+          if (!known) { g.fillStyle = 'rgba(26,33,48,.74)'; g.fillRect(r.x, r.y, r.w, r.h); }
         } else {
           g.fillStyle = '#1a2130';
           g.fill();
@@ -824,13 +922,22 @@ K.Art = class {
         const i = K.RECTS.findIndex((r) => m.col * 16 >= r.x && m.col * 16 < r.x + r.w && m.row * 16 >= r.y && m.row * 16 < r.y + r.h);
         return s.seen & (1 << i);
       };
-      this.engine.pods.forEach((p) => {
-        if (!known(p)) return;
-        const a = K.ATLAS.pod1;
-        K.sprite(g, this.art.images.sprites, 'pod1', p.col * 16 + 8, p.row * 16 + 20, 0.42, 1, a[4] + a[2] / 2, a[5] + a[3]);
+      this.engine.lamps.forEach((m, i) => {
+        if (!known(m) && !chart) return;
+        const lit = s.lamps & (1 << i);
+        g.beginPath();
+        g.arc(m.col * 16 + 8, m.row * 16, lit ? 17 : 13, 0, 7);
+        g.fillStyle = lit ? '#ffe08a' : '#27323f';
+        g.fill();
+        g.lineWidth = 6;
+        g.strokeStyle = lit ? '#b0701c' : '#8ea0b0';
+        g.stroke();
       });
+      const put = (name, m, high) => { const a = K.ATLAS[name]; K.sprite(g, this.art.images.sprites, name, m.col * 16 + 8, m.row * 16 + 20, high / a[3], 1, a[4] + a[2] / 2, a[5] + a[3]); };
+      for (const p of this.engine.stations) if (known(p) || chart) put('station1', p, 96);
+      if (known(this.engine.post) || chart) put('lokero', this.engine.post, 104);
       this.engine.finds.forEach((f, i) => {
-        if (!known(f) || s.taken & (1 << i)) return;
+        if ((!known(f) && !chart) || s.taken & (1 << i)) return;
         g.save();
         g.translate(f.col * 16 + 8, f.row * 16 + 4);
         g.scale(6, 6);

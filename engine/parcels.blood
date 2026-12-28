@@ -1,0 +1,138 @@
+/// The hall of lost parcels. Its machine shuffles the floor and drops in three waves of machines,
+/// different every time, and then offers three parcels, of which one may be kept.
+namespace kipina
+
+const WAVES: u8 = 3
+const PARCEL_NUTS: u32 = 25
+/// An offer that is only a bag of nuts.
+pub const NUTS: u8 = 6
+const STICKER: [u32; 6] = [FAN, BOUNCY, SEEKING, COPY, BIG, RETURN]
+/// Where the parcels wait, in tiles of the hall.
+pub const OFFER_COLS: [u64; 3] = [11, 15, 19]
+const FLOOR: u64 = 14
+
+/// The pieces of each layout: which one, tile, column, row, width and height.
+const PLANS: u32 = 7
+const PIECES: [(u32, u8, u64, u64, u64, u64); 31] = [
+    (0, LEDGE, 4, 11, 6, 1), (0, LEDGE, 20, 11, 6, 1), (0, LEDGE, 12, 8, 6, 1),
+    (1, LEDGE, 3, 12, 4, 1), (1, LEDGE, 8, 9, 5, 1), (1, LEDGE, 14, 6, 4, 1), (1, LEDGE, 19, 9, 6, 1),
+    (2, HULL, 8, 12, 2, 3), (2, HULL, 20, 12, 2, 3), (2, LEDGE, 12, 9, 6, 1), (2, LEDGE, 3, 9, 4, 1), (2, LEDGE, 23, 9, 4, 1),
+    (3, LEDGE, 2, 8, 6, 1), (3, LEDGE, 22, 8, 6, 1), (3, LEDGE, 10, 11, 10, 1), (3, HULL, 14, 5, 2, 2),
+    (4, LEDGE, 5, 12, 3, 1), (4, LEDGE, 10, 10, 3, 1), (4, LEDGE, 15, 12, 3, 1), (4, LEDGE, 20, 10, 3, 1), (4, LEDGE, 24, 7, 3, 1), (4, LEDGE, 13, 7, 4, 1),
+    (5, DRAFT, 14, 5, 2, 7), (5, LEDGE, 5, 8, 7, 1), (5, LEDGE, 18, 8, 7, 1), (5, LEDGE, 8, 12, 4, 1), (5, LEDGE, 18, 12, 4, 1),
+    (6, HULL, 13, 9, 4, 1), (6, LEDGE, 6, 11, 5, 1), (6, LEDGE, 19, 11, 5, 1), (6, LEDGE, 13, 5, 4, 1),
+]
+const COMERS: [u8; 7] = ['c', 'f', 'c', 'f', 't', 'r', 'f']
+
+/// Start a round.
+pub fn Game.spin(mut g: Game) {
+    g.lay_out()
+    g.world.shut = true
+    g.wave = 1
+    g.wave_rest = 0
+    g.say(SPUN, g.round)
+    g.drop_in()
+}
+
+priv fn Game.lay_out(mut g: Game) {
+    let r = ROOMS[LOST_ROOM]
+    let left = r.col * SCREEN_W
+    for row in 2..=FLOOR {
+        for col in 2..SCREEN_W - 2 { g.world.tiles[row * MAP_W + left + col] = AIR }
+    }
+    let plan = random(mut g.rng) % PLANS
+    let flip = random(mut g.rng) % 2 == 1
+    g.layout = plan * 2 + if flip { 2 } else { 1 }
+    for (which, tile, at, top, wide, high) in PIECES {
+        if which != plan { continue }
+        for row in top..top + high {
+            for i in 0..wide {
+                let col = if flip { SCREEN_W - 1 - at - i } else { at + i }
+                g.world.tiles[row * MAP_W + left + col] = tile
+            }
+        }
+    }
+}
+
+/// Send in the machines of this wave, never right next to the player.
+priv fn Game.drop_in(mut g: Game) {
+    let r = ROOMS[LOST_ROOM]
+    let (px, _) = g.middle()
+    let many = 1 + g.wave.to_u32() + std.num.min(g.round, 4) / 2
+    if g.sturdy && many > 1 { many -= 1 }
+    for _ in 0..many {
+        for _ in 0..20 {
+            let what = COMERS[(random(mut g.rng) % 7).to_u64()]
+            let col = r.col * SCREEN_W + 3 + (random(mut g.rng) % 24).to_u64()
+            let row = 3 + (random(mut g.rng) % 9).to_u64()
+            if distance(col.to_f32() * TILE + 8.0 - px) < 90.0 { continue }
+            if what != 'f' {
+                // Down to whatever there is to stand on.
+                for _ in row..FLOOR {
+                    let under = g.world.tiles[(row + 1) * MAP_W + col]
+                    if under == LEDGE || under == HULL { break }
+                    row += 1
+                }
+            }
+            let .Some(f) = Foe.from_mark(Mark { what, col, row }) else { continue }
+            let (wide, high) = f.size()
+            if g.world.blocked(f.x, f.y, wide, high, false) { continue }
+            g.foes.push(f)
+            g.events.push(Event { what: DROPPED_IN, x: f.x + wide * 0.5, y: f.y + high * 0.5, value: f.kind.to_u32() })
+            break
+        }
+    }
+}
+
+pub fn Game.run_parcels(mut g: Game) {
+    if g.wave == 0 || g.dead > 0 { return }
+    if g.wave <= WAVES {
+        for f in g.foes { if f.hp > 0 && room_at(f.home_x, f.home_y) == LOST_ROOM { return } }
+        g.wave_rest += 1
+        if g.wave_rest < 50 { return }
+        g.wave_rest = 0
+        g.wave += 1
+        if g.wave <= WAVES { g.drop_in() } else { g.offer() }
+        return
+    }
+    let (x, y) = g.middle()
+    let r = ROOMS[LOST_ROOM]
+    for i in 0..OFFER_COLS.len() {
+        let mx = (r.col * SCREEN_W + OFFER_COLS[i]).to_f32() * TILE + 8.0
+        if distance(x - mx) > 12.0 || distance(y - FLOOR.to_f32() * TILE - 8.0) > 14.0 { continue }
+        let what = g.offers[i]
+        if what == NUTS { g.nuts += PARCEL_NUTS } else { g.abilities |= STICKER[what.to_u64()] }
+        g.wave = 0
+        g.round += 1
+        g.world.shut = false
+        g.say(CHOSE, what.to_u32())
+        return
+    }
+}
+
+/// Three parcels: stickers not owned yet, as far as they go, and bags of nuts.
+priv fn Game.offer(mut g: Game) {
+    g.shots.clear()
+    let left: Vec<u8> = []
+    for i in 0..6u8 { if g.abilities & STICKER[i.to_u64()] == 0 { left.push(i) } }
+    for i in 0..3u64 {
+        if left.len() == 0 { g.offers[i] = NUTS; continue }
+        let pick = random(mut g.rng).to_u64() % left.len()
+        let taken = left[pick]
+        g.offers[i] = taken
+        left.retain { one => one != taken }
+    }
+    g.say(OFFERED, 0)
+}
+
+/// One sticker not owned yet, or nuts if there is none.
+pub fn Game.give_any_sticker(mut g: Game) {
+    for _ in 0..40 {
+        let i = random(mut g.rng) % 6
+        if g.abilities & STICKER[i.to_u64()] != 0 { continue }
+        g.abilities |= STICKER[i.to_u64()]
+        g.say(CHOSE, i)
+        return
+    }
+    g.nuts += PARCEL_NUTS
+}

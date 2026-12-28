@@ -1,0 +1,27 @@
+{
+ "style": "Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, dramatic light, warm and readable for children. One single full-bleed illustration, no panel borders, no frame. No text, no letters, no numbers, no logos, no watermark, no speech bubbles, no captions.",
+ "jobs": [
+  {
+   "name": "get-sticker",
+   "prompt": "The small fox robot of the first reference image has a round parcel sticker stuck to the back of its raised gauntlet and swipes the air; three bright yellow sparks fly off its claws towards the viewer, it looks astonished and delighted. Bold comic action background of radiating teal and cream speed lines.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "props-6",
+    "get-claws"
+   ]
+  },
+  {
+   "name": "page-garden",
+   "prompt": "A small overgrown garden bed inside a dark starship greenhouse. An old wooden captain's chair stands among climbing red roses, a captain's cap hangs on its back. The huge knight-like guardian robot of the first reference image kneels beside it with a tiny brass watering can held between two enormous fingers, giving one rose exactly one drop of water. Very quiet, blue dusk with one warm beam of light. Tender and a little funny.",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "page-6",
+    "foe-warden",
+    "page-2"
+   ]
+  }
+ ]
+}

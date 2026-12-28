@@ -1,0 +1,25 @@
+{
+ "style": "Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, dramatic light, warm and readable for children. One single full-bleed illustration, no panel borders, no frame. No text, no letters, no numbers, no logos, no watermark, no speech bubbles, no captions.",
+ "jobs": [
+  {
+   "name": "page-council",
+   "prompt": "A worried council of nine adults of different ages and backgrounds in future uniforms around a round table in a starship by lamplight, seen from slightly above. On the wall behind them a large chalk chart: simple drawings joined by arrows, a tiny screw to a woodlouse-like robot, a lamp to a big moth, and after the moth an arrow to a group of very small people. Some raise their hands to vote. Tense, long shadows, a little absurd.",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "page-3",
+    "page-4"
+   ]
+  },
+  {
+   "name": "page-tuuli",
+   "prompt": "A four-year-old girl with dark pigtails, a yellow raincoat and red boots kneels on a bench at a big round starship window at night, her nose pressed to the glass and a purple crayon in her hand. Just outside, enormous and gentle, the fluffy face of a giant violet moth looks back at her with big dark eyes. Her crayon drawing of the moth lies on the bench. Behind her, far away and out of focus, grown-ups argue around a table. Tender, wide-eyed, quiet.",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "page-2",
+    "foe-moth"
+   ]
+  }
+ ]
+}

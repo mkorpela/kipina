@@ -27,6 +27,7 @@ K.App = class {
     this.later = [];         // things to do after some steps of play
     this.tips = new Set(K.memory.get('tips') || []);
     this.stepSide = 0;
+    this.met = !!K.memory.get('met');
     Object.assign(K.options, K.memory.get('options') || {});
     this.input.menuMode = () => !!this.screen;
     this.input.onMenu = (word) => this.menu(word);
@@ -70,15 +71,17 @@ K.App = class {
     this.painter.step(s);
     this.footsteps(s);
     if (s.mending && s.mending % 9 === 1) this.sound.fxPlay('mending');
+    // Shutters tick before they fall shut.
+    for (const left of [s.openA, s.openB]) if (left > 0 && left < 100 && left % (left < 50 ? 10 : 20) === 0) this.sound.fxPlay('tick');
+    if (s.nuts > this.was.nuts) { this.sound.fxPlay('nut'); this.painter.nutPop = this.painter.time + 8; }
     for (const l of this.later) l.wait--;
     const due = this.later.filter((l) => l.wait <= 0);
     this.later = this.later.filter((l) => l.wait > 0);
     for (const l of due) l.run();
     if (s.frames % 15 === 0) this.tipsNow(s);
-    this.pad.mend ??= $('b-mend');
     if (s.frames % 6 === 0) {
       $('b-dash').hidden = !(s.abilities & 2);
-      this.pad.mend.classList.toggle('ready', s.charge >= 3 && s.hp < s.maxHp);
+      $('b-spark').classList.toggle('ready', !!s.near && (s.near !== 108 || s.charge >= (s.abilities & 128 ? 2 : 3)));
     }
   }
 
@@ -116,7 +119,7 @@ K.App = class {
       case E.LANDED: play('land'); fx.puff(mid, feet, 7, 9); p.squash = 0.2; break;
       case E.SWUNG: play('swing'); break;
       case E.STRUCK: {
-        const warden = e.value === 3;
+        const warden = e.value === 3 || e.value === 6;
         play(warden || e.value === 2 ? 'clang' : 'hit');
         fx.lines(e.x, e.y, 9, ['#fff7d0', '#ffd257'], 5.5);
         fx.shards(e.x, e.y, 3, warden ? ['#8f98a3', '#c9a24c'] : ['#5f9a97', '#c4683a']);
@@ -127,7 +130,7 @@ K.App = class {
       }
       case E.BEAT:
         play('beat');
-        fx.shards(e.x, e.y, 14, [['#5f9a97', '#c4683a', '#d9d2c4'], ['#8af0ff', '#54606b', '#ffffff'], ['#c08a35', '#4c6470', '#e9c46a']][e.value] || ['#fff'], 3.2);
+        fx.shards(e.x, e.y, 14, [['#5f9a97', '#c4683a', '#d9d2c4'], ['#8af0ff', '#54606b', '#ffffff'], ['#c08a35', '#4c6470', '#e9c46a'], null, null, ['#6a5a58', '#c4683a', '#8f98a3']][e.value] || ['#fff'], 3.2);
         fx.burst(e.x, e.y, 12, 2.6, ['#ffd257', '#ff8a3a', '#fff3c4'], 2.6);
         fx.ring(e.x, e.y, 34, '#fff3c4');
         fx.word(pick(['KA-BLAM!', 'KRUNCH!', 'POOF!', 'KA-CHUNK!', 'SPROING!']), e.x, e.y - 22, 18, '#fdfaf0', '#ff6a35');
@@ -141,12 +144,12 @@ K.App = class {
         fx.burst(e.x, e.y, 9, 2.6, ['#ffbf3d', '#fff3c4']);
         fx.bump(6);
         this.input.rumble(1, 0.7, 210);
-        if (s.charge >= 3) this.tip('mend', K.TIP_MEND);
+        if (s.lamps) this.tip('mend', K.TIP_MEND);
         break;
       case E.SPIKED:
-        play('spike');
+        play(e.value ? 'sizzle' : 'spike');
         fx.flash = 0.3;
-        fx.word(pick(['SPOING!', 'YEOWCH!', 'POKE!']), e.x, e.y - 22, 17, '#ff5a3c');
+        fx.word(pick(e.value ? ['HOT HOT!', 'TSSSS!', 'YEOWCH!'] : ['SPOING!', 'YEOWCH!', 'POKE!']), e.x, e.y - 22, 17, '#ff5a3c');
         fx.shards(e.x, e.y, 7, ['#fdfaf0', '#ffbf3d']);
         fx.bump(5);
         this.input.rumble(1, 0.7, 180);
@@ -175,7 +178,8 @@ K.App = class {
         fx.burst(mid, s.y, 12, 1.4, ['#ffe08a', '#fff3c4'], 1.6, -0.03, 50);
         this.keep();
         this.toast('Rested and saved');
-        this.tip('pod', K.TIPS.find((t) => t.id === 'pod').text);
+        fx.puff(mid - 10, s.y - 14, 5, 16, '#f1ece0');
+        this.tip('station', K.TIPS.find((t) => t.id === 'station').text);
         break;
       case E.MENDED:
         play('mend');
@@ -198,7 +202,7 @@ K.App = class {
         play('gate');
         fx.bump(6);
         this.input.rumble(0.8, 0.4, 260);
-        this.soon(20, () => this.meetWarden());
+        this.soon(20, () => this.meetGuardian(e.value === 6));
         break;
       case E.SLAMMED:
         play('slam');
@@ -213,7 +217,7 @@ K.App = class {
         play('angry');
         fx.flash = 0.45;
         fx.bump(9);
-        fx.say(K.WARDEN.angry, 'warden', 170);
+        if (s.fighting === 2) fx.say(K.STOKER.angry, 'stoker', 170); else fx.say(K.WARDEN.angry, 'warden', 170);
         this.input.rumble(1, 1, 500);
         break;
       case E.FREED:
@@ -223,17 +227,131 @@ K.App = class {
         fx.shards(e.x, e.y, 26, ['#8f98a3', '#dff3ff', '#c9a24c'], 4);
         this.sound.play(null, 1.4);
         this.input.rumble(1, 1, 600);
-        this.soon(70, () => fx.say(K.WARDEN.freed, 'warden', 260));
+        if (e.value === 6) {
+          this.soon(70, () => fx.say(K.STOKER.freed, 'stoker', 210));
+          this.soon(300, () => { fx.say(K.STOKER.after, 'stoker', 260); this.music(this.now); });
+        } else this.soon(70, () => fx.say(K.WARDEN.freed, 'warden', 260));
         this.keep();
         break;
       case E.ENTERED: this.caption(e.value); this.music(s); this.keep(); break;
       case E.BOUNCED: play('bounce'); p.squash = -0.24; fx.ring(mid, feet + 6, 16, '#ffffff', 10); break;
       case E.WARNED:
         play('warn');
-        if (Math.random() < 0.45) fx.say(pick(K.WARDEN.warn[e.value] || ['...']), 'warden', 62);
+        if (Math.random() < 0.45) fx.say(pick((s.fighting === 2 ? K.STOKER : K.WARDEN).warn[e.value] || ['...']), s.fighting === 2 ? 'stoker' : 'warden', 62);
         break;
+      case E.FLUFFED:
+        play('fluff');
+        fx.word(pick(['PFFT', 'FLUMP', 'FLOOF']), e.x, e.y - 14, 12, '#d9c2ff');
+        fx.burst(e.x, e.y, 10, 1.2, ['#b69cff', '#e7dcff', '#8a74c4'], 1.6, 0.01, 50);
+        break;
+      case E.BATTED:
+        play('bat');
+        fx.word(pick(['BONK!', 'DOINK!', 'CLONK!']), e.x, e.y - 18, 15);
+        fx.lines(e.x, e.y, 8, ['#fff7d0', '#ffd257'], 5);
+        fx.bump(3);
+        this.input.rumble(0.5, 0.4, 90);
+        break;
+      case E.SIZZLED: play('sizzle'); fx.puff(e.x, e.y, 4, 6, '#8d8580'); fx.burst(e.x, e.y, 5, 1.4, ['#ff8a3a', '#ffd257'], 1.6); break;
+      case E.RUMBLED:
+        play('rumble');
+        fx.bump(7);
+        this.input.rumble(0.9, 0.5, 700);
+        this.note(K.RUMBLE, 260);
+        this.sound.play('chimney', 0.4);
+        break;
+      case E.ESCAPED:
+        play('escape');
+        fx.word('PWOOOMF!', e.x, e.y + 14, 26, '#fdfaf0', '#ff8a35');
+        fx.puff(e.x, e.y + 16, 16, 40, '#e9e2d6');
+        fx.burst(e.x, e.y + 14, 20, 3, ['#ffd257', '#ff8a3a', '#fff3c4'], 2.6);
+        fx.bump(6);
+        this.keep();
+        break;
+      case E.CLICKED:
+        play(e.value === 2 ? 'lamp' : 'click');
+        play('shutter');
+        fx.ring(e.x, e.y, 18, ['#35c2b4', '#ee6b9b', '#f3b73c'][e.value]);
+        break;
+      case E.LISTENED:
+        play('listen');
+        p.tending = 14;
+        p.tapeOn = this.engine.tapes.reduce((a, b) => (Math.hypot(b.col * 16 - e.x, b.row * 16 - e.y) < Math.hypot(a.col * 16 - e.x, a.row * 16 - e.y) ? b : a));
+        break;
+      case E.ECHOED: play('echo'); fx.ring(s.echoX + 5, s.echoY + 7, 24, '#8af0ff'); break;
+      case E.LIT: this.lit(e, s); break;
+      case E.FIZZLED:
+        play('fizz');
+        p.tending = 10;
+        fx.word('fzt', mid, s.y - 14, 11, '#9fd6e6');
+        this.tip('fizz', K.TIP_FIZZ);
+        break;
+      case E.WENT_OUT: play('fizz'); fx.puff(mid, s.y - 16, 4, 6, '#59606a'); break;
+      case E.PLANTED: play('plant'); p.tending = 18; fx.puff(e.x, e.y - 4, 6, 14, '#8a6a45'); this.toast(`${K.PLANTS[e.value].name}, planted`); this.keep(); break;
+      case E.WATERED:
+        play('water');
+        p.tending = 18;
+        fx.add(14, () => ({ kind: 'dot', x: e.x + (Math.random() - 0.5) * 18, y: e.y - 26, vx: (Math.random() - 0.5) * 0.6, vy: 0.4, fall: 0.12, size: 1.5, life: 20 + Math.random() * 8, color: '#7fdcff' }));
+        this.keep();
+        break;
+      case E.GREW: if (s.room === 3) play('grow'); break;
+      case E.PICKED: {
+        play('harvest');
+        p.tending = 18;
+        const plant = K.PLANTS[e.value];
+        const first = !this.was.beds[e.value].picked;
+        fx.burst(e.x, e.y - 24, 18, 2, ['#ffd257', '#fff3c4', '#9cc04e'], 2.2, 0.02, 40);
+        if (first) this.note(plant.gift, 300); else this.toast('A handful of brass nuts');
+        this.keep();
+        break;
+      }
+      case E.GARDEN: this.soon(60, () => this.tell([{ ...K.GARDEN_PAGE, page: 'Pinned to the captain\'s chair' }])); this.keep(); break;
+      case E.SPUN:
+        p.newHall();
+        play('spin');
+        p.tending = 14;
+        fx.bump(5);
+        fx.flash = 0.35;
+        fx.word('SHUFFLE!', e.x, e.y - 60, 24, '#fdfaf0', '#b0508a');
+        this.music(s);
+        break;
+      case E.DROPPED_IN: play('drop'); fx.puff(e.x, e.y, 7, 14, '#cbb9a0'); fx.ring(e.x, e.y, 22, '#ffb0d0'); break;
+      case E.OFFERED: play('offer'); this.music(s); break;
+      case E.CHOSE: this.chose(e.value, s); break;
+      case E.VISITED: this.soon(4, () => this.shop()); break;
+      case E.ZAPPED: play('zap'); break;
+      case E.POPPED: fx.burst(e.x, e.y, 5, 1.6, ['#ffd257', '#fff3c4'], 1.5, 0, 14); break;
       case E.DAWN: this.keep(); this.soon(12, () => this.ending(s)); break;
     }
+  }
+
+  // A lamp is burning again.
+  lit(e, s) {
+    const fx = this.painter.fx;
+    this.sound.fxPlay('lamp');
+    this.painter.tending = 16;
+    fx.lines(s.x + 5, s.y + 2, 7, ['#8af0ff', '#ffffff'], 4);
+    fx.ring(e.x + 4, e.y - 20, 54, '#ffe08a', 30);
+    fx.burst(e.x + 4, e.y - 20, 14, 1.8, ['#ffd257', '#fff3c4'], 1.8, -0.02, 44);
+    this.input.rumble(0.2, 0.6, 120);
+    let n = 0;
+    for (let i = 0; i < this.engine.lamps.length; i++) if (s.lamps & (1 << i)) n++;
+    if (K.LAMPS[n]) this.note(K.LAMPS[n], 300);
+    this.keep();
+  }
+
+  // A parcel was opened.
+  chose(what, s) {
+    const fx = this.painter.fx;
+    const it = K.STICKERS[what];
+    this.sound.fxPlay('sticker');
+    fx.ring(s.x + 5, s.y + 4, 46, it.color, 26);
+    fx.burst(s.x + 5, s.y, 20, 2.6, [it.color, '#ffffff'], 2.2, 0, 40);
+    this.keep();
+    this.music(s);
+    if (what > 5) return;
+    const own = K.STICKERS.slice(0, 6).filter((_, i) => s.abilities & (1024 << i)).length;
+    if (own === 1) this.soon(24, () => this.tell([{ ...K.FIRST_STICKER, gift: true, boom: K.FIRST_STICKER.sound, head: it.name, text: `${it.text} ${K.FIRST_STICKER.text}` }]));
+    else this.note(`${it.name}: ${it.text}`, 260);
   }
 
   took(e, s) {
@@ -249,6 +367,14 @@ K.App = class {
     } else if (f.what === '+') {
       this.sound.fxPlay('cell');
       this.toast('A spare cell! You can take one more knock.');
+    } else if (f.what === 'n') {
+      this.toast('A stack of brass nuts');
+    } else if (f.what === 's') {
+      this.sound.fxPlay('cell');
+      this.note('A seed! There is soil waiting in the Greenhouse.', 260);
+    } else if (K.PAPERS[f.what]) {
+      this.sound.fxPlay('page');
+      this.soon(16, () => this.tell([{ ...K.PAPERS[f.what], page: 'Not in the log' }]));
     } else {
       this.sound.fxPlay('gift');
       this.input.rumble(0.4, 0.8, 300);
@@ -258,25 +384,31 @@ K.App = class {
     }
   }
 
+  has(s, letter) { return this.engine.finds.some((f, i) => f.what === letter && s.taken & (1 << i)); }
+
   pages(s) { return this.engine.finds.filter((f, i) => f.what === '*' && s.taken & (1 << i)).length; }
 
   music(s) {
-    const t = s.fighting ? 'warden' : s.freed && s.room === 9 ? null : K.ROOMS[s.room].music;
+    const t = s.fighting ? (s.fighting === 2 ? 'stoker' : 'warden')
+      : s.heat || (s.wave > 0 && s.wave < 4) ? 'chimney'
+        : s.freed && s.room === 9 ? null : K.ROOMS[s.room].music;
     this.sound.play(t);
   }
 
-  meetWarden() {
-    this.art.get('boss').then(() => {
+  meetGuardian(stoker) {
+    const [art, name, tune, who, words] = stoker ? ['boss-stoker', 'The Stoker', 'stoker', 'stoker', K.STOKER.meet] : ['boss', 'The Warden', 'warden', 'warden', K.WARDEN.meet];
+    this.art.get(art).then(() => {
       if (!this.playing) return;
-      $('boss-art').src = 'art/boss.webp';
+      $('boss-art').src = `art/${art}.webp`;
+      $('boss-name').textContent = name;
       this.open('boss');
-      this.sound.play('warden', 0.5);
+      this.sound.play(tune, 0.5);
       this.sound.fxPlay('angry');
       const done = () => {
         clearTimeout(this.bossTimer);
         if (this.screen !== 'boss') return;
         this.close();
-        this.painter.fx.say(K.WARDEN.meet, 'warden', 90);
+        this.painter.fx.say(words, who, 90);
       };
       this.bossTimer = setTimeout(done, 2100);
       this.bossDone = done;
@@ -307,11 +439,16 @@ K.App = class {
     if (this.tips.has(id) || this.tipUntil > this.painter.time) return;
     this.tips.add(id);
     K.memory.set('tips', [...this.tips]);
+    this.note(text, 380);
+  }
+
+  // A longer remark, in the same place as the tips.
+  note(text, time) {
     this.tipText = text;
     $('tip').innerHTML = '';
     $('tip').append(...this.rich(text));
     $('tip').classList.add('show');
-    this.tipUntil = this.painter.time + 380;
+    this.tipUntil = this.painter.time + time;
   }
 
   tipsNow(s) {
@@ -340,6 +477,8 @@ K.App = class {
 
   start(sturdy) {
     this.engine.start(sturdy);
+    this.met = false;
+    K.memory.set('met', false);
     this.begin();
   }
 
@@ -356,6 +495,8 @@ K.App = class {
     this.later = [];
     this.painter.fx.clear();
     this.painter.idle = 0;
+    this.painter.newHall();
+    this.painter.hadNuts = false;
     this.close();
     this.keep();
     this.caption(this.now.room);
@@ -398,7 +539,7 @@ K.App = class {
 
   savedGame() {
     const s = K.memory.get('save');
-    return Array.isArray(s) && s.length === 8 ? s : this.saved || null;
+    return Array.isArray(s) && (s.length === 8 || s.length === K.SAVE_LEN) ? s : this.saved || null;
   }
 
   // Show comic panels one after another, then call `done`.
@@ -427,7 +568,7 @@ K.App = class {
       if (p.head) { const h = document.createElement('h2'); h.textContent = p.head; cap.append(h); }
       if (p.letter) K.LETTER.forEach((line) => { const q = document.createElement('p'); q.textContent = line; cap.append(q); });
       else { const q = document.createElement('p'); q.append(...this.rich(p.text)); cap.append(q); }
-      if (p.page) { const q = document.createElement('small'); q.textContent = `Page ${p.page} of 8`; cap.append(q); }
+      if (p.page) { const q = document.createElement('small'); q.textContent = typeof p.page === 'number' ? `Page ${p.page} of 8` : p.page; cap.append(q); }
       $('next').textContent = at < panels.length - 1 ? 'Next' : p.last || 'Go on';
     };
     if (p.art) this.art.get(p.art).then(show); else show();
@@ -446,23 +587,33 @@ K.App = class {
     this.sound.play('dawn', 2.5);
     const pages = this.pages(s);
     const panels = [...K.ENDING];
-    if (pages === 8) panels.push(K.SECRET);
+    const foxes = this.has(s, 'L');
+    if (foxes) panels.splice(-1, 0, K.ENDING_17);
+    if (pages === 8) panels.push(foxes ? { ...K.SECRET, text: K.SECRET_17 } : K.SECRET);
     this.tell(panels, () => this.theEnd(s, pages));
   }
 
   theEnd(s, pages) {
-    const got = this.engine.finds.filter((_, i) => s.taken & (1 << i)).length + 1;
     const secs = Math.floor(s.frames / 60);
     const two = (n) => String(n).padStart(2, '0');
     const time = secs >= 3600 ? `${Math.floor(secs / 3600)}:${two(Math.floor(secs / 60) % 60)}:${two(secs % 60)}` : `${Math.floor(secs / 60)}:${two(secs % 60)}`;
     $('end-time').textContent = time;
-    $('end-share').textContent = `${Math.round((got / 15) * 100)}%`;
+    $('end-share').textContent = `${this.share(s)}%`;
     $('end-falls').textContent = s.deaths;
     const missing = 8 - pages;
     $('end-hint').textContent = missing ? K.SECRET_HINT.replace('{n}', missing === 1 ? 'one page' : `${missing} pages`) : '';
     $('end-hint').hidden = !missing;
     $('end-credits').textContent = K.CREDITS;
     this.open('end');
+  }
+
+  // How much of the ship has been seen to, in percent: finds, machines freed, lamps, stickers, garden, shop.
+  share(s) {
+    const lit = (bits, n) => Array.from({ length: n }, (_, i) => (bits >> i) & 1).reduce((a, b) => a + b, 0);
+    const finds = this.engine.finds.length;
+    const lamps = this.engine.lamps.length;
+    const got = lit(s.taken, finds) + lit(s.lamps, lamps) + lit(s.abilities >> 10, 6) + lit(s.abilities >> 6, 4) + s.beds.filter((b) => b.picked).length + (s.warm ? 1 : 0) + (s.freed ? 1 : 0);
+    return Math.floor((got / (finds + lamps + 16)) * 100);
   }
 
   map() {
@@ -474,29 +625,105 @@ K.App = class {
     c.width = Math.max(1, Math.round(box.width * d));
     c.height = Math.max(1, Math.round(box.height * d));
     this.painter.drawMap(c, s);
-    const goal = s.freed ? K.GOAL_FREED : K.GOALS[(s.abilities & 1) + ((s.abilities >> 1) & 1) + ((s.abilities >> 2) & 1)];
-    $('map-goal').textContent = goal;
-    const cells = this.engine.finds.filter((f, i) => f.what === '+' && s.taken & (1 << i)).length;
-    $('map-count').textContent = `Log pages ${this.pages(s)} of 8. Spare cells ${cells} of 3. A star marks something left behind.`;
+    $('map-goal').textContent = K.goal(s);
+    const lamps = this.engine.lamps.filter((_, i) => s.lamps & (1 << i)).length;
+    $('map-count').textContent = `Lamps lit ${lamps} of ${this.engine.lamps.length}. Log pages ${this.pages(s)} of 8. A star marks something left behind.`;
+  }
+
+  // Lokero's shelf.
+  shop(words) {
+    const s = this.now;
+    if (!words) {
+      words = this.met ? pick(K.LOKERO.hello) : K.LOKERO.first;
+      this.met = true;
+      K.memory.set('met', true);
+      this.sound.fxPlay('hello');
+    }
+    $('shop-words').textContent = words;
+    $('shop-nuts').textContent = s.nuts;
+    const list = $('shelf');
+    list.innerHTML = '';
+    K.SHELF.forEach((it, i) => {
+      const own = s.abilities & it.bit;
+      const b = document.createElement('button');
+      b.className = own ? 'item sold' : 'item';
+      b.append(this.icon(it.icon));
+      const t = document.createElement('span');
+      const n = document.createElement('b');
+      n.textContent = it.name;
+      t.append(n, it.text);
+      const c = document.createElement('i');
+      c.textContent = own ? 'Yours' : it.price;
+      b.append(t, c);
+      b.onclick = () => this.buy(i);
+      list.append(b);
+    });
+    this.art.get('shop');
+    if (this.screen !== 'shop') this.open('shop');
+  }
+
+  buy(i) {
+    const it = K.SHELF[i];
+    if (this.now.abilities & it.bit) return;
+    const ok = this.engine.buy(i);
+    this.sound.fxPlay(ok ? 'sticker' : 'fizz');
+    if (ok) {
+      this.now = { ...this.engine.read(), lookUp: false };
+      this.was = this.now;
+      this.painter.lokeroGlad = this.painter.time + 120;
+      this.keep();
+    }
+    const all = K.SHELF.every((o) => this.now.abilities & o.bit);
+    this.shop(ok ? (all ? K.LOKERO.gone : pick(K.LOKERO.thanks)) : K.LOKERO.poor);
+    $('shelf').children[i].focus();
+  }
+
+  // One picture from the atlas, for use on a screen.
+  icon(name) {
+    const [x, y, w, h] = K.ATLAS[name];
+    const c = document.createElement('canvas');
+    c.width = c.height = 120;
+    const k = Math.min(112 / w, 112 / h);
+    c.getContext('2d').drawImage(this.art.images.sprites, x, y, w, h, 60 - (w * k) / 2, 60 - (h * k) / 2, w * k, h * k);
+    return c;
   }
 
   log() {
-    const n = this.pages(this.now);
+    const s = this.now;
+    const n = this.pages(s);
     const list = $('log-list');
     list.innerHTML = '';
-    K.PAGES.forEach((p, i) => {
+    const leaf = (p, page, name) => {
       const b = document.createElement('button');
       b.className = 'leaf';
-      if (i < n) {
+      if (p) {
         const im = document.createElement('img');
         im.src = `art/${p.art}.webp`;
         im.alt = p.head;
         b.append(im);
-        b.onclick = () => this.tell([{ ...p, page: i + 1 }], () => this.log());
-      } else { b.disabled = true; b.textContent = '?'; b.ariaLabel = `Page ${i + 1}, not found yet`; }
+        b.onclick = () => this.tell([{ ...p, page }], () => this.log());
+      } else { b.disabled = true; b.textContent = '?'; b.ariaLabel = name; }
       list.append(b);
-    });
+    };
+    K.PAGES.forEach((p, i) => leaf(i < n && p, i + 1, `Page ${i + 1}, not found yet`));
+    // Loose papers show up here only once they are found.
+    for (const l of ['E', 'M', 'L']) if (this.has(s, l)) leaf(K.PAPERS[l], 'Not in the log');
+    if (s.beds.every((b) => b.picked)) leaf(K.GARDEN_PAGE, 'Pinned to the captain\'s chair');
     $('log-none').hidden = n > 0;
+    // Stickers and stamps collected so far.
+    const own = $('log-own');
+    own.innerHTML = '';
+    const add = (icon, name, text) => {
+      const d = document.createElement('div');
+      const t = document.createElement('span');
+      const b = document.createElement('b');
+      b.textContent = name;
+      t.append(b, text);
+      d.append(this.icon(icon), t);
+      own.append(d);
+    };
+    for (const i of [4, 5, 6]) if (s.abilities & (1 << (i - 1))) add(`stamp${i}`, K.GIFTS[i].name, K.GIFTS[i].text);
+    K.STICKERS.slice(0, 6).forEach((k, i) => { if (s.abilities & (1024 << i)) add(`sticker${i}`, k.name, k.text); });
     this.open('log');
   }
 
@@ -504,7 +731,7 @@ K.App = class {
     const d = this.input.device === 'pad' ? this.input.brand : this.input.device;
     const n = K.NAMES[d];
     $('how-head').textContent = { keys: 'Keyboard', touch: 'Touch', xbox: 'Controller', playstation: 'PlayStation controller', nintendo: 'Nintendo controller' }[d];
-    const rows = [['Walk', n.move], ['Jump', n.jump], ['Swipe', n.strike], ['Mend (hold)', n.mend], ['Dash, once found', n.dash], ['Map', n.map], ['Pause', n.pause]];
+    const rows = [['Walk', n.move], ['Jump', n.jump], ['Swipe', n.strike], ['Spark: light, start, water, talk', n.spark], ['Dash, once found', n.dash], ['Map', n.map], ['Pause', n.pause]];
     $('how-list').innerHTML = '';
     for (const [what, key] of rows) {
       const dt = document.createElement('dt');
@@ -534,7 +761,7 @@ K.App = class {
       case 'story': if (!$('skip').hidden) $('skip').click(); else this.nextPanel(); return;
       case 'boss': this.bossDone?.(); return;
       case 'end': return;
-      case 'pause': this.close(); break;
+      case 'pause': case 'shop': this.close(); break;
       case 'map': if (this.mapFrom === 'pause') this.open('pause'); else this.close(); break;
       default: home();
     }
@@ -604,6 +831,7 @@ K.App = class {
     on('leave', yes(() => this.quit()));
     for (const id of ['to-options', 'title-options']) on(id, yes(() => this.settings()));
     for (const id of ['to-how', 'title-how']) on(id, yes(() => this.controls()));
+    on('shop-leave', () => this.back());
     on('boss', () => this.bossDone?.());
     on('again', yes(() => this.goOn(this.saved)));
     on('home', yes(() => this.quit()));
@@ -625,6 +853,7 @@ K.App = class {
 
   device() {
     document.body.dataset.device = this.input.device;
+    this.painter.sparkKey = this.input.name('spark').split(' or ')[0];
     if (this.tipUntil && this.tipText) { $('tip').innerHTML = ''; $('tip').append(...this.rich(this.tipText)); }
     if (this.screen === 'how') this.controls();
     this.fit();

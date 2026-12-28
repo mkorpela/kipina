@@ -2,25 +2,32 @@
 // js/wasm.js holds the compiled bytes, so the page also works straight from a folder.
 'use strict';
 
-K.BUTTON = { LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8, JUMP: 16, STRIKE: 32, DASH: 64, MEND: 128 };
+K.BUTTON = { LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8, JUMP: 16, STRIKE: 32, DASH: 64, SPARK: 128 };
 K.EV = {
   JUMPED: 1, KICKED: 2, FLARED: 3, DASHED: 4, LANDED: 5, SWUNG: 6, STRUCK: 7, BEAT: 8, HURT: 9, SPIKED: 10, DIED: 11,
   WOKE: 12, TOOK: 13, RESTED: 14, MENDED: 15, FIRED: 16, PARRIED: 17, FIGHT: 18, SLAMMED: 19, ENRAGED: 20, FREED: 21,
-  ENTERED: 22, BOUNCED: 23, WARNED: 24, DAWN: 25,
+  ENTERED: 22, BOUNCED: 23, WARNED: 24, DAWN: 25, FLUFFED: 26, BATTED: 27, SIZZLED: 28, RUMBLED: 29, ESCAPED: 30, CLICKED: 31, LISTENED: 32,
+  ECHOED: 33, LIT: 34, FIZZLED: 35, WENT_OUT: 36, PLANTED: 37, WATERED: 38, GREW: 39, PICKED: 40, GARDEN: 41, SPUN: 42, DROPPED_IN: 43,
+  OFFERED: 44, CHOSE: 45, VISITED: 46, ZAPPED: 47, POPPED: 48,
 };
-K.TILE = { AIR: 0, HULL: 1, SLICK: 2, LEDGE: 3, SPIKES: 4, STATIC: 5, GATE: 6 };
-K.MAP_W = 150;
-K.MAP_H = 68;
+K.TILE = { AIR: 0, HULL: 1, SLICK: 2, LEDGE: 3, SPIKES: 4, STATIC: 5, GATE: 6, DRAFT: 7, DOOR: 8, PLATE_A: 9, PLATE_B: 10, SHUTTER_A: 11, SHUTTER_B: 12, EYE: 13, SHUTTER_EYE: 14, FLAP: 15 };
+K.MAP_W = 180;
+K.MAP_H = 85;
 K.VIEW_W = 400;
 K.VIEW_H = 225;
 // Camera rooms in screens of 30 by 17 tiles: column, row, width, height. As in engine/world.blood.
-K.RECTS = [[1, 3, 1, 1], [0, 3, 1, 1], [2, 1, 1, 3], [0, 2, 2, 1], [3, 3, 2, 1], [3, 2, 2, 1], [3, 1, 2, 1], [1, 1, 1, 1], [2, 0, 1, 1], [3, 0, 1, 1]]
+K.RECTS = [[1, 3, 1, 1], [0, 3, 1, 1], [2, 1, 1, 3], [0, 2, 2, 1], [3, 3, 2, 1], [3, 2, 2, 1], [3, 1, 2, 1], [1, 1, 1, 1], [2, 0, 1, 1], [3, 0, 1, 1],
+  [2, 4, 3, 1], [5, 4, 1, 1], [5, 1, 1, 3], [4, 0, 2, 1], [0, 4, 2, 1], [0, 0, 1, 2], [1, 0, 1, 1]]
   .map(([c, r, w, h]) => ({ x: c * 480, y: r * 272, w: w * 480, h: h * 272 }));
 
-// Slots 0 to 36 of what kip_read writes. As in engine/web.blood.
+// The first slots of what kip_read writes. As in engine/web.blood.
 K.HEAD = ['x', 'y', 'vx', 'vy', 'face', 'grounded', 'sliding', 'dash', 'strike', 'aim', 'mercy', 'hp', 'maxHp', 'charge', 'mending',
   'abilities', 'taken', 'room', 'seen', 'camX', 'camY', 'frames', 'deaths', 'dead', 'spiked', 'fighting', 'freed', 'done', 'freeze',
-  'resting', 'foeCount', 'shotCount', 'eventCount', 'sturdy', 'dashReady', 'flareReady', 'pod'];
+  'resting', 'foeCount', 'shotCount', 'eventCount', 'sturdy', 'dashReady', 'flareReady', 'pod', 'heat', 'warm', 'escaped', 'nuts',
+  'openA', 'openB', 'lit', 'echo', 'echoAt', 'echoX', 'echoY', 'echoHow', 'taken2', 'lamps1', 'lamps2', 'near', 'nearNth', 'nearX', 'nearY', 'seeds',
+  'bed0', 'bed1', 'bed2', 'bed3', 'wave', 'round', 'layout', 'offer0', 'offer1', 'offer2'];
+K.HEAD_LEN = 72;
+K.SAVE_LEN = 14;
 
 K.Engine = class {
   static async open() {
@@ -37,16 +44,24 @@ K.Engine = class {
     this.game = 0n;
     this.room = 4096;
     this.sheet = e.blood_alloc(this.room * 4, 16) >>> 0;
-    this.save8 = e.blood_alloc(32, 16) >>> 0;
+    this.saveAt = e.blood_alloc(K.SAVE_LEN * 4, 16) >>> 0;
+    this.hallAt = e.blood_alloc(512, 16) >>> 0;
     const tiles = e.blood_alloc(K.MAP_W * K.MAP_H, 16) >>> 0;
     e.kip_tiles(tiles, K.MAP_W * K.MAP_H);
     this.tiles = new Uint8Array(e.memory.buffer, tiles, K.MAP_W * K.MAP_H).slice();
-    const marks = e.blood_alloc(256, 16) >>> 0;
-    const n = e.kip_marks(marks, 256);
+    const marks = e.blood_alloc(512, 16) >>> 0;
+    const n = e.kip_marks(marks, 512);
     const m = new Uint8Array(e.memory.buffer, marks, n * 3);
     const all = Array.from({ length: n }, (_, i) => ({ what: String.fromCharCode(m[i * 3]), col: m[i * 3 + 1], row: m[i * 3 + 2] }));
-    this.finds = all.filter((a) => a.what !== 'S');
-    this.pods = all.filter((a) => a.what === 'S');
+    const of = (letters) => all.filter((a) => letters.includes(a.what));
+    this.finds = of('123456*+LEMns');
+    this.stations = of('S');
+    this.lamps = of('l');
+    this.beds = of('g');
+    this.tapes = of('R');
+    [this.start41] = of('P');
+    [this.post] = of('N');
+    [this.wheel] = of('Q');
   }
 
   tile(col, row) {
@@ -60,9 +75,9 @@ K.Engine = class {
 
   // Go on from a save. Answers false, and starts nothing, if the save makes no sense.
   load(save) {
-    if (!Array.isArray(save) || save.length !== 8 || save.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffffffff)) return false;
-    new Uint32Array(this.e.memory.buffer, this.save8, 8).set(save);
-    const game = this.e.kip_load(this.save8, 8, (Date.now() & 0x7fffffff) >>> 0);
+    if (!Array.isArray(save) || ![8, K.SAVE_LEN].includes(save.length) || save.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffffffff)) return false;
+    new Uint32Array(this.e.memory.buffer, this.saveAt, save.length).set(save);
+    const game = this.e.kip_load(this.saveAt, save.length, (Date.now() & 0x7fffffff) >>> 0);
     if (!game) return false;
     this.drop();
     this.game = game;
@@ -75,11 +90,20 @@ K.Engine = class {
   }
 
   save() {
-    this.e.kip_save(this.game, this.save8, 8);
-    return Array.from(new Uint32Array(this.e.memory.buffer, this.save8, 8));
+    this.e.kip_save(this.game, this.saveAt, K.SAVE_LEN);
+    return Array.from(new Uint32Array(this.e.memory.buffer, this.saveAt, K.SAVE_LEN));
   }
 
   tick(buttons) { this.e.kip_tick(this.game, buttons >>> 0); }
+
+  buy(item) { return !!this.e.kip_buy(this.game, item); }
+
+  // The hall of lost parcels has just been laid out anew: copy its tiles.
+  hall() {
+    const n = this.e.kip_hall(this.game, this.hallAt, 512);
+    const t = new Uint8Array(this.e.memory.buffer, this.hallAt, n);
+    for (let i = 0; i < n; i++) this.tiles[Math.floor(i / 30) * K.MAP_W + 30 + (i % 30)] = t[i];
+  }
 
   // The whole frame as plain objects.
   read() {
@@ -87,13 +111,17 @@ K.Engine = class {
     const f = new Float32Array(this.e.memory.buffer, this.sheet, this.room);
     const s = {};
     K.HEAD.forEach((name, i) => { s[name] = f[i]; });
-    let at = 40;
+    s.taken |= s.taken2 << 16;
+    s.lamps = s.lamps1 | (s.lamps2 << 16);
+    s.beds = [s.bed0, s.bed1, s.bed2, s.bed3].map((b) => ({ stage: b & 7, wet: !!(b & 8), picked: !!(b & 16) }));
+    s.offers = [s.offer0, s.offer1, s.offer2];
+    let at = K.HEAD_LEN;
     s.foes = [];
     for (let i = 0; i < s.foeCount; i++, at += 10) {
       s.foes.push({ id: i, kind: f[at], x: f[at + 1], y: f[at + 2], vx: f[at + 3], vy: f[at + 4], face: f[at + 5], hp: f[at + 6], state: f[at + 7], clock: f[at + 8], hurt: f[at + 9] });
     }
     s.shots = [];
-    for (let i = 0; i < s.shotCount; i++, at += 5) s.shots.push({ x: f[at], y: f[at + 1], vx: f[at + 2], vy: f[at + 3], wave: f[at + 4] > 0 });
+    for (let i = 0; i < s.shotCount; i++, at += 5) s.shots.push({ x: f[at], y: f[at + 1], vx: f[at + 2], vy: f[at + 3], kind: f[at + 4] });
     s.events = [];
     for (let i = 0; i < s.eventCount; i++, at += 4) s.events.push({ what: f[at], x: f[at + 1], y: f[at + 2], value: f[at + 3] });
     return s;

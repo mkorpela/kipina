@@ -17,6 +17,15 @@ pub const GATE: u8 = 6
 pub const DRAFT: u8 = 7
 /// The boiler doors.
 pub const DOOR: u8 = 8
+/// Puzzle parts: two plates, the shutters they open, a lamp-eye and its shutter, and a flap that
+/// only machines can push through.
+pub const PLATE_A: u8 = 9
+pub const PLATE_B: u8 = 10
+pub const SHUTTER_A: u8 = 11
+pub const SHUTTER_B: u8 = 12
+pub const EYE: u8 = 13
+pub const SHUTTER_EYE: u8 = 14
+pub const FLAP: u8 = 15
 
 /// Something the map places in the world: its letter and the tile it stands in.
 @derive(Copy)
@@ -26,6 +35,9 @@ pub struct Mark {
     row: u64
 }
 
+/// Middle of the tile a mark stands in.
+pub fn Mark.middle(m: Mark) -> (f32, f32) { (m.col.to_f32() * TILE + 8.0, m.row.to_f32() * TILE + 8.0) }
+
 pub struct World {
     tiles: Vec<u8>
     marks: Vec<Mark>
@@ -33,6 +45,11 @@ pub struct World {
     shut: bool
     /// The Stoker is calm, the boiler doors stand open and the big fire is lit.
     warm: bool
+    /// Frames for which the shutters stay open.
+    open_a: u32
+    open_b: u32
+    /// The lamp-eye is lit.
+    lit: bool
 }
 
 /// A camera room, in screens.
@@ -48,7 +65,9 @@ pub const ARENA_ROOM: u64 = 9
 pub const FURNACE_ROOM: u64 = 11
 pub const CHIMNEY_ROOM: u64 = 12
 pub const OUTSIDE_ROOM: u64 = 13
-pub const ROOMS: [Room; 14] = [
+pub const SORTING_ROOM: u64 = 14
+pub const LOST_ROOM: u64 = 16
+pub const ROOMS: [Room; 17] = [
     Room { col: 1, row: 3, wide: 1, high: 1 },
     Room { col: 0, row: 3, wide: 1, high: 1 },
     Room { col: 2, row: 1, wide: 1, high: 3 },
@@ -63,6 +82,9 @@ pub const ROOMS: [Room; 14] = [
     Room { col: 5, row: 4, wide: 1, high: 1 },
     Room { col: 5, row: 1, wide: 1, high: 3 },
     Room { col: 4, row: 0, wide: 2, high: 1 },
+    Room { col: 0, row: 4, wide: 2, high: 1 },
+    Room { col: 0, row: 0, wide: 1, high: 2 },
+    Room { col: 1, row: 0, wide: 1, high: 1 },
 ]
 
 /// The room holding a point, or the first one for a point outside every room.
@@ -86,6 +108,13 @@ priv fn tile_of(letter: u8) -> u8 {
         'D' => GATE,
         'u' => DRAFT,
         'B' => DOOR,
+        'x' => PLATE_A,
+        'y' => PLATE_B,
+        'X' => SHUTTER_A,
+        'Y' => SHUTTER_B,
+        'z' => EYE,
+        'Z' => SHUTTER_EYE,
+        'v' => FLAP,
         _ => AIR,
     }
 }
@@ -108,7 +137,7 @@ pub fn World.new() -> World {
             }
         }
     }
-    World { tiles, marks, shut: false, warm: false }
+    World { tiles, marks, shut: false, warm: false, open_a: 0, open_b: 0, lit: false }
 }
 
 /// The tile at a column and row. Everything off the map is hull.
@@ -132,7 +161,16 @@ pub fn cell(v: f32) -> i64 { std.f32.floor(v / TILE).to_i64() }
 /// Does a tile stop a body from every side? `phasing` bodies pass through static.
 @inline
 pub fn World.stops(w: World, tile: u8, phasing: bool) -> bool {
-    tile == HULL || tile == SLICK || (tile == STATIC && !phasing) || (tile == GATE && w.shut) || (tile == DOOR && !w.warm)
+    match tile {
+        HULL | SLICK | EYE => true,
+        STATIC => !phasing,
+        GATE => w.shut,
+        DOOR => !w.warm,
+        SHUTTER_A => w.open_a == 0,
+        SHUTTER_B => w.open_b == 0,
+        SHUTTER_EYE => !w.lit,
+        _ => false,
+    }
 }
 
 /// Is any tile under this box solid?
@@ -143,6 +181,11 @@ pub fn World.blocked(w: World, x: f32, y: f32, wide: f32, high: f32, phasing: bo
         }
     }
     false
+}
+
+/// Does anything stop the player here? Flaps do, though they let machines through.
+pub fn World.bars(w: World, x: f32, y: f32, wide: f32, high: f32, phasing: bool) -> bool {
+    w.blocked(x, y, wide, high, phasing) || w.touches(x, y, wide, high, FLAP)
 }
 
 /// Is any tile under this box of the given kind?

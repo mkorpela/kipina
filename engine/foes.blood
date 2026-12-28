@@ -65,6 +65,11 @@ pub struct Shot {
     /// How fast its fall quickens. Only coals have any weight.
     drop: f32
     life: u32
+    /// Thrown by the player: which swing it came from, and how many walls it may still bounce off.
+    mine: bool
+    swing: u32
+    left: u8
+    size: f32
 }
 
 pub const SHOT_SIZE: f32 = 8.0
@@ -238,6 +243,10 @@ priv fn fire(mut shots: Vec<Shot>, x: f32, y: f32, to_x: f32, to_y: f32, lean: f
         wave: false,
         drop: 0.0,
         life: 240,
+        mine: false,
+        swing: 0,
+        left: 0,
+        size: SHOT_SIZE,
     })
 }
 
@@ -364,6 +373,10 @@ priv fn Foe.stoke(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, 
                         wave: false,
                         drop: 0.15,
                         life: 200,
+                        mine: false,
+                        swing: 0,
+                        left: 0,
+                        size: SHOT_SIZE,
                     })
                 }
                 events.push(Event { what: FIRED, x: mid, y: f.y, value: 1 })
@@ -465,8 +478,8 @@ priv fn Foe.guard(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, 
             if f.state == LEAP {
                 f.enter(RECOVER)
                 let floor = f.y + high - 12.0
-                shots.push(Shot { x: mid - 8.0, y: floor, vx: -2.7, vy: 0.0, wave: true, drop: 0.0, life: 120 })
-                shots.push(Shot { x: mid, y: floor, vx: 2.7, vy: 0.0, wave: true, drop: 0.0, life: 120 })
+                shots.push(Shot { x: mid - 8.0, y: floor, vx: -2.7, vy: 0.0, wave: true, drop: 0.0, life: 120, mine: false, swing: 0, left: 0, size: SHOT_SIZE })
+                shots.push(Shot { x: mid, y: floor, vx: 2.7, vy: 0.0, wave: true, drop: 0.0, life: 120, mine: false, swing: 0, left: 0, size: SHOT_SIZE })
                 if angry { for i in 0..3i64 { fire(mut shots, mid, f.y, mid, f.y - 50.0, (i - 1).to_f32() * 0.7, 2.0) } }
                 events.push(Event { what: SLAMMED, x: mid, y: f.y + high, value: 0 })
             }

@@ -1,0 +1,104 @@
+/// Light. Kipinä's tail fills with static on the move, and a spark of it lights the ship's old
+/// lamps, which stay lit. Lamplight is what mends.
+namespace kipina
+
+const CHARGE_MAX: u8 = 9
+const LAMP_COST: u8 = 3
+const THRIFTY_COST: u8 = 2
+/// How far to run for one more bit of static.
+const RUB: f32 = 260.0
+const MEND_FRAMES: u8 = 42
+const FRAGILE_FRAMES: u8 = 22
+/// How close a lamp must be to mend by.
+const LAMP_X: f32 = 42.0
+const LAMP_Y: f32 = 36.0
+
+/// What a spark would do here: the letter of the thing in reach and its place among its own kind,
+/// or 0 when there is nothing.
+pub fn Game.in_reach(g: Game) -> (u8, u64, Mark) {
+    let (x, y) = g.middle()
+    let best: (u8, u64, Mark) = (0, 0, Mark { what: 0, col: 0, row: 0 })
+    let lamp: u64 = 0
+    let bed: u64 = 0
+    for m in g.world.marks {
+        let nth: u64 = 0
+        let ready = false
+        match m.what {
+            'l' => { nth = lamp; lamp += 1; ready = g.lamps & (1u32 << nth.to_u32()) == 0 }
+            'g' => { nth = bed; bed += 1; ready = g.bed_ready(nth) }
+            'R' => ready = g.echo != LISTENING,
+            'Q' => ready = g.wave == 0,
+            'N' => ready = true,
+            _ => {}
+        }
+        if !ready { continue }
+        let (mx, my) = m.middle()
+        if distance(x - mx) < (if m.what == 'N' { 40.0 } else { 17.0 }) && distance(y - my) < 26.0 { best = (m.what, nth, m) }
+    }
+    best
+}
+
+/// The spark button was pressed.
+pub fn Game.give_spark(mut g: Game) {
+    let (what, nth, m) = g.in_reach()
+    match what {
+        'l' => {
+            let cost = if g.abilities & THRIFTY != 0 { THRIFTY_COST } else { LAMP_COST }
+            if g.charge < cost {
+                g.say(FIZZLED, 0)
+                return
+            }
+            g.charge -= cost
+            g.lamps |= 1u32 << nth.to_u32()
+            let (x, y) = m.middle()
+            g.events.push(Event { what: LIT, x, y, value: nth.to_u32() })
+        }
+        'g' => g.tend(nth, m),
+        'R' => g.listen(m),
+        'Q' => g.spin(),
+        'N' => g.say(VISITED, 0),
+        _ => {}
+    }
+}
+
+/// Fur makes static: every run, slide and dash charges the tail.
+pub fn Game.rub_static(mut g: Game) {
+    if g.charge >= CHARGE_MAX { return }
+    let b = g.body
+    let way = if b.dash > 0 { 14.0 } else if b.grounded { distance(b.vx) } else if b.sliding { distance(b.vy) } else { 0.0 }
+    g.rub += if g.abilities & LIVELY != 0 { way * 2.0 } else { way }
+    if g.rub >= RUB {
+        g.rub = 0.0
+        g.charge += 1
+    }
+}
+
+/// Mend by the light of a lit lamp. While a guardian is angry, each lamp has one mending in it.
+pub fn Game.mend_by_lamps(mut g: Game) {
+    if g.hp >= g.max_hp() || g.dead > 0 || g.spiked > 0 {
+        g.mending = 0
+        return
+    }
+    let (x, y) = g.middle()
+    let lamp: u32 = 0
+    let near: u32 = 99
+    for m in g.world.marks {
+        if m.what != 'l' { continue }
+        let (mx, my) = m.middle()
+        if g.lamps & (1u32 << lamp) != 0 && distance(x - mx) < LAMP_X && distance(y - my) < LAMP_Y { near = lamp }
+        lamp += 1
+    }
+    if near == 99 {
+        g.mending = 0
+        return
+    }
+    g.mending += 1
+    if g.mending < (if g.abilities & FRAGILE != 0 { FRAGILE_FRAMES } else { MEND_FRAMES }) { return }
+    g.mending = 0
+    g.hp += 1
+    g.say(MENDED, near)
+    if g.fighting {
+        g.lamps ^= 1u32 << near
+        g.say(WENT_OUT, near)
+    }
+}

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Kipinä</title>
-<meta name="claude:search" content="Kipinä is a comic-book science-fiction adventure game, a small metroidvania. You play a robot fox who explores a dark starship, finds new moves that open new ways, collects pages of an old log and meets the ship's guardian. Hand-inked rooms, bouncy movement, music for every area. Plays with a keyboard, a game controller or touch, on a computer or a phone. Platformer, action adventure.">
-<meta name="description" content="A small comic-book metroidvania about a robot fox, a dark starship and a very late letter.">
+<meta name="claude:search" content="Kipinä is a comic-book science-fiction adventure game, a metroidvania. You play a robot fox who explores a dark starship, lights its lamps again, finds new moves that open new ways, solves machine puzzles, tends a small garden, trades with a robot postmaster and meets the two guardians of the ship. Seventeen hand-inked areas with their own music. Plays with a keyboard, a game controller or touch, on a computer or a phone. Platformer, action adventure.">
+<meta name="description" content="A comic-book metroidvania about a robot fox, a dark starship and a very late letter.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0c15">
 <link rel="icon" href="icon.png">
@@ -29,7 +29,7 @@
 <div id="pad">
   <div id="stick"><div id="knob"></div></div>
   <div id="buttons">
-    <div class="b" id="b-mend" data-bit="128">Mend</div>
+    <div class="b" id="b-spark" data-bit="128">Spark</div>
     <div class="b" id="b-strike" data-bit="32">Swipe</div>
     <div class="b" id="b-dash" data-bit="64" hidden>Dash</div>
     <div class="b" id="b-jump" data-bit="16">Jump</div>
@@ -57,8 +57,8 @@
   <div class="sheet">
     <h2>How brave today?</h2>
     <div class="two">
-      <button id="brave" class="card first"><b>Brave</b><span>Four lamps of health. The machines mean it.</span></button>
-      <button id="gentle" class="card"><b>Gentle</b><span>Seven lamps of health, for exploring in peace.</span></button>
+      <button id="brave" class="card first"><b>Brave</b><span>Four bulbs of health. The machines mean it.</span></button>
+      <button id="gentle" class="card"><b>Gentle</b><span>Seven bulbs of health and slower dangers, for exploring in peace.</span></button>
     </div>
     <p id="replace">Starting again replaces your saved game.</p>
     <button class="back">Back</button>
@@ -76,7 +76,7 @@
 
 <section class="screen" id="boss" hidden>
   <img id="boss-art" alt="">
-  <h2>The Warden</h2>
+  <h2 id="boss-name">The Warden</h2>
 </section>
 
 <section class="screen paper" id="pause" hidden>
@@ -85,7 +85,7 @@
     <nav>
       <button id="resume" class="big first">Keep going</button>
       <button id="to-map">Map</button>
-      <button id="to-log">Log pages</button>
+      <button id="to-log">Log and stickers</button>
       <button id="to-how">Controls</button>
       <button id="to-options">Options</button>
       <button id="leave">Save and quit</button>
@@ -108,7 +108,20 @@
     <h2>Log pages</h2>
     <p id="log-none">Nothing yet. Rolled-up pages lie around the ship, often a little out of the way.</p>
     <div id="log-list"></div>
+    <div id="log-own"></div>
     <button class="back">Back</button>
+  </div>
+</section>
+
+<section class="screen paper" id="shop" hidden>
+  <div class="sheet wide shop">
+    <div class="keeper"><img src="art/shop.webp" alt="Lokero behind the counter of the post office" loading="lazy"></div>
+    <div class="counter">
+      <h2>Lokero's post office</h2>
+      <p id="shop-words" role="status"></p>
+      <div id="shelf"></div>
+      <div class="till"><span>Your nuts: <b id="shop-nuts"></b></span><button id="shop-leave" class="first">Leave</button></div>
+    </div>
   </div>
 </section>
 
@@ -116,7 +129,7 @@
   <div class="sheet narrow">
     <h2 id="how-head">Controls</h2>
     <dl id="how-list"></dl>
-    <p>Hold up or down while swiping to aim. A keyboard, a controller and touch all work, and you can change between them at any time.</p>
+    <p>Hold up or down while swiping to aim. Running charges your tail, and a spark from it lights lamps. Lit lamps mend you. A keyboard, a controller and touch all work, and you can change between them at any time.</p>
     <button class="back first">Back</button>
   </div>
 </section>
@@ -155,6 +168,7 @@
 <script src="js/fox.js"></script>
 <script src="js/effects.js"></script>
 <script src="js/draw.js"></script>
+<script src="js/things.js"></script>
 <script src="js/input.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/main.js"></script>

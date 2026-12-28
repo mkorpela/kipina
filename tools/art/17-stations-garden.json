@@ -1,0 +1,33 @@
+{
+ "style": "Style: match the reference image's modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "props-5",
+   "prompt": "Sheet of exactly 6 separate game props in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, all seen straight from the front, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow around the shapes. Row 1: 1 a steampunk starship charging station: a small upright brass and copper steam boiler on riveted feet, with a round pressure gauge without numbers whose needle rests at the bottom, two curling pipes, a small valve wheel, a dark amber glass lamp on top, and a thick rubber cable with a brass plug hanging on a hook; 2 exactly the same charging station switched on: amber lamp shining, gauge needle pointing up, a warm orange window in the boiler, two small white puffs of steam from the pipes; 3 a wooden and iron planter box on short legs, filled with dark soil, empty. Row 2: 4 an old automatic parcel sorting machine as wide as it is tall: brass carousel wheel of pigeonholes above a big red mushroom push-button on a pedestal, small lamps dark, asleep; 5 exactly the same sorting machine awake, wheel blurred with spinning, lamps shining, a parcel popping out; 6 a small dented brass watering can.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "props",
+    "props-3"
+   ]
+  },
+  {
+   "name": "props-6",
+   "prompt": "Sheet of exactly 6 separate round parcel stickers in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, flat front view, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow around the shapes. Each sticker is a slightly worn circle of printed paper with a white rim, one corner peeling, one bold simple picture and no writing. Row 1: 1 teal sticker with three arrows fanning out from one point; 2 pink sticker with a coil spring and a bouncing dot; 3 violet sticker with a red horseshoe magnet. Row 2: 4 orange sticker with two identical overlapping envelopes, the second one faint like a carbon copy; 5 red sticker with a huge bursting star; 6 blue sticker with an arrow that turns around and points back.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "props-2"
+   ]
+  },
+  {
+   "name": "plants",
+   "prompt": "Sheet of exactly 16 separate small plants in a clean grid of 4 columns and 4 rows, one per cell, evenly spaced, generous margin, nothing overlapping, each plant standing upright with the bottom of its stem at the bottom middle of its cell, no pot, no soil, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow around the shapes. Because the background is green, draw leaves in dark blue-green teal or olive bronze, never bright green. Each ROW is one kind of plant growing up from left to right: tiny sprout, small leafy plant, tall plant with closed buds, fully grown in bloom. Row 1: a red climbing rose. Row 2: a lamp-flower whose blossoms are small glowing amber glass light bulbs. Row 3: a little tree that bears shiny brass hexagonal nuts instead of fruit. Row 4: a moonberry bush with big round pale-violet berries and silvery leaves.",
+   "aspect": "1:1",
+   "size": "2K",
+   "refs": [
+    "props-3"
+   ]
+  }
+ ]
+}

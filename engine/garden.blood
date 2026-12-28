@@ -1,0 +1,96 @@
+/// The garden in the Greenhouse: four beds, seeds from all over the ship, and plants that grow while
+/// Kipinä is away. Each one wants water before every step up.
+namespace kipina
+
+/// How long a watered plant takes to grow one step: forty seconds.
+const GROW_FRAMES: u32 = 2400
+const BLOOM: u8 = 4
+const FIRST_NUTS: u32 = 40
+const TREE_NUTS: u32 = 20
+const OTHER_NUTS: u32 = 8
+
+@derive(Copy)
+pub struct Bed {
+    /// 0 empty, 1 sprout, 2 leaves, 3 buds, 4 in bloom.
+    stage: u8
+    /// Frames of water left. It grows when they run out.
+    wet: u32
+    /// Its first harvest has been given.
+    picked: bool
+}
+
+/// Is there anything to do at this bed?
+pub fn Game.bed_ready(g: Game, i: u64) -> bool {
+    let b = g.beds[i]
+    if b.stage == 0 { g.seeds > 0 } else { b.stage == BLOOM || b.wet == 0 }
+}
+
+/// Plant, water or pick, whichever the bed is ready for.
+pub fn Game.tend(mut g: Game, i: u64, at: Mark) {
+    let (x, y) = at.middle()
+    let b = g.beds[i]
+    let what = WATERED
+    if b.stage == 0 {
+        g.seeds -= 1
+        b.stage = 1
+        what = PLANTED
+    } else if b.stage == BLOOM {
+        b.stage = 3
+        what = PICKED
+        if b.picked {
+            g.nuts += if i == 2 { TREE_NUTS } else { OTHER_NUTS }
+        } else {
+            b.picked = true
+            match i {
+                0 => { g.abilities |= ROSE; g.hp = g.max_hp() }
+                1 => g.abilities |= LIVELY,
+                2 => g.nuts += FIRST_NUTS,
+                _ => g.give_any_sticker(),
+            }
+        }
+    } else {
+        b.wet = GROW_FRAMES
+    }
+    g.beds[i] = b
+    g.events.push(Event { what, x, y, value: i.to_u32() })
+    if what == PICKED && g.beds[0].picked && g.beds[1].picked && g.beds[2].picked && g.beds[3].picked && !g.garden_done {
+        g.garden_done = true
+        g.say(GARDEN, 0)
+    }
+}
+
+pub fn Game.grow_garden(mut g: Game) {
+    for i in 0..g.beds.len() {
+        if g.beds[i].wet == 0 { continue }
+        g.beds[i].wet -= 1
+        if g.beds[i].wet > 0 || g.beds[i].stage == 0 || g.beds[i].stage >= BLOOM { continue }
+        g.beds[i].stage += 1
+        g.say(GREW, i.to_u32())
+    }
+}
+
+/// Eight bits a bed: its stage, then wet, then picked. A wet bed starts its wait again after loading.
+pub fn pack_beds(beds: [Bed; 4]) -> u32 {
+    let all: u32 = 0
+    for i in 0..4u32 {
+        let b = beds[i.to_u64()]
+        let bits = b.stage.to_u32()
+        if b.wet > 0 { bits |= 8 }
+        if b.picked { bits |= 16 }
+        all |= bits << (i * 8)
+    }
+    all
+}
+
+pub fn unpack_beds(all: u32) -> [Bed; 4] {
+    let beds: [Bed; 4] = [Bed { stage: 0, wet: 0, picked: false }; 4]
+    for i in 0..4u32 {
+        let bits = (all >> (i * 8)) & 31
+        beds[i.to_u64()] = Bed {
+            stage: std.num.min(bits & 7, BLOOM.to_u32()).to_u8(),
+            wet: if bits & 8 != 0 { GROW_FRAMES } else { 0 },
+            picked: bits & 16 != 0,
+        }
+    }
+    beds
+}

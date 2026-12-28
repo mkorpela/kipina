@@ -38,7 +38,7 @@ test "a new game wakes at the start, whole, with the ship stocked" {
     let g = fresh()
     assert g.hp == 4 && g.max_hp() == 4
     assert g.room == 0 && g.abilities == 0 && g.taken == 0
-    assert g.finds.len() == 19
+    assert g.finds.len() == 28
     assert g.pods.len() == 9
     let wardens: u64 = 0
     for f in g.foes { if f.kind == WARDEN { wardens += 1 } }
@@ -47,7 +47,7 @@ test "a new game wakes at the start, whole, with the ship stocked" {
     assert easy.hp == 7
 }
 
-test "three swings beat a crawler and fill the charge" {
+test "three swings beat a crawler" {
     let g = fresh()
     g.put(38, 65)
     g.only('c', 39, 65)
@@ -65,7 +65,7 @@ test "three swings beat a crawler and fill the charge" {
     }
     assert beaten == 1
     assert g.foes[0].hp == 0
-    assert g.charge == 3
+    assert g.nuts == 3
 }
 
 test "one swing hits a foe only once" {
@@ -128,7 +128,7 @@ test "claws knock an orb out of the air" {
     g.put(38, 65)
     g.foes.clear()
     g.body.face = 1.0
-    g.shots.push(Shot { x: g.body.x + 40.0, y: g.body.y + 2.0, vx: -2.0, vy: 0.0, wave: false, drop: 0.0, life: 240 })
+    g.shots.push(Shot { x: g.body.x + 40.0, y: g.body.y + 2.0, vx: -2.0, vy: 0.0, wave: false, drop: 0.0, life: 240, mine: false, swing: 0, left: 0, size: SHOT_SIZE })
     assert g.hold(STRIKE, 14, PARRIED) == 1
     assert g.shots.len() == 0
     assert g.hp == 4
@@ -151,15 +151,27 @@ test "a sentry sees, warns and fires, and the orb hurts" {
     assert hurt >= 1
 }
 
-test "mending costs three charge, takes time and gives one health" {
+test "running fills the tail, a spark lights a lamp, and its light mends" {
     let g = fresh()
     g.put(38, 65)
     g.foes.clear()
     g.hp = 2
+    // Too little static, and nothing happens.
+    assert g.hold(SPARK, 2, FIZZLED) == 1
+    let _ = g.hold(0, 60, MENDED)
+    assert g.hp == 2 && g.lamps == 0
+    for i in 0..8u32 { let _ = g.hold(if i % 2 == 0 { RIGHT } else { LEFT }, 60, MENDED) }
+    assert g.charge >= 3
     g.charge = 4
-    assert g.hold(MEND, 41, MENDED) == 0
-    assert g.hold(MEND, 60, MENDED) == 1
-    assert g.hp == 3 && g.charge == 1
+    g.hp = 2
+    g.put(39, 65)
+    assert g.hold(SPARK, 2, LIT) == 1
+    assert g.charge == 1 && g.lamps != 0
+    assert g.hold(0, 100, MENDED) == 2
+    assert g.hp == 4 && g.hold(0, 60, MENDED) == 0
+    // It stays lit, also in a save.
+    let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
+    assert back.lamps == g.lamps
 }
 
 test "spikes cost health and put the player back on safe ground" {
@@ -249,6 +261,8 @@ test "a save comes back the same and nonsense is refused" {
     assert Game.load(odd, 1) is .None
     let short: [u32; 3] = [1, 0, 0]
     assert Game.load(short, 1) is .None
+    let cut: [u32; 8] = [2, 0, 0, 0, 0, 0, 0, 0]
+    assert Game.load(cut, 1) is .None
     // A pod that does not exist falls back to the start of the game.
     let lost = save
     lost[3] = 500
@@ -375,4 +389,483 @@ test "dying in the fight opens the gate and heals the Warden" {
     assert !g.fighting && !g.world.shut
     assert g.foes[warden_of(g)].hp == WARDEN_HP
     assert g.foes[warden_of(g)].state == WATCH
+}
+
+// ── The deep decks ─────────────────────────────────────────────────────────
+
+test "a save from the smaller ship still finds everything in its place" {
+    // The claws, the flare, the page in the Crash Bay and the cell in the Underroots, resting in the Spine.
+    let old: [u32; 8] = [1, 5, (1 << 6) | (1 << 4) | (1 << 11) | (1 << 10), 3, 7, 900, 2, 1]
+    let .Some(g) = Game.load(old, 1) else { assert false; return }
+    assert g.abilities == CLAWS | FLARE
+    for i in 0..g.finds.len() {
+        let m = g.finds[i]
+        let had = m.what == '1' || m.what == '3' || (m.col == 42 && m.row == 56) || (m.col == 16 && m.row == 57)
+        assert (g.taken & (1u32 << i.to_u32()) != 0) == had
+    }
+    assert g.pods[g.pod].col == 64 && g.pods[g.pod].row == 48
+    assert g.max_hp() == 8 && g.deaths == 2 && g.nuts == 0
+    let wrong = old
+    wrong[2] = 1 << 14
+    assert Game.load(wrong, 1) is .None
+}
+
+test "a rolling tumbler is all armour, except from above" {
+    let g = fresh()
+    g.put(38, 65)
+    g.only('r', 39, 65)
+    g.body.face = 1.0
+    g.foes[0].state = RUSH
+    g.foes[0].face = -1.0
+    assert g.hold(STRIKE, 2, BATTED) == 1
+    assert g.foes[0].hp == 3 && g.foes[0].face == 1.0
+    let _ = g.hold(0, 30, BATTED)
+    g.mercy = 60
+    g.foes[0].state = RUSH
+    g.foes[0].clock = 0
+    g.foes[0].x = g.body.x
+    g.body.y = g.foes[0].y - 30.0
+    g.body.vy = 0.0
+    g.body.grounded = false
+    g.strike_rest = 0
+    g.freeze = 0
+    assert g.hold(DOWN | STRIKE, 8, STRUCK) == 1
+    assert g.foes[0].hp == 2
+}
+
+test "moths are soft, harmless and good to bounce on" {
+    let g = fresh()
+    g.abilities = CLAWS | PHASE | FLARE
+    g.put(145, 14)
+    assert g.room == OUTSIDE_ROOM
+    g.only('m', 145, 14)
+    assert g.hold(0, 120, HURT) == 0
+    g.foes[0].x = g.body.x - 8.0
+    g.foes[0].y = g.body.y
+    g.body.y -= 34.0
+    g.body.grounded = false
+    let soft: u32 = 0
+    let bounced: u32 = 0
+    for _ in 0..30 {
+        g.tick(if g.frames % 2 == 0 { DOWN | STRIKE } else { DOWN })
+        for e in g.events {
+            if e.what == FLUFFED { soft += 1 }
+            if e.what == BOUNCED { bounced += 1 }
+        }
+        if bounced > 0 { break }
+    }
+    assert soft == 1 && bounced == 1
+    assert g.foes[0].hp == 1 && g.hp == 4 && g.nuts == 0
+}
+
+test "outside a jump goes much higher" {
+    let g = fresh()
+    g.put(38, 65)
+    g.foes.clear()
+    let floor = g.body.y
+    let top = floor
+    for _ in 0..60 { g.tick(JUMP); top = std.num.min(top, g.body.y) }
+    let inside = floor - top
+    g.put(145, 14)
+    g.foes.clear()
+    floor = g.body.y
+    top = floor
+    for _ in 0..120 { g.tick(JUMP); top = std.num.min(top, g.body.y) }
+    assert floor - top > inside * 1.8
+}
+
+const FURNACE_FLOOR: u64 = 82
+
+priv fn enter_furnace() -> Game {
+    let g = fresh()
+    g.abilities = CLAWS | PHASE
+    g.put(152, FURNACE_FLOOR)
+    g
+}
+
+priv fn stoker_of(g: Game) -> u64 {
+    for i in 0..g.foes.len() { if g.foes[i].kind == STOKER { return i } }
+    999
+}
+
+test "the Stoker uses every attack and never leaves the furnace" {
+    let g = enter_furnace()
+    assert g.room == FURNACE_ROOM && g.foes[stoker_of(g)].state == WATCH
+    assert g.hold(RIGHT, 60, FIGHT) == 1
+    let rolls: u32 = 0
+    let breaths: u32 = 0
+    let volleys: u32 = 0
+    let dizzy: u32 = 0
+    for i in 0..9000u32 {
+        g.hp = 4
+        g.mercy = 10
+        g.tick(if (i / 90) % 2 == 0 { RIGHT } else { LEFT })
+        let f = g.foes[stoker_of(g)]
+        if f.clock == 0 {
+            if f.state == RUSH { rolls += 1 }
+            if f.state == LEAP { breaths += 1 }
+            if f.state == VOLLEY { volleys += 1 }
+            if f.state == STUNNED { dizzy += 1 }
+        }
+        assert f.x >= 152.0 * TILE && f.x + 34.0 <= 174.0 * TILE
+        assert g.shots.len() < 40
+    }
+    assert rolls > 3 && breaths > 3 && volleys > 3 && dizzy > 3
+}
+
+test "the Stoker's fire burns in front of it and nowhere else" {
+    let g = enter_furnace()
+    let _ = g.hold(RIGHT, 60, FIGHT)
+    let i = stoker_of(g)
+    for behind in 0..2u32 {
+        g.hp = 4
+        g.mercy = 0
+        g.freeze = 0
+        g.shots.clear()
+        g.foes[i].x = 164.0 * TILE
+        g.foes[i].state = LEAP
+        g.foes[i].clock = 0
+        g.foes[i].face = if behind == 1 { 1.0 } else { -1.0 }
+        g.body.x = g.foes[i].x - 60.0
+        g.body.vx = 0.0
+        assert g.hold(0, 34, HURT) == 1 - behind
+    }
+}
+
+priv fn calm_the_stoker(mut g: Game) {
+    let _ = g.hold(RIGHT, 60, FIGHT)
+    let i = stoker_of(g)
+    g.foes[i].hp = 1
+    g.foes[i].state = STUNNED
+    g.foes[i].clock = 0
+    g.shots.clear()
+    g.mercy = 60
+    g.freeze = 0
+    g.body.face = 1.0
+    g.foes[i].x = g.body.x + 16.0
+    let _ = g.hold(STRIKE, 2, FREED)
+}
+
+test "a calm Stoker opens the boiler doors, pays, and stays calm" {
+    let g = enter_furnace()
+    assert g.world.stops(DOOR, false)
+    calm_the_stoker(mut g)
+    assert g.world.warm && !g.freed && !g.fighting && !g.world.shut
+    assert !g.world.stops(DOOR, false)
+    assert g.nuts == 30
+    let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
+    assert back.world.warm && back.nuts == 30
+    back.put(152, FURNACE_FLOOR)
+    assert back.hold(RIGHT, 60, FIGHT) == 0
+    assert back.foes[stoker_of(back)].state == KNEEL
+}
+
+test "the heat rises, burns, waits at the last foothold and is outrun once" {
+    let g = fresh()
+    g.abilities = CLAWS | PHASE | FLARE
+    g.world.warm = true
+    g.put(165, 65)
+    assert g.room == CHIMNEY_ROOM
+    assert g.heat > 0.0
+    let burns = g.hold(0, 400, SPIKED)
+    assert burns >= 1
+    assert g.heat > g.body.y + 20.0
+    // Leaving puts it out, and the outside ends it for good.
+    g.hp = 4
+    g.put(165, 65)
+    let _ = g.hold(0, 5, SPIKED)
+    g.spiked = 0
+    g.body = Body.new(163.0 * TILE, 13.0 * TILE)
+    assert g.hold(0, 3, ESCAPED) == 1
+    assert g.escaped && g.heat == 0.0
+    g.put(165, 65)
+    assert g.hold(0, 100, RUMBLED) == 0 && g.heat == 0.0
+}
+
+test "machines leave brass nuts, and Lokero sells each thing once" {
+    let g = fresh()
+    g.put(38, 65)
+    g.nuts = 200
+    assert !g.buy(0)
+    let at = Mark { what: 'N', col: 0, row: 0 }
+    for m in g.world.marks { if m.what == 'N' { at = m } }
+    g.put(at.col, at.row)
+    let hp = g.max_hp()
+    assert g.buy(0) && !g.buy(0) && g.nuts == 180
+    assert g.buy(1) && g.buy(3) && !g.buy(9)
+    assert g.nuts == 70 && g.max_hp() == hp + 1 && g.hp == hp + 1
+    assert g.buy(2) && g.nuts == 20
+    let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
+    assert back.nuts == 20 && back.abilities == CHART | FAST | THRIFTY | SPARE
+    assert back.max_hp() == hp + 1
+    g.nuts = 10
+    g.abilities = 0
+    assert !g.buy(0) && g.nuts == 10
+}
+
+test "the stamps lengthen the swipe and quicken mending by lamplight" {
+    let g = fresh()
+    g.put(38, 65)
+    g.foes.clear()
+    let (_, _, short, _) = g.reach()
+    g.abilities = EXPRESS | FRAGILE
+    let (_, _, long, _) = g.reach()
+    assert long > short + 8.0
+    g.put(39, 65)
+    g.hp = 2
+    g.lamps = 0xffff_ffff
+    assert g.hold(0, 25, MENDED) == 1
+}
+
+// ── The puzzle rooms ───────────────────────────────────────────────────────
+
+test "a batted tumbler opens the shutter in the sorting hall" {
+    let g = fresh()
+    g.abilities = CLAWS
+    g.put(19, 82)
+    assert g.room == SORTING_ROOM
+    // The flap keeps the player out.
+    g.mercy = 80
+    let _ = g.hold(LEFT, 200, HURT)
+    assert g.body.x >= 11.0 * TILE
+    g.put(17, 82)
+    let clicked: u32 = 0
+    for _ in 0..900 {
+        g.hp = 4
+        g.body.face = -1.0
+        let ready = false
+        for f in g.foes {
+            if f.kind == TUMBLER && f.state == RUSH && f.face > 0.0 && f.x + 16.0 > g.body.x - 26.0 && f.x < g.body.x { ready = true }
+        }
+        g.tick(if ready { STRIKE } else { 0 })
+        for e in g.events { if e.what == CLICKED && e.value == 0 { clicked += 1 } }
+        if clicked > 0 { break }
+    }
+    assert clicked == 1
+    assert g.world.open_a > 100
+}
+
+test "a sentry can be made to light the lamp-eye" {
+    let g = fresh()
+    g.put(47, 73)
+    assert g.room == SORTING_ROOM && g.body.grounded
+    let lit = false
+    for _ in 0..600 {
+        g.hp = 4
+        // Hop over each orb as it comes.
+        let near = false
+        for s in g.shots { if s.x > g.body.x - 36.0 && s.x < g.body.x { near = true } }
+        g.tick(if near { JUMP } else { 0 })
+        for e in g.events { if e.what == CLICKED && e.value == 2 { lit = true } }
+        if lit { break }
+    }
+    assert lit && g.world.lit
+}
+
+test "the recorder plays five seconds back, and the echo holds a plate down" {
+    let g = fresh()
+    g.abilities = CLAWS | PHASE | FLARE
+    g.put(15, 31)
+    assert g.hold(SPARK, 2, LISTENED) == 1
+    // Stand on the plate for the rest of the recording, then get off it.
+    g.body = Body.new(3.0 * TILE + 3.0, 24.0 * TILE)
+    assert g.hold(0, 300, ECHOED) == 1
+    assert g.echo == PLAYING
+    g.put(20, 31)
+    assert g.echo == PLAYING
+    let _ = g.hold(0, 250, CLICKED)
+    assert g.world.open_a > 0 && g.world.open_b == 0
+    // Leaving the room makes it forget.
+    g.body = Body.new(40.0 * TILE, 31.0 * TILE)
+    let _ = g.hold(0, 2, CLICKED)
+    assert g.echo == SILENT && g.world.open_a == 0
+}
+
+test "nobody is shut in behind a shutter" {
+    // Behind each shutter that can close there is a plate of its own right beside it.
+    let g = fresh()
+    g.put(34, 82)
+    g.foes.clear()
+    let _ = g.hold(LEFT, 60, CLICKED)
+    assert g.body.x < 30.0 * TILE
+    g.put(5, 14)
+    let _ = g.hold(RIGHT, 80, CLICKED)
+    assert g.body.x > 11.0 * TILE
+}
+
+// ── Stickers, the shuffled hall and the garden ─────────────────────────────
+
+/// Swipe once at a sentry five tiles away and count the hits it takes.
+priv fn hits_from_afar(stickers: u32) -> u32 {
+    let g = fresh()
+    g.put(38, 65)
+    g.only('t', 43, 65)
+    g.foes[0].hp = 9
+    g.abilities = stickers
+    g.body.face = 1.0
+    g.hold(STRIKE, 1, STRUCK) + g.hold(0, 60, STRUCK)
+}
+
+test "any sticker makes a swipe throw sparks, and they add up" {
+    assert hits_from_afar(0) == 0
+    for one in [FAN, BOUNCY, SEEKING, BIG, RETURN] { assert hits_from_afar(one) == 1 }
+    assert hits_from_afar(COPY) == 2
+    assert hits_from_afar(COPY | FAN | BIG | SEEKING) == 2
+}
+
+test "big sparks hit machines twice as hard, but guardians only once" {
+    let g = fresh()
+    g.put(38, 65)
+    g.only('t', 43, 65)
+    g.abilities = BIG
+    g.body.face = 1.0
+    let _ = g.hold(STRIKE, 1, STRUCK) + g.hold(0, 60, STRUCK)
+    assert g.foes[0].hp == 1
+    g = enter_furnace()
+    g.abilities |= BIG | COPY
+    let _ = g.hold(RIGHT, 60, FIGHT)
+    let i = stoker_of(g)
+    let before = g.foes[i].hp
+    g.foes[i].x = g.body.x + 40.0
+    g.foes[i].state = STUNNED
+    g.foes[i].clock = 0
+    g.mercy = 60
+    let _ = g.hold(STRIKE, 1, STRUCK)
+    let _ = g.hold(0, 40, STRUCK)
+    assert g.foes[i].hp == before - 2
+}
+
+test "with Return to Sender, an orb goes back to its sentry" {
+    let g = fresh()
+    g.put(38, 65)
+    g.only('t', 46, 65)
+    g.foes[0].rest = 200
+    g.abilities = RETURN
+    g.body.face = 1.0
+    g.shots.push(Shot { x: g.body.x + 40.0, y: g.body.y + 2.0, vx: -2.0, vy: 0.0, wave: false, drop: 0.0, life: 240, mine: false, swing: 0, left: 0, size: SHOT_SIZE })
+    assert g.hold(STRIKE, 14, PARRIED) == 1
+    assert g.hp == 4
+    let _ = g.hold(0, 80, STRUCK)
+    assert g.foes[0].hp < 3
+}
+
+test "seeking and bouncing sparks reach what a straight one misses" {
+    for (stickers, expected) in [(BIG, 0u32), (SEEKING, 1u32)] {
+        let g = fresh()
+        g.put(38, 65)
+        g.only('f', 43, 62)
+        g.foes[0].hp = 9
+        g.abilities = stickers
+        g.body.face = 1.0
+        let hits = g.hold(STRIKE, 1, STRUCK)
+        for _ in 0..50 { g.foes[0].y = 62.0 * TILE; hits += g.hold(0, 1, STRUCK) }
+        assert hits == expected
+    }
+}
+
+priv fn enter_hall(seed: u64) -> Game {
+    let g = Game.new(false, seed)
+    g.abilities = CLAWS
+    g.put(35, 14)
+    g
+}
+
+test "the hall of lost parcels is laid out differently, and can be won or lost" {
+    let layouts: u32 = 0
+    for seed in 1..40u64 {
+        let g = enter_hall(seed)
+        assert g.room == LOST_ROOM && g.wave == 0
+        assert g.hold(SPARK, 1, SPUN) == 1
+        assert g.world.shut && g.wave == 1
+        layouts |= 1u32 << g.layout
+        // Beat whatever drops in.
+        let chosen: u32 = 0
+        for _ in 0..3000 {
+            g.hp = 4
+            g.mercy = 10
+            for i in 0..g.foes.len() { if room_at(g.foes[i].home_x, g.foes[i].home_y) == LOST_ROOM { g.foes[i].hp = 0 } }
+            // Try the parcels in turn, hop over what is in the way and drop off ledges.
+            let goal = [41.0f32, 45.0, 49.0][(g.frames / 200 % 3).to_u64()]
+            let far = goal * TILE + 8.0 - g.body.x - 5.0
+            let way = if far > 0.0 { RIGHT } else { LEFT }
+            let stuck = g.body.vx < 0.1 && g.body.vx > -0.1
+            let press = if far < 10.0 && far > -10.0 { if g.frames % 20 < 2 { DOWN | JUMP } else { DOWN } }
+                else if (stuck || !g.body.grounded) && g.frames % 40 < 32 { way | JUMP }
+                else { way }
+            g.tick(if g.wave != 4 { 0 } else { press })
+            for e in g.events { if e.what == CHOSE { chosen += 1 } }
+            if chosen > 0 { break }
+        }
+        assert chosen == 1 && g.round == 1 && g.wave == 0 && !g.world.shut
+        assert g.abilities & STICKERS != 0
+        assert g.offers[0] != g.offers[1] && g.offers[1] != g.offers[2]
+        let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
+        assert back.abilities & STICKERS == g.abilities & STICKERS && back.round == 1
+    }
+    // Seven layouts, each also mirrored.
+    let kinds: u32 = 0
+    for i in 0..32u32 { if layouts & (1u32 << i) != 0 { kinds += 1 } }
+    assert kinds >= 10
+    let g = enter_hall(5)
+    let _ = g.hold(SPARK, 1, SPUN)
+    g.hp = 1
+    g.mercy = 0
+    g.foes[g.foes.len() - 1].x = g.body.x
+    g.foes[g.foes.len() - 1].y = g.body.y
+    let _ = g.hold(0, 5, DIED)
+    let _ = g.hold(0, 100, WOKE)
+    assert g.wave == 0 && !g.world.shut && g.round == 0
+}
+
+test "the garden grows while Kipinä is away and gives something once" {
+    let g = fresh()
+    g.foes.clear()
+    let bed = Mark { what: 'g', col: 0, row: 0 }
+    for m in g.world.marks { if m.what == 'g' && bed.col == 0 { bed = m } }
+    g.put(bed.col, bed.row)
+    // Nothing to plant yet.
+    assert g.hold(SPARK, 2, PLANTED) == 0
+    g.seeds = 1
+    let _ = g.hold(0, 2, PLANTED)
+    assert g.hold(SPARK, 2, PLANTED) == 1
+    for step in 2..=4u8 {
+        let _ = g.hold(0, 2, WATERED)
+        assert g.hold(SPARK, 2, WATERED) == 1
+        // Water does not hurry it.
+        let _ = g.hold(0, 2, WATERED)
+        assert g.hold(SPARK, 2, WATERED) == 0
+        g.put(38, 65)
+        g.foes.clear()
+        assert g.hold(0, 2500, GREW) == 1
+        assert g.beds[0].stage == step
+        let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
+        assert back.beds[0].stage == step
+        g.put(bed.col, bed.row)
+    }
+    let hp = g.max_hp()
+    assert g.hold(SPARK, 2, PICKED) == 1
+    assert g.max_hp() == hp + 1 && g.beds[0].stage == 3
+    // The next harvest is only nuts.
+    g.beds[0].stage = 4
+    let nuts = g.nuts
+    let _ = g.hold(0, 2, PICKED)
+    assert g.hold(SPARK, 2, PICKED) == 1
+    assert g.max_hp() == hp + 1 && g.nuts > nuts
+}
+
+test "a guardian's lamps mend once and go out" {
+    let g = enter_furnace()
+    let _ = g.hold(RIGHT, 60, FIGHT)
+    g.foes.clear()
+    let lamp: u32 = 0
+    let nth: u32 = 0
+    for m in g.world.marks {
+        if m.what != 'l' { continue }
+        if m.row == FURNACE_FLOOR && m.col > 150 && m.col < 160 { lamp = nth; g.body = Body.new(m.col.to_f32() * TILE, m.row.to_f32() * TILE + 1.0) }
+        nth += 1
+    }
+    g.lamps = 1u32 << lamp
+    g.hp = 1
+    assert g.hold(0, 200, MENDED) == 1
+    assert g.hp == 2 && g.lamps == 0
 }

@@ -1,0 +1,101 @@
+{
+ "style": "Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, dramatic light, warm and readable for children. One single full-bleed illustration, no panel borders, no frame. No text, no letters, no numbers, no logos, no watermark, no speech bubbles, no captions.",
+ "jobs": [
+  {
+   "name": "intro-5",
+   "prompt": "The dispatch hall of a post office on a future Earth at dusk: one very long curved wall with forty small round cradles in rows, every one of them empty, each with a tiny lamp still burning above it. In the last cradle at the front right sits the small fox robot of the first reference image, newly made, holding a sealed envelope to its chest and looking up at all the empty places. Warm lamps, big quiet hall, a little sad, a little brave.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "page-8"
+   ]
+  },
+  {
+   "name": "intro-6",
+   "prompt": "The small fox robot of the first reference image stands with its back to us at the mouth of a huge pitch-dark corridor inside a dead starship, sealed envelope under one arm. Its glowing tail tip is the only light. Far away in the dark, a few pairs of small red and orange machine eyes look back. The scale is enormous, the fox tiny and determined. Calm dark area across the lower third.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "bg-crash"
+   ]
+  },
+  {
+   "name": "boss-stoker",
+   "prompt": "Dramatic extreme close-up comic splash panel of the furnace robot of the first reference image, leaning in and roaring, grated belly door blazing orange, sparks flying past, wire-brush moustache bristling, chimney-pipe hat puffing. Wide cinematic crop, strong diagonal, deep black shadows, ember orange light.",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "foe-stoker",
+    "bg-furnace"
+   ]
+  },
+  {
+   "name": "get-express",
+   "prompt": "The small fox robot of the reference image proudly presses a big brick-red postage stamp with three claw marks onto the back of its raised gauntlet; long glowing yellow claws of light burst out of the fingers. Bold comic action background of radiating red and cream speed lines.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "props-2",
+    "get-claws"
+   ]
+  },
+  {
+   "name": "get-fragile",
+   "prompt": "The small fox robot of the reference image presses a big mustard-yellow postage stamp picturing a heart with a sticking plaster onto its own chest and closes its eyes contentedly as warm light spreads through its joints. Bold comic background of soft radiating golden rays.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "props-2",
+    "get-claws"
+   ]
+  },
+  {
+   "name": "get-airmail",
+   "prompt": "The small fox robot of the reference image has stuck a big sky-blue postage stamp picturing a white wing on its shoulder and shoots across the picture, scarf and tail streaming straight behind, leaving three crisp cyan after-images. Bold comic background of horizontal sky-blue and white speed lines.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "props-2",
+    "get-dash"
+   ]
+  },
+  {
+   "name": "page-17",
+   "prompt": "On the outside of a gigantic dark starship under a sky full of stars, an old frosted fox robot with a faded blue scarf sits leaning against a small antenna mast, hugging a sealed envelope. Only the tip of its tail still glows. Very high above it, and all around, dozens of enormous gentle violet moths circle slowly around that one small light. Silent, tender, vast.",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "props-2",
+    "bg-outside",
+    "foe-moth"
+   ]
+  },
+  {
+   "name": "end-foxes",
+   "prompt": "A cosy starship workshop, morning light. The huge knight-like guardian robot, its eye now calm blue, bends down and very carefully ties a faded blue scarf around the neck of a small old fox robot that has just woken up and is waving. Next to them the other small fox robot with the orange scarf bounces with joy, and the round furnace robot with the wire-brush moustache wipes a tear with a big mitten. One gentle violet moth looks in through the window.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "end-3",
+    "props-2",
+    "foe-stoker",
+    "fox-ref"
+   ]
+  },
+  {
+   "name": "shop",
+   "prompt": "Behind the counter of a tiny crooked post office built into the lift shaft of a dead starship: the friendly robot of the first reference image, a cabinet of pigeonholes with a brass face and a postman's cap, leans over the counter with all four arms spread in welcome. Lanterns, parcels, string, a small brass bell. Warm and cosy against blue darkness outside. The right third of the picture is calm and dark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "npc-lokero",
+    "bg-spine"
+   ]
+  }
+ ]
+}

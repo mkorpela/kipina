@@ -108,6 +108,8 @@ const LOOK = {
   coolant: { dark: 0.12, cap: '#58c9c6', capDark: '#237079', spike: '#b7fff2', spikeDark: '#3f9d9c', ledge: '#4a7f8c', ledgeDark: '#234650' },
   cryo: { dark: 0.36, cap: '#f1faff', capDark: '#9cc2da', spike: '#e6f7ff', spikeDark: '#7ea8c4', ledge: '#8ea9ba', ledgeDark: '#4a6172' },
   archive: { dark: 0.3, cap: '#c98a4b', capDark: '#7b4426', spike: '#f0d9a6', spikeDark: '#9a7340', ledge: '#8b4a35', ledgeDark: '#4e251c' },
+  boilers: { dark: 0.16, cap: '#d08a56', capDark: '#7a4328', spike: '#ffb27a', spikeDark: '#a04a22', ledge: '#7d5a48', ledgeDark: '#432c22' },
+  outside: { dark: 0.1, cap: '#a9b8dc', capDark: '#55638c', spike: '#dfe8ff', spikeDark: '#7785b0', ledge: '#6a7698', ledgeDark: '#343c58' },
   bridge: { dark: 0.12, cap: '#cfae62', capDark: '#7b6233', spike: '#e8dcb8', spikeDark: '#8d7a4e', ledge: '#6d6a55', ledgeDark: '#38382f' },
 };
 K.LOOK = LOOK;
@@ -328,7 +330,7 @@ function paintUnder(g, look, style, c, r, n) {
         g.fill();
       }
       g.strokeStyle = K.INK;
-    } else if ((style === 'crash' || style === 'bridge') && k > 0.93) {
+    } else if ((style === 'crash' || style === 'bridge' || style === 'boilers') && k > 0.93) {
       const long = 6 + K.hash(x, y, 8) * 20;
       const cable = new Path2D();
       cable.moveTo(x, y - 1);

@@ -67,10 +67,13 @@ priv fn Search.visit(mut s: Search, b: Body) {
     }
 }
 
-/// The ship before the Stoker is calmed, or after.
+/// The ship before the Stoker is calmed, or after, with every puzzle solved.
 priv fn ship(warm: bool) -> World {
     let w = World.new()
     w.warm = warm
+    w.open_a = 1
+    w.open_b = 1
+    w.lit = true
     w
 }
 
@@ -160,7 +163,7 @@ test "every screen is 30 by 17 and the ship has one of each key thing" {
         }
     }
     let w = World.new()
-    for what in b"P123456LKW" {
+    for what in b"P123456LEMNKW" {
         let total: u64 = 0
         for m in w.marks { if m.what == what { total += 1 } }
         assert total == 1
@@ -178,6 +181,8 @@ test "the claws open the way to the dash and no further" {
     let w = World.new()
     let s = explore(w, start_of(w), CLAWS)
     assert s.found(find(w, '2'))
+    // The garden and the hall of lost parcels open early.
+    assert s.found(find(w, 'Q')) && s.found(find(w, 'N')) && s.count(w, 'g') == 4
     assert !s.found(find(w, '3'))
     assert !s.found(find(w, 'W'))
 }
@@ -197,13 +202,28 @@ test "a calm Stoker opens the way to the flare and no further" {
     assert !s.found(find(w, 'L')) && !s.found(find(w, 'W'))
 }
 
+@timeout(ms: 120000)
+test "the puzzle rooms keep what is behind their shutters" {
+    let w = ship(true)
+    w.open_a = 0
+    w.open_b = 0
+    w.lit = false
+    let s = explore(w, start_of(w), CLAWS | PHASE | FLARE)
+    assert !s.found(find(w, 'E')) && !s.found(find(w, 'M'))
+    assert s.count(w, 'n') == 0
+}
+
+@timeout(ms: 120000)
 test "with everything, the whole ship is in reach" {
     let w = ship(true)
     let s = explore(w, start_of(w), CLAWS | PHASE | FLARE)
     assert s.found(find(w, 'W')) && s.found(find(w, 'L'))
     assert s.found(find(w, '4')) && s.found(find(w, '5')) && s.found(find(w, '6'))
     assert s.count(w, '*') == 8
-    assert s.count(w, '+') == 4
+    assert s.count(w, '+') == 5
+    assert s.found(find(w, 'E')) && s.found(find(w, 'M'))
+    assert s.count(w, 'n') == 2
+    assert s.count(w, 's') == 4 && s.count(w, 'g') == 4 && s.count(w, 'l') == 27
 }
 
 /// From every tile a player can stand in, a recharge pod can be reached again.

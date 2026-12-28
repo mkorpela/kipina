@@ -74,7 +74,7 @@ K.Input = class {
       if (on(0)) b |= B.JUMP;
       if (on(2)) b |= B.STRIKE;
       if (on(1) || on(5) || on(7)) b |= B.DASH;
-      if (on(3) || on(4) || on(6)) b |= B.MEND;
+      if (on(3) || on(4) || on(6)) b |= B.SPARK;
       let w = 0;
       if (on(9)) w |= 1;
       if (on(8)) w |= 2;
@@ -138,23 +138,23 @@ K.Input = class {
 };
 
 {
-  const { LEFT, RIGHT, UP, DOWN, JUMP, STRIKE, DASH, MEND } = K.BUTTON;
+  const { LEFT, RIGHT, UP, DOWN, JUMP, STRIKE, DASH, SPARK } = K.BUTTON;
   // By place on the keyboard, so these also work on layouts other than QWERTY.
   K.KEYS = {
     ArrowLeft: LEFT, KeyA: LEFT, ArrowRight: RIGHT, KeyD: RIGHT, ArrowUp: UP, KeyW: UP, ArrowDown: DOWN, KeyS: DOWN,
     Space: JUMP, KeyZ: JUMP, KeyK: JUMP, KeyX: STRIKE, KeyJ: STRIKE,
-    KeyC: DASH, KeyL: DASH, ShiftLeft: DASH, ShiftRight: DASH, KeyV: MEND, KeyF: MEND, KeyI: MEND,
+    KeyC: DASH, KeyL: DASH, ShiftLeft: DASH, ShiftRight: DASH, KeyV: SPARK, KeyF: SPARK, KeyI: SPARK, KeyE: SPARK,
   };
   K.MENU_KEYS = {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     Enter: 'yes', Space: 'yes', KeyZ: 'yes', KeyX: 'yes', KeyJ: 'yes', KeyK: 'yes', Escape: 'no', Backspace: 'no', KeyP: 'pause', KeyM: 'map', Tab: 'map',
   };
   K.NAMES = {
-    keys: { move: 'Arrow keys or A and D', jump: 'Space or Z', strike: 'X or J', dash: 'C or Shift', mend: 'V or F', map: 'M', pause: 'Esc', ok: 'Enter' },
-    touch: { move: 'The left pad', jump: 'Jump', strike: 'Swipe', dash: 'Dash', mend: 'Mend', map: 'Map', pause: 'Pause', ok: 'Tap' },
-    xbox: { move: 'Left stick or D-pad', jump: 'A', strike: 'X', dash: 'B or RT', mend: 'Y or LT', map: 'View', pause: 'Menu', ok: 'A' },
-    playstation: { move: 'Left stick or D-pad', jump: '✕', strike: '□', dash: '○ or R2', mend: '△ or L2', map: 'Create', pause: 'Options', ok: '✕' },
-    nintendo: { move: 'Left stick or D-pad', jump: 'B', strike: 'Y', dash: 'A or ZR', mend: 'X or ZL', map: 'Minus', pause: 'Plus', ok: 'A' },
+    keys: { move: 'Arrow keys or A and D', jump: 'Space or Z', strike: 'X or J', dash: 'C or Shift', spark: 'E or F', map: 'M', pause: 'Esc', ok: 'Enter' },
+    touch: { move: 'The left pad', jump: 'Jump', strike: 'Swipe', dash: 'Dash', spark: 'Spark', map: 'Map', pause: 'Pause', ok: 'Tap' },
+    xbox: { move: 'Left stick or D-pad', jump: 'A', strike: 'X', dash: 'B or RT', spark: 'Y or LT', map: 'View', pause: 'Menu', ok: 'A' },
+    playstation: { move: 'Left stick or D-pad', jump: '✕', strike: '□', dash: '○ or R2', spark: '△ or L2', map: 'Create', pause: 'Options', ok: '✕' },
+    nintendo: { move: 'Left stick or D-pad', jump: 'B', strike: 'Y', dash: 'A or ZR', spark: 'X or ZL', map: 'Minus', pause: 'Plus', ok: 'A' },
   };
 }
 

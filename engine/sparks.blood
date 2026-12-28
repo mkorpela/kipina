@@ -1,0 +1,94 @@
+/// The sparks a swipe throws once there is a parcel sticker on Kipinä's gauntlets. All sparks share
+/// the traits of every sticker found, so each mix of stickers plays differently.
+namespace kipina
+
+const SPARK_SPEED: f32 = 4.6
+const SPARK_LIFE: u32 = 26
+/// No bigger than twice the height of Kipinä's middle, or it would scrape along the floor.
+const BIG_SIZE: f32 = 13.0
+/// How far a seeking spark notices machines, and how hard it turns.
+const NOSE: f32 = 130.0
+const TURN: f32 = 0.6
+
+pub fn Game.throw_sparks(mut g: Game) {
+    if g.abilities & STICKERS == 0 { return }
+    let (x, y) = g.middle()
+    let (dx, dy): (f32, f32) = match g.aim { ABOVE => (0.0, -1.0), BELOW => (0.0, 1.0), _ => (g.body.face, 0.0) }
+    let many: u32 = if g.abilities & FAN != 0 { 3 } else { 1 }
+    for n in 0..many {
+        let lean = if many == 1 { 0.0 } else { n.to_f32() * 0.34 - 0.34 }
+        g.shots.push(g.spark_from(x + dx * 14.0, y + dy * 14.0, (dx - dy * lean) * SPARK_SPEED, (dy + dx * lean) * SPARK_SPEED))
+    }
+    g.say(ZAPPED, many)
+}
+
+priv fn Game.spark_from(g: Game, x: f32, y: f32, vx: f32, vy: f32) -> Shot {
+    let size = if g.abilities & BIG != 0 { BIG_SIZE } else { SHOT_SIZE }
+    let life = SPARK_LIFE
+    if g.abilities & SEEKING != 0 { life += 16 }
+    if g.abilities & BOUNCY != 0 { life += 34 }
+    Shot {
+        x: x - size * 0.5, y: y - size * 0.5, vx, vy, wave: false, drop: 0.0, life,
+        mine: true, swing: g.swing, left: if g.abilities & BOUNCY != 0 { 3 } else { 0 }, size,
+    }
+}
+
+/// An orb sent back where it came from, as a spark of our own.
+pub fn Game.turned_back(g: Game, s: Shot) -> Shot {
+    let back = g.spark_from(s.x + SHOT_SIZE * 0.5, s.y + SHOT_SIZE * 0.5, -s.vx * 2.2, -s.vy * 2.2)
+    back.life = 90
+    back
+}
+
+priv fn Game.is_prey(g: Game, f: Foe) -> bool {
+    f.hp > 0 && f.kind != MOTH && f.state != KNEEL && f.state != WATCH && room_at(f.home_x, f.home_y) == g.room
+}
+
+pub fn Game.fly_spark(mut g: Game, mut s: Shot) {
+    s.life -= 1
+    if g.abilities & SEEKING != 0 {
+        let near = NOSE
+        let to_x: f32 = 0.0
+        let to_y: f32 = 0.0
+        for f in g.foes {
+            if !g.is_prey(f) || f.swing >= s.swing { continue }
+            let (wide, high) = f.size()
+            let dx = f.x + wide * 0.5 - s.x - s.size * 0.5
+            let dy = f.y + high * 0.5 - s.y - s.size * 0.5
+            let away = std.f32.sqrt(dx * dx + dy * dy) + 0.01
+            if away < near { near = away; to_x = dx / away; to_y = dy / away }
+        }
+        if near < NOSE {
+            s.vx = toward(s.vx, to_x * SPARK_SPEED, TURN)
+            s.vy = toward(s.vy, to_y * SPARK_SPEED, TURN)
+        }
+    }
+    let aside = g.world.blocked(s.x + s.vx, s.y, s.size, s.size, false)
+    let below = g.world.blocked(s.x, s.y + s.vy, s.size, s.size, false)
+    if aside || below || g.world.blocked(s.x + s.vx, s.y + s.vy, s.size, s.size, false) {
+        if !g.world.lit && g.world.touches(s.x + s.vx, s.y + s.vy, s.size, s.size, EYE) {
+            g.world.lit = true
+            g.events.push(Event { what: CLICKED, x: s.x, y: s.y, value: 2 })
+        }
+        if s.left == 0 {
+            s.life = 0
+        } else {
+            s.left -= 1
+            if aside || !below { s.vx = -s.vx }
+            if below || !aside { s.vy = -s.vy }
+        }
+    } else {
+        s.x += s.vx
+        s.y += s.vy
+    }
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if s.life == 0 || !g.is_prey(f) || f.swing >= s.swing { continue }
+        let (wide, high) = f.size()
+        if !overlap(s.x, s.y, s.size, s.size, f.x, f.y, wide, high) { continue }
+        g.hit_foe(i, s.swing, if g.abilities & BIG != 0 { 2 } else { 1 }, true)
+        // Big ones go straight on.
+        if g.abilities & BIG == 0 { s.life = 0 }
+    }
+    if s.life == 0 { g.events.push(Event { what: POPPED, x: s.x + s.size * 0.5, y: s.y + s.size * 0.5, value: 0 }) }
+}

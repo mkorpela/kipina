@@ -5,7 +5,7 @@ namespace kipina
 @export("kip_new")
 pub fn kip_new(sturdy: u32, seed: u32) -> u64 { std.hot.box_new<Game>(Game.new(sturdy != 0, seed.to_u64())) }
 
-/// Rebuild a game from the eight numbers of a save. Answers 0 if they make no sense.
+/// Rebuild a game from the numbers of a save. Answers 0 if they make no sense.
 @export("kip_load")
 pub fn kip_load(save: [u32], seed: u32) -> u64 {
     if Game.load(save, seed.to_u64()) is .Some(g) { std.hot.box_new<Game>(g) } else { 0 }
@@ -31,6 +31,15 @@ pub fn kip_save(game: u64, mut out: [u32]) -> u32 {
     if ok { 1 } else { 0 }
 }
 
+/// Buy something at the post office. Answers 1 if it was bought.
+@export("kip_buy")
+pub fn kip_buy(game: u64, item: u32) -> u32 {
+    let .Some(g) = std.hot.try_box_take<Game>(game) else { return 0 }
+    let bought = g.buy(item.to_u64())
+    let _ = std.hot.try_box_put<Game>(game, move g)
+    if bought { 1 } else { 0 }
+}
+
 /// Collects numbers for the page and drops any that do not fit.
 @derive(Copy)
 struct Sheet { at: u64 }
@@ -44,12 +53,12 @@ priv fn Sheet.put(mut s: Sheet, mut out: [f32], v: f32) {
 @inline
 priv fn Sheet.flag(mut s: Sheet, mut out: [f32], v: bool) { s.put(mut out, if v { 1.0 } else { 0.0 }) }
 
-pub const HEAD: u64 = 40
+pub const HEAD: u64 = 72
 pub const FOE_LEN: u64 = 10
 pub const SHOT_LEN: u64 = 5
 pub const EVENT_LEN: u64 = 4
 
-/// Write the frame: 40 numbers about the player and the game, then foes, shots and events.
+/// Write the frame: 72 numbers about the player and the game, then foes, shots and events.
 /// `web/js/engine.js` names every slot. Answers how many numbers there were.
 @export("kip_read")
 pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
@@ -72,7 +81,8 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
     s.put(mut out, g.charge.to_f32())
     s.put(mut out, g.mending.to_f32())
     s.put(mut out, g.abilities.to_f32())
-    s.put(mut out, g.taken.to_f32())
+    // A number here holds 24 bits exactly, so 32 of them go in two halves.
+    s.put(mut out, (g.taken & 0xffff).to_f32())
     s.put(mut out, g.room.to_f32())
     s.put(mut out, g.seen.to_f32())
     s.put(mut out, g.cam_x)
@@ -96,6 +106,32 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
     s.put(mut out, g.heat)
     s.flag(mut out, g.world.warm)
     s.flag(mut out, g.escaped)
+    s.put(mut out, g.nuts.to_f32())
+    s.put(mut out, g.world.open_a.to_f32())
+    s.put(mut out, g.world.open_b.to_f32())
+    s.flag(mut out, g.world.lit)
+    s.put(mut out, g.echo.to_f32())
+    s.put(mut out, if g.echo == PLAYING { g.echo_at.to_f32() } else { g.track.len().to_f32() })
+    let t = if g.echo == PLAYING { g.track[g.echo_at] } else { Trace { x: 0.0, y: 0.0, how: 0 } }
+    s.put(mut out, t.x)
+    s.put(mut out, t.y)
+    s.put(mut out, t.how.to_f32())
+    s.put(mut out, (g.taken >> 16).to_f32())
+    s.put(mut out, (g.lamps & 0xffff).to_f32())
+    s.put(mut out, (g.lamps >> 16).to_f32())
+    let (what, nth, at) = g.in_reach()
+    let (near_x, near_y) = at.middle()
+    s.put(mut out, what.to_f32())
+    s.put(mut out, nth.to_f32())
+    s.put(mut out, near_x)
+    s.put(mut out, near_y)
+    s.put(mut out, g.seeds.to_f32())
+    let beds = pack_beds(g.beds)
+    for i in 0..4u32 { s.put(mut out, ((beds >> (i * 8)) & 31).to_f32()) }
+    s.put(mut out, g.wave.to_f32())
+    s.put(mut out, g.round.to_f32())
+    s.put(mut out, g.layout.to_f32())
+    for what in g.offers { s.put(mut out, what.to_f32()) }
     s.at = HEAD
     for f in g.foes {
         s.put(mut out, f.kind.to_f32())
@@ -114,7 +150,7 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
         s.put(mut out, shot.y)
         s.put(mut out, shot.vx)
         s.put(mut out, shot.vy)
-        s.put(mut out, if shot.wave { 1.0 } else if shot.drop > 0.0 { 2.0 } else { 0.0 })
+        s.put(mut out, if shot.mine { if shot.size > SHOT_SIZE { 4.0 } else { 3.0 } } else if shot.wave { 1.0 } else if shot.drop > 0.0 { 2.0 } else { 0.0 })
     }
     for e in g.events {
         s.put(mut out, e.what.to_f32())
@@ -135,13 +171,17 @@ pub fn kip_tiles(mut out: [u8]) -> u32 {
     w.tiles.len().to_u32()
 }
 
-/// Write the finds and then the pods as letter, column and row. Answers how many there are.
+/// Write the finds, the charging stations, and then everything a spark works on, as letter, column
+/// and row.
+/// Answers how many there are.
 @export("kip_marks")
 pub fn kip_marks(mut out: [u8]) -> u32 {
     let g = Game.new(false, 1)
     let n: u64 = 0
-    for list in 0..2u64 {
-        for m in (if list == 0 { g.finds.view_of() } else { g.pods.view_of() }) {
+    let others: Vec<Mark> = []
+    for m in g.world.marks { if m.what == 'P' || m.what == 'N' || m.what == 'R' || m.what == 'l' || m.what == 'g' || m.what == 'Q' { others.push(m) } }
+    for list in 0..3u64 {
+        for m in (if list == 0 { g.finds.view_of() } else if list == 1 { g.pods.view_of() } else { others.view_of() }) {
             if n * 3 + 2 < out.len() {
                 out[n * 3] = m.what
                 out[n * 3 + 1] = m.col.to_u8()
@@ -153,18 +193,34 @@ pub fn kip_marks(mut out: [u8]) -> u32 {
     n.to_u32()
 }
 
+/// Write the tiles of the hall of lost parcels as it is laid out now. Answers how many there are.
+@export("kip_hall")
+pub fn kip_hall(game: u64, mut out: [u8]) -> u32 {
+    let .Some(g) = std.hot.try_box_take<Game>(game) else { return 0 }
+    let r = ROOMS[LOST_ROOM]
+    let n = SCREEN_W * SCREEN_H
+    let ok = out.len() >= n
+    if ok {
+        for i in 0..n { out[i] = g.world.tiles[(r.row * SCREEN_H + i / SCREEN_W) * MAP_W + r.col * SCREEN_W + i % SCREEN_W] }
+    }
+    let _ = std.hot.try_box_put<Game>(game, move g)
+    if ok { n.to_u32() } else { 0 }
+}
+
 /// The build's entry. It reaches every export so that none is dropped as unused.
 @export("kip_root")
 pub fn root(flag: u32) -> u32 {
     if flag == 0x4b49_5049 {
-        let sheet: [f32; 40] = [0.0; 40]
-        let save: [u32; 8] = [0; 8]
+        let sheet: [f32; 72] = [0.0; 72]
+        let save: [u32; 14] = [0; 14]
         let bytes: [u8; 8] = [0; 8]
         let game = kip_new(0, 1)
         kip_tick(game, 0)
         let _ = kip_read(game, mut sheet)
         let _ = kip_save(game, mut save)
         let _ = kip_load(save, 1)
+        let _ = kip_buy(game, 0)
+        let _ = kip_hall(game, mut bytes)
         let _ = kip_free(game)
         let _ = kip_tiles(mut bytes)
         let _ = kip_marks(mut bytes)

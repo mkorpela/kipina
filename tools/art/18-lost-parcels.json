@@ -1,0 +1,14 @@
+{
+ "style": "This is a background layer for a side-scrolling game, seen straight from the side with a level horizon. Match the reference image's modern European science-fiction comic album look: black ink outlines, flat cel colours, one shadow tone, halftone dots in the shadows. Keep it atmospheric and calm: medium-low contrast, distant shapes paler and hazier, nothing sharp or bright in the lower middle, so that small characters in front stay readable. No characters, no creatures, no text, no letters, no frame, no border.",
+ "jobs": [
+  {
+   "name": "bg-lost",
+   "prompt": "The office of lost parcels in a starship: a big round domed hall like a small circus ring, its walls made of thousands of drawers, chutes and hatches, mountains of forgotten parcels tied with string in the far background, strings of small dim coloured signal lamps, one enormous brass sorting carousel hanging from the dome. Playful but a bit eerie. Palette: aubergine, dusty rose, brass, dark teal.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  }
+ ]
+}

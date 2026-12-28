@@ -1,0 +1,23 @@
+{
+ "style": "This is a background layer for a side-scrolling game, seen straight from the side with a level horizon. Match the reference image's modern European science-fiction comic album look: black ink outlines, flat cel colours, one shadow tone, halftone dots in the shadows. Keep it atmospheric and calm: medium-low contrast, distant shapes paler and hazier, nothing sharp or bright in the lower middle, so that small characters in front stay readable. No characters, no creatures, no text, no letters, no frame, no border.",
+ "jobs": [
+  {
+   "name": "bg-sorting",
+   "prompt": "An abandoned automatic post sorting hall deep in a starship, wide panorama: endless conveyor belts, chutes and pneumatic tubes, tall racks of brass pigeonholes full of old parcels and letters, big round clocks without hands or numbers, small hatches for machines. Palette: dusty teal, brown paper, brass, faded red accents.",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-memory",
+   "prompt": "A tall round hall of memories in a starship, vertical view: walls lined from floor to ceiling with small glowing glass jars and tape reels, thin threads of pale cyan light running between them like a spider's web, soft translucent echoes of furniture and curtains hanging in the air. Dreamlike and quiet. Palette: deep indigo, pale cyan, soft violet, small warm lights.",
+   "aspect": "9:16",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  }
+ ]
+}

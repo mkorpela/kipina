@@ -24,6 +24,22 @@ K.FOES = [
   { w: 14, h: 16, scale: 0.16, mid: true, at: { wisp1: [212, 94], wisp2: [188, 96], angry: [210, 76], dive: [198, 96] } },
   { w: 16, h: 18, scale: 0.12, at: { asleep: [198, 238], awake: [164, 238], aim: [196, 234], recoil: [150, 233] } },
   { w: 40, h: 46, scale: 0.13, at: { guard: [271, 486], crouch: [268, 482], midair: [277, 470], slam: [275, 462], rush: [280, 451], kneel: [260, 465] } },
+  { w: 26, h: 16, scale: 0.17, mid: true, names: ['moth1', 'moth2', 'moth3', 'mothOh'] },
+  { w: 17, h: 16, scale: 0.115, names: ['roll0', 'dizzy'], round: ['ball1', 'ball2'] },
+  { w: 34, h: 36, scale: 0.135, names: ['stoker', 'stokeWind', 'stokeIn', 'stokeOut', 'stokeSit'], round: ['stokeBall'] },
 ];
 // The Warden's eye in each drawing, for the glow.
 K.EYES = { guard: [304, 126], crouch: [331, 208], midair: [293, 156], slam: [359, 181], rush: [381, 137], kneel: [331, 182] };
+
+// Where to hold a picture that is not listed above: by its feet or by its middle.
+K.foot = (name) => { const a = K.ATLAS[name]; return [a[4] + a[2] / 2, a[5] + a[3] - 6]; };
+K.mid = (name) => { const a = K.ATLAS[name]; return [a[4] + a[2] / 2, a[5] + a[3] / 2]; };
+for (const f of K.FOES) {
+  if (!f.names) continue;
+  f.at = {};
+  for (const n of f.names) f.at[n] = f.mid ? K.mid(n) : K.foot(n);
+  for (const n of f.round || []) f.at[n] = K.mid(n);
+}
+// The Stoker leans about, so these are set by eye.
+K.FOES[6].at.stokeWind[0] = 190;
+K.FOES[6].at.stokeOut[0] = 196;

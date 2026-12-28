@@ -1,0 +1,15 @@
+{
+ "style": "Style: match the reference image's modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "props-4",
+   "prompt": "Sheet of exactly 6 separate game props in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, all seen straight from the front, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow. Row 1: 1 a waist-high brass and walnut recording machine on a stand, with a large fluted gramophone horn and two tape reels, a round glass lens in the middle that is dark, asleep; 2 exactly the same recording machine, awake, the lens shining cyan and the reels turning; 3 a round thick glass lamp-eye in a heavy iron wall fitting, dark. Row 2: 4 exactly the same lamp-eye, shining bright warm yellow; 5 a rolled paper chart with a string, slightly unrolled, showing simple arrows only; 6 a child's crayon drawing on a creased sheet of paper showing a big purple moth with a smiling child beside it, no writing.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "props",
+    "props-3"
+   ]
+  }
+ ]
+}

@@ -14,7 +14,7 @@ from scipy import ndimage
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
 RAW, OUT = os.path.join(ROOT, 'art/raw'), os.path.join(ROOT, 'web/art')
 
-# sheet: (columns, rows, height of a cell in the atlas, frame names)
+# sheet: (columns, rows, height of a cell in the atlas, frame names; None is left out)
 SHEETS = {
     'hero-run': (3, 2, 256, ['run1', 'run2', 'run3', 'run4', 'run5', 'run6']),
     'hero-air': (3, 2, 256, ['leap', 'apex', 'fall', 'dash', 'cling', 'flip']),
@@ -24,7 +24,17 @@ SHEETS = {
     'foe-wisp': (2, 2, 256, ['wisp1', 'wisp2', 'angry', 'dive']),
     'foe-sentry': (2, 2, 256, ['asleep', 'awake', 'aim', 'recoil']),
     'foe-warden': (3, 2, 512, ['guard', 'crouch', 'midair', 'slam', 'rush', 'kneel']),
-    'props': (4, 2, 256, ['pod0', 'pod1', 'claws', 'dashgem', 'flare', 'page', 'cell', 'lantern']),
+    'foe-moth': (2, 2, 220, ['moth1', 'moth2', 'moth3', 'mothOh']),
+    'foe-roller': (2, 2, 220, ['roll0', 'dizzy', 'ball1', 'ball2']),
+    'foe-stoker': (3, 2, 400, ['stoker', 'stokeWind', 'stokeBall', 'stokeIn', 'stokeOut', 'stokeSit']),
+    'npc-lokero': (2, 2, 330, ['lokero', 'lokeroHi', 'lokeroSort', 'lokeroYay']),
+    'props': (4, 2, 256, [None, None, 'claws', 'dashgem', 'flare', 'page', 'cell', 'lantern']),
+    'props-2': (4, 2, 256, ['stamp4', 'stamp5', 'stamp6', 'envelope', 'coal', 'oldFox', 'oldFoxHi', 'grate']),
+    'props-3': (4, 2, 230, [None, None, 'wreck', 'nut', 'mapItem', 'oil', 'coil2', 'nuts']),
+    'props-4': (3, 2, 256, ['tape0', 'tape1', 'eye0', 'eye1', 'chart', 'crayon']),
+    'props-5': (3, 2, 330, ['station0', 'station1', 'bed', 'wheel0', 'wheel1', 'can']),
+    'props-6': (3, 2, 200, ['sticker0', 'sticker1', 'sticker2', 'sticker3', 'sticker4', 'sticker5']),
+    'plants': (4, 4, 230, [f'plant{kind}{step}' for kind in range(4) for step in range(1, 5)]),
 }
 
 
@@ -71,6 +81,7 @@ def sprites():
         near = ndimage.distance_transform_edt(labels == 0, return_distances=False, return_indices=True)
         owner = owner[near[0], near[1]]
         for i, name in enumerate(names):
+            if not name: continue
             mine = pm * (owner == i)[..., None]
             rows_used = np.where(mine[..., 3].max(1) > 20)[0]
             cols_used = np.where(mine[..., 3].max(0) > 20)[0]
@@ -138,14 +149,14 @@ def small(name, wide, quality=80, soften=0):
 
 def places():
     for f in sorted(os.listdir(RAW)):
-        if f.startswith('bg-'): small(f[:-4], 1120 if 'spine' in f else 1920, 78, 1.4)  # softer than the foreground
+        if f.startswith('bg-'): small(f[:-4], 1120 if any(tall in f for tall in ('spine', 'chimney', 'memory')) else 1920, 78, 1.4)  # softer than the foreground
         if f.startswith('wall-'): small(f[:-4], 768, 80)
 
 
 def story():
     for f in sorted(os.listdir(RAW)):
         name = f[:-4]
-        if name.startswith(('intro-', 'get-', 'end-')) or name in ('title-art', 'boss'): small(name, 1600, 80)
+        if name.startswith(('intro-', 'get-', 'end-')) or name in ('title-art', 'boss', 'boss-stoker', 'shop'): small(name, 1600, 80)
         if name.startswith('page-'): small(name, 1200, 80)
 
 
