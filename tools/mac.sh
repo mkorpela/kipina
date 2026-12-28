@@ -11,6 +11,6 @@ cd "$(dirname "$0")/.."
 case "$1" in
   push) tar cf - --exclude=node_modules package.blood engine tools web $2 2>/dev/null | ssh -o BatchMode=yes "$HOST" "mkdir -p $DIR && cd $DIR && rm -rf engine && tar xf -" ;;
   run) shift; ssh -o BatchMode=yes "$HOST" "cd $DIR && . ../env.sh && $*" ;;
-  pull) ssh -o BatchMode=yes "$HOST" "cd $DIR && tar cf - $2" | tar xf - ;;
+  pull) ssh -o BatchMode=yes "$HOST" "cd $DIR && COPYFILE_DISABLE=1 tar cf - $2" | tar xf - ;;
   *) sed -n 2,7p "$0"; exit 1 ;;
 esac
