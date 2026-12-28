@@ -6,17 +6,18 @@ import { open } from './browser.mjs';
 
 const [file = 'out/run.json', out = 'out/replay', gap = '10'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const { seed, run } = JSON.parse(readFileSync(file, 'utf8'));
+const { seed, save, run, stage } = JSON.parse(readFileSync(file, 'utf8'));
 const { page, problems, close } = await open();
 const shot = (name) => page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 80 });
 await page.click('#new');
 await page.click('#brave');
 const intro = [];
 for (;;) { await page.waitForTimeout(60); if (!await page.isVisible('#story')) break; if (await page.isVisible('#panel')) { intro.push(await page.textContent('#panel-text')); await page.click('#next'); } }
-await page.evaluate(([seed, run]) => {
+await page.evaluate(([seed, save, run]) => {
   const a = K.app;
   a.engine.drop();
-  a.engine.game = a.engine.e.kip_new(0, seed);
+  if (save) a.engine.load(save, seed); else a.engine.game = a.engine.e.kip_new(0, seed);
+  a.painter.newHall();
   a.now = a.was = a.engine.read();
   a.playing = false; // the page's own clock stands still; `go` below drives it
   let i = 0;
@@ -33,7 +34,7 @@ await page.evaluate(([seed, run]) => {
     if (!a.screen) a.playing = false;
     return { i, all: run.length, screen: a.screen, room: s.room, hp: s.hp, deaths: s.deaths, done: s.done, slowest };
   };
-}, [seed, run]);
+}, [seed, save, run]);
 const seen = [];
 let next = 0;
 let r;
@@ -48,12 +49,18 @@ for (;;) {
     seen.push((await page.textContent('#panel-text')).slice(0, 60));
     await shot(`s-${String(seen.length).padStart(2, '0')}`);
     await page.click('#next');
-  } else if (r.screen === 'boss') { await page.waitForTimeout(700); await shot('boss'); await page.click('#boss'); } else if (r.screen === 'end') { await page.waitForTimeout(200); await shot('end'); break; } else if (r.screen) { problems.push(`unexpected screen ${r.screen}`); break; } else if (r.i >= r.all) { await page.evaluate(() => { K.app.input.bits = () => 0; for (let k = 0; k < 400 && !K.app.screen; k++) K.app.step(); }); if (!await page.evaluate(() => K.app.screen)) { problems.push('the run ended without an ending'); break; } }
+  } else if (r.screen === 'shop') {
+    await page.waitForTimeout(400);
+    await shot('shop');
+    for (let i = 0; i < 4; i++) await page.locator('#shelf .item').nth(i).click();
+    await shot('shop-after');
+    await page.click('#shop-leave');
+  } else if (r.screen === 'boss') { await page.waitForTimeout(700); await shot('boss'); await page.click('#boss'); } else if (r.screen === 'end') { await page.waitForTimeout(200); await shot('end'); break; } else if (r.screen) { problems.push(`unexpected screen ${r.screen}`); break; } else if (r.i >= r.all) { await page.evaluate(() => { K.app.input.bits = () => 0; for (let k = 0; k < 400 && !K.app.screen; k++) K.app.step(); }); if (!await page.evaluate(() => K.app.screen)) { if (stage === 'ending') problems.push('the run ended without an ending'); break; } }
   await page.evaluate(() => { if (!K.app.screen) K.app.playing = false; });
 }
 drawn.sort((a, b) => a - b);
 console.log(`intro panels ${intro.length}, story screens ${seen.length}, last state ${JSON.stringify(r)}`);
-console.log(`end screen: ${(await page.textContent('#end')).replace(/\s+/g, ' ').slice(0, 220)}`);
+if (r.screen === 'end') console.log(`end screen: ${(await page.textContent('#end')).replace(/\s+/g, ' ').slice(0, 220)}`);
 console.log(`drawing a frame: middle ${drawn[drawn.length >> 1].toFixed(1)} ms, worst ${drawn.at(-1).toFixed(1)} ms`);
 console.log(problems.length ? problems.join('\n') : 'no console errors');
 await close();

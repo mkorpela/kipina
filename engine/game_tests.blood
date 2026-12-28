@@ -647,7 +647,7 @@ test "a batted tumbler opens the shutter in the sorting hall" {
 
 test "a sentry can be made to light the lamp-eye" {
     let g = fresh()
-    g.put(47, 73)
+    g.put(47, 74)
     assert g.room == SORTING_ROOM && g.body.grounded
     let lit = false
     for _ in 0..600 {

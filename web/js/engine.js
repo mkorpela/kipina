@@ -74,10 +74,10 @@ K.Engine = class {
   }
 
   // Go on from a save. Answers false, and starts nothing, if the save makes no sense.
-  load(save) {
+  load(save, seed = Date.now() & 0x7fffffff) {
     if (!Array.isArray(save) || ![8, K.SAVE_LEN].includes(save.length) || save.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffffffff)) return false;
     new Uint32Array(this.e.memory.buffer, this.saveAt, save.length).set(save);
-    const game = this.e.kip_load(this.saveAt, save.length, (Date.now() & 0x7fffffff) >>> 0);
+    const game = this.e.kip_load(this.saveAt, save.length, seed >>> 0);
     if (!game) return false;
     this.drop();
     this.game = game;

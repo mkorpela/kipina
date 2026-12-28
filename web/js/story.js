@@ -108,11 +108,11 @@ K.SHELF = [
   { icon: 'mapItem', name: 'Map of the ship', text: 'Shows every room, and what is still lying in it.', price: 20, bit: 256 },
   { icon: 'oil', name: 'Quick oil', text: 'Run faster.', price: 40, bit: 64 },
   { icon: 'coil2', name: 'Copper coil', text: 'Lighting a lamp takes less static.', price: 50, bit: 128 },
-  { icon: 'cell', name: 'Spare cell', text: 'One more lamp of health.', price: 70, bit: 512 },
+  { icon: 'cell', name: 'Spare cell', text: 'One more bulb of health.', price: 70, bit: 512 },
 ];
 
 K.PLANTS = [
-  { name: "Captain's rose", gift: 'A rose for your chest. One more lamp of health!' },
+  { name: "Captain's rose", gift: 'A rose for your chest. One more bulb of health!' },
   { name: 'Lamp-flower', gift: 'It crackles! Your tail charges twice as fast now.' },
   { name: 'Nut tree', gift: 'Forty brass nuts, still warm from the sun lamp.' },
   { name: 'Moonberry', gift: 'Something is stuck to this berry.' },
