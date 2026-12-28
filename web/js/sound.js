@@ -1,0 +1,211 @@
+// Music from files, and every sound effect made on the spot with Web Audio.
+'use strict';
+
+K.Sound = class {
+  constructor() {
+    this.ctx = null;
+    this.now = null;   // the track that should be playing
+    this.decks = [];
+    this.throttle = {};
+  }
+
+  // Browsers only allow sound after a click or key press, so this runs from the first one.
+  wake() {
+    if (!this.ctx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      this.ctx = new Ctx();
+      this.out = this.ctx.createDynamicsCompressor();
+      this.out.threshold.value = -14;
+      this.out.ratio.value = 6;
+      this.out.connect(this.ctx.destination);
+      this.fx = this.ctx.createGain();
+      this.fx.connect(this.out);
+      this.tunes = this.ctx.createGain();
+      this.tunes.connect(this.ctx.destination);
+      // A short echo gives the ship its size.
+      this.echo = this.ctx.createDelay(1);
+      this.echo.delayTime.value = 0.19;
+      const back = this.ctx.createGain();
+      back.gain.value = 0.32;
+      const soft = this.ctx.createBiquadFilter();
+      soft.type = 'lowpass';
+      soft.frequency.value = 1500;
+      this.echo.connect(soft).connect(back).connect(this.echo);
+      const wet = this.ctx.createGain();
+      wet.gain.value = 0.22;
+      soft.connect(wet).connect(this.fx);
+      const n = this.ctx.sampleRate;
+      this.hiss = this.ctx.createBuffer(1, n, n);
+      const d = this.hiss.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      this.level();
+      if (this.now) { const t = this.now; this.now = null; this.play(t); }
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  level() {
+    if (!this.ctx) return;
+    this.fx.gain.value = K.options.effects ** 2 * 0.9;
+    this.tunes.gain.value = K.options.music ** 2 * 0.95;
+    for (const d of this.decks) d.apply();
+  }
+
+  // ── Music ────────────────────────────────────────────────────────────────
+
+  // Fade to a track. Each track also fades from its own end into its own start.
+  play(name, fade = 1.6) {
+    if (this.now === name) return;
+    this.now = name;
+    if (!this.ctx) return;
+    for (const d of this.decks) d.fadeTo(0, fade);
+    if (name) this.decks.push(new K.Deck(this, name, fade));
+  }
+
+  // Call every frame.
+  tick() {
+    if (!this.ctx) return;
+    for (const d of [...this.decks]) d.tick();
+    this.decks = this.decks.filter((d) => !d.over);
+  }
+
+  hold(on) {
+    if (!this.ctx) return;
+    if (on) this.ctx.suspend(); else this.ctx.resume();
+    for (const d of this.decks) if (on) d.el.pause(); else d.el.play().catch(() => {});
+  }
+
+  // ── Effects ──────────────────────────────────────────────────────────────
+
+  tone(type, from, to, time, vol, { at = 0, attack = 0.004, echo = 0 } = {}) {
+    const t = this.ctx.currentTime + at;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(from, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(to, 1), t + time);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + time);
+    o.connect(g).connect(this.fx);
+    if (echo) g.connect(this.echo);
+    o.start(t);
+    o.stop(t + time + 0.02);
+  }
+
+  noise(filter, from, to, time, vol, { at = 0, q = 1, attack = 0.003, echo = 0 } = {}) {
+    const t = this.ctx.currentTime + at;
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.hiss;
+    s.loop = true;
+    const f = this.ctx.createBiquadFilter();
+    f.type = filter;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(from, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(to, 20), t + time);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + time);
+    s.connect(f).connect(g).connect(this.fx);
+    if (echo) g.connect(this.echo);
+    s.start(t, Math.random() * 0.8);
+    s.stop(t + time + 0.02);
+  }
+
+  // Notes one after another, in half steps from A4.
+  tune(notes, gap, type, vol, time = 0.28) {
+    notes.forEach((n, i) => { if (n !== null) this.tone(type, 440 * 2 ** (n / 12), 440 * 2 ** (n / 12), time, vol, { at: i * gap, echo: 1 }); });
+  }
+
+  fxPlay(name) {
+    if (!this.ctx || this.ctx.state !== 'running' || !K.FX[name]) return;
+    const t = this.ctx.currentTime;
+    if (this.throttle[name] > t) return;
+    this.throttle[name] = t + 0.035;
+    K.FX[name](this, 0.94 + Math.random() * 0.12);
+  }
+};
+
+// One playing track.
+K.Deck = class {
+  constructor(sound, name, fade) {
+    this.sound = sound;
+    this.name = name;
+    this.el = new Audio(`music/${name}.mp3`);
+    this.el.preload = 'auto';
+    this.gain = 0;
+    this.goal = 1;
+    this.rate = 1 / fade;
+    this.last = sound.ctx.currentTime;
+    // Straight from a folder the browser will not let Web Audio touch the file, so there the
+    // element's own volume does the work.
+    if (location.protocol.startsWith('http')) {
+      try {
+        this.node = sound.ctx.createGain();
+        this.node.gain.value = 0;
+        sound.ctx.createMediaElementSource(this.el).connect(this.node).connect(sound.tunes);
+      } catch { this.node = null; }
+    }
+    this.apply();
+    this.el.play().catch(() => {});
+  }
+
+  fadeTo(goal, time) { this.goal = goal; this.rate = 1 / Math.max(time, 0.05); }
+
+  apply() {
+    if (this.node) this.node.gain.value = this.gain;
+    else this.el.volume = Math.min(1, this.gain * K.options.music ** 2 * 0.95);
+  }
+
+  tick() {
+    const t = this.sound.ctx.currentTime;
+    const by = (t - this.last) * this.rate;
+    this.last = t;
+    this.gain = this.gain < this.goal ? Math.min(this.goal, this.gain + by) : Math.max(this.goal, this.gain - by);
+    this.apply();
+    const left = this.el.duration - this.el.currentTime;
+    if (this.goal && left < 3 && !this.passed) {
+      this.passed = true;
+      this.fadeTo(0, 3);
+      this.sound.decks.push(new K.Deck(this.sound, this.name, 2.2));
+    }
+    if ((this.goal === 0 && this.gain === 0) || this.el.ended) { this.el.pause(); this.el.removeAttribute('src'); this.node?.disconnect(); this.over = true; }
+  }
+};
+
+K.FX = {
+  step: (s, p) => s.noise('bandpass', 900 * p, 500, 0.05, 0.05, { q: 2 }),
+  jump: (s, p) => { s.tone('triangle', 260 * p, 560 * p, 0.14, 0.2); s.noise('highpass', 1800, 4200, 0.09, 0.05); },
+  kick: (s, p) => { s.tone('triangle', 330 * p, 700 * p, 0.13, 0.2); s.noise('bandpass', 1400, 500, 0.08, 0.22, { q: 3 }); },
+  flare: (s) => { s.tone('sine', 420, 1250, 0.28, 0.2, { echo: 1 }); s.noise('bandpass', 700, 3200, 0.3, 0.2, { q: 1.2, echo: 1 }); },
+  dash: (s) => { s.noise('bandpass', 500, 3800, 0.2, 0.36, { q: 1.5, echo: 1 }); s.tone('sawtooth', 190, 70, 0.18, 0.09); },
+  land: (s, p) => { s.tone('sine', 150 * p, 60, 0.1, 0.24); s.noise('lowpass', 700, 200, 0.07, 0.12); },
+  swing: (s, p) => s.noise('bandpass', 1500 * p, 4800 * p, 0.1, 0.2, { q: 1.4 }),
+  hit: (s, p) => { s.tone('square', 240 * p, 90, 0.1, 0.16); s.noise('bandpass', 2600 * p, 900, 0.09, 0.4, { q: 2, echo: 1 }); s.tone('triangle', 1250 * p, 700, 0.13, 0.12); },
+  clang: (s, p) => { for (const f of [410, 655, 1130, 1810]) s.tone('triangle', f * p, f * p * 0.98, 0.34, 0.09, { echo: 1 }); s.noise('bandpass', 3000, 1200, 0.07, 0.34, { q: 2 }); },
+  beat: (s) => { s.noise('lowpass', 3200, 160, 0.4, 0.5, { echo: 1 }); s.tone('sawtooth', 320, 45, 0.34, 0.16); s.tune([12, 7, 3], 0.05, 'square', 0.05, 0.1); },
+  hurt: (s) => { s.tone('sawtooth', 520, 130, 0.26, 0.22); s.tone('square', 390, 90, 0.3, 0.12, { at: 0.03 }); s.noise('bandpass', 1800, 300, 0.16, 0.3); },
+  spike: (s) => { s.tone('square', 900, 160, 0.2, 0.18); s.noise('highpass', 3000, 900, 0.14, 0.26); },
+  die: (s) => { s.tone('sawtooth', 440, 55, 1.1, 0.2, { echo: 1 }); s.tone('triangle', 330, 41, 1.3, 0.22, { at: 0.08, echo: 1 }); s.noise('lowpass', 1200, 80, 0.9, 0.2); },
+  wake: (s) => s.tune([-9, -5, -2, 3], 0.09, 'triangle', 0.16, 0.4),
+  rest: (s) => s.tune([-9, -2, 3, 7, 10], 0.1, 'sine', 0.2, 0.7),
+  mend: (s) => { s.tune([3, 7, 10, 15], 0.06, 'triangle', 0.17, 0.4); s.noise('bandpass', 900, 5200, 0.35, 0.08, { q: 3 }); },
+  mending: (s, p) => s.tone('sine', 380 * p, 500 * p, 0.12, 0.05),
+  page: (s) => { s.noise('bandpass', 2200, 5200, 0.12, 0.2, { q: 1.5 }); s.noise('bandpass', 3800, 1600, 0.12, 0.16, { q: 1.5, at: 0.12 }); s.tune([3, 10, 7, 15], 0.09, 'sine', 0.14, 0.6); },
+  cell: (s) => s.tune([-2, 3, 7, 10, 15, 19], 0.07, 'triangle', 0.18, 0.6),
+  gift: (s) => { s.tune([-9, -5, -2, 3, 7, 10, 15, null, 22], 0.085, 'triangle', 0.2, 0.9); s.tone('sine', 110, 220, 1.1, 0.24, { attack: 0.05 }); s.noise('bandpass', 400, 6000, 0.9, 0.14, { q: 1.4, echo: 1 }); },
+  fire: (s, p) => { s.tone('square', 700 * p, 210, 0.17, 0.12, { echo: 1 }); s.noise('bandpass', 1700, 600, 0.12, 0.2, { q: 2 }); },
+  parry: (s, p) => { s.tone('triangle', 1700 * p, 2500 * p, 0.2, 0.17, { echo: 1 }); s.noise('highpass', 5000, 7000, 0.08, 0.2); },
+  bounce: (s, p) => s.tone('triangle', 300 * p, 820 * p, 0.16, 0.18),
+  gate: (s) => { s.noise('lowpass', 900, 90, 0.5, 0.6, { echo: 1 }); s.tone('sine', 85, 38, 0.6, 0.5); s.tone('square', 130, 60, 0.24, 0.12, { at: 0.05 }); },
+  slam: (s) => { s.tone('sine', 120, 28, 0.6, 0.7); s.noise('lowpass', 1500, 60, 0.5, 0.6, { echo: 1 }); s.tone('square', 85, 35, 0.24, 0.14); },
+  warn: (s, p) => { s.tone('sawtooth', 92 * p, 130 * p, 0.42, 0.18, { attack: 0.08, echo: 1 }); s.tone('sawtooth', 138 * p, 195 * p, 0.42, 0.1, { attack: 0.08 }); },
+  angry: (s) => { s.tone('sawtooth', 70, 210, 1.1, 0.3, { attack: 0.2, echo: 1 }); s.tone('sawtooth', 104, 300, 1.1, 0.2, { attack: 0.2 }); s.noise('bandpass', 300, 1800, 1.1, 0.3, { q: 1, attack: 0.3 }); },
+  freed: (s) => { s.tone('sine', 220, 55, 2.4, 0.3, { echo: 1 }); s.tune([-9, null, -2, null, 3, null, 7, null, 10], 0.24, 'sine', 0.18, 1.8); },
+  move: (s) => s.tone('triangle', 620, 700, 0.05, 0.08),
+  yes: (s) => s.tune([3, 10], 0.05, 'triangle', 0.12, 0.16),
+  no: (s) => s.tune([3, -4], 0.05, 'triangle', 0.1, 0.14),
+  whoosh: (s) => s.noise('bandpass', 300, 2400, 0.32, 0.22, { q: 1, attack: 0.08 }),
+};

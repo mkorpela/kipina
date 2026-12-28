@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kipinä</title>
+<meta name="claude:search" content="Kipinä is a comic-book science-fiction adventure game, a small metroidvania. You play a robot fox who explores a dark starship, finds new moves that open new ways, collects pages of an old log and meets the ship's guardian. Hand-inked rooms, bouncy movement, music for every area. Plays with a keyboard, a game controller or touch, on a computer or a phone. Platformer, action adventure.">
+<meta name="description" content="A small comic-book metroidvania about a robot fox, a dark starship and a very late letter.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0c15">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="loading">
+  <b>Kipinä</b>
+  <div class="track"><div id="bar"></div></div>
+  <p>Warming up</p>
+</div>
+
+<main id="stage">
+  <canvas id="view" aria-label="The game"></canvas>
+  <div id="caption" aria-live="polite"><b></b><span></span></div>
+  <div id="toast" role="status"></div>
+</main>
+<div id="tip" role="status"></div>
+
+<div id="pad">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="buttons">
+    <div class="b" id="b-mend" data-bit="128">Mend</div>
+    <div class="b" id="b-strike" data-bit="32">Swipe</div>
+    <div class="b" id="b-dash" data-bit="64" hidden>Dash</div>
+    <div class="b" id="b-jump" data-bit="16">Jump</div>
+  </div>
+</div>
+<div id="corner">
+  <button id="t-map">Map</button>
+  <button id="t-pause">Pause</button>
+</div>
+
+<section class="screen" id="title" hidden>
+  <div class="over">
+    <h1>Kipinä</h1>
+    <p>A small fox. A dark ship. A very late letter.</p>
+    <nav>
+      <button id="go-on" class="big" hidden>Continue</button>
+      <button id="new" class="big first">New game</button>
+      <button id="title-how">Controls</button>
+      <button id="title-options">Options</button>
+    </nav>
+  </div>
+</section>
+
+<section class="screen paper" id="choose" hidden>
+  <div class="sheet">
+    <h2>How brave today?</h2>
+    <div class="two">
+      <button id="brave" class="card first"><b>Brave</b><span>Four lamps of health. The machines mean it.</span></button>
+      <button id="gentle" class="card"><b>Gentle</b><span>Seven lamps of health, for exploring in peace.</span></button>
+    </div>
+    <p id="replace">Starting again replaces your saved game.</p>
+    <button class="back">Back</button>
+  </div>
+</section>
+
+<section class="screen" id="story" hidden>
+  <figure id="panel">
+    <img id="panel-art" alt="">
+    <div id="boom"></div>
+    <figcaption id="panel-text"></figcaption>
+  </figure>
+  <div class="row"><button id="skip" hidden>Skip</button><button id="next" class="big first">Next</button></div>
+</section>
+
+<section class="screen" id="boss" hidden>
+  <img id="boss-art" alt="">
+  <h2>The Warden</h2>
+</section>
+
+<section class="screen paper" id="pause" hidden>
+  <div class="sheet narrow">
+    <h2>Paused</h2>
+    <nav>
+      <button id="resume" class="big first">Keep going</button>
+      <button id="to-map">Map</button>
+      <button id="to-log">Log pages</button>
+      <button id="to-how">Controls</button>
+      <button id="to-options">Options</button>
+      <button id="leave">Save and quit</button>
+    </nav>
+  </div>
+</section>
+
+<section class="screen paper" id="map" hidden>
+  <div class="sheet wide">
+    <h2>The Revontuli</h2>
+    <canvas id="map-view" aria-label="Map of the rooms found so far"></canvas>
+    <p id="map-goal" class="goal"></p>
+    <p id="map-count"></p>
+    <button class="back first">Back</button>
+  </div>
+</section>
+
+<section class="screen paper" id="log" hidden>
+  <div class="sheet wide">
+    <h2>Log pages</h2>
+    <p id="log-none">Nothing yet. Rolled-up pages lie around the ship, often a little out of the way.</p>
+    <div id="log-list"></div>
+    <button class="back">Back</button>
+  </div>
+</section>
+
+<section class="screen paper" id="how" hidden>
+  <div class="sheet narrow">
+    <h2 id="how-head">Controls</h2>
+    <dl id="how-list"></dl>
+    <p>Hold up or down while swiping to aim. A keyboard, a controller and touch all work, and you can change between them at any time.</p>
+    <button class="back first">Back</button>
+  </div>
+</section>
+
+<section class="screen paper" id="options" hidden>
+  <div class="sheet narrow">
+    <h2>Options</h2>
+    <label>Music<input id="o-music" type="range" min="0" max="100" step="5" class="first"></label>
+    <label>Effects<input id="o-effects" type="range" min="0" max="100" step="5"></label>
+    <label class="tick"><input id="o-shake" type="checkbox">Screen shake</label>
+    <label class="tick"><input id="o-rumble" type="checkbox">Vibration</label>
+    <button class="back">Back</button>
+  </div>
+</section>
+
+<section class="screen paper" id="end" hidden>
+  <div class="sheet narrow">
+    <h2>The end</h2>
+    <dl class="score">
+      <dt>Time</dt><dd id="end-time"></dd>
+      <dt>Ship explored</dt><dd id="end-share"></dd>
+      <dt>Times switched off</dt><dd id="end-falls"></dd>
+    </dl>
+    <p id="end-hint" class="goal"></p>
+    <nav><button id="again" class="big first">Keep exploring</button><button id="home">Back to the start</button></nav>
+    <p id="end-credits"></p>
+  </div>
+</section>
+
+<script src="js/story.js"></script>
+<script src="js/wasm.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/atlas.js"></script>
+<script src="js/poses.js"></script>
+<script src="js/ship.js"></script>
+<script src="js/fox.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/input.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

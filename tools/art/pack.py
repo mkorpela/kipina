@@ -1,0 +1,156 @@
+"""Turn the raw drawings into the small files the page loads.
+
+    python tools/art/pack.py            everything
+    python tools/art/pack.py sprites    one part: sprites, tail, places, story
+
+Reads art/raw, writes web/art. Sprite sheets are drawn on flat green, which is keyed out here.
+Where a frame's feet, neck and tail are is in web/js/poses.js, read off the drawings by eye.
+"""
+import json, os, sys
+import numpy as np
+from PIL import Image, ImageFilter
+from scipy import ndimage
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
+RAW, OUT = os.path.join(ROOT, 'art/raw'), os.path.join(ROOT, 'web/art')
+
+# sheet: (columns, rows, height of a cell in the atlas, frame names)
+SHEETS = {
+    'hero-run': (3, 2, 256, ['run1', 'run2', 'run3', 'run4', 'run5', 'run6']),
+    'hero-air': (3, 2, 256, ['leap', 'apex', 'fall', 'dash', 'cling', 'flip']),
+    'hero-strike': (3, 2, 256, ['wind', 'swipe', 'follow', 'up', 'down', 'hurt']),
+    'hero-rest': (3, 2, 256, ['idle1', 'idle2', 'look', 'mend', 'sit', 'off']),
+    'foe-crawler': (2, 2, 220, ['crawl1', 'crawl2', 'coil', 'charge']),
+    'foe-wisp': (2, 2, 256, ['wisp1', 'wisp2', 'angry', 'dive']),
+    'foe-sentry': (2, 2, 256, ['asleep', 'awake', 'aim', 'recoil']),
+    'foe-warden': (3, 2, 512, ['guard', 'crouch', 'midair', 'slam', 'rush', 'kneel']),
+    'props': (4, 2, 256, ['pod0', 'pod1', 'claws', 'dashgem', 'flare', 'page', 'cell', 'lantern']),
+}
+
+
+def key_out(im):
+    """Green to transparent, with the green spill taken out of soft edges."""
+    a = np.asarray(im.convert('RGB')).astype(np.float32)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    excess = g - np.maximum(r, b)
+    alpha = 1 - np.clip((excess - 24) / 150, 0, 1)
+    alpha[alpha < 0.06] = 0
+    safe = np.maximum(alpha, 0.05)[..., None]
+    c = (a - (1 - alpha[..., None]) * np.array([0, 255, 0], np.float32)) / safe
+    c[..., 1] = np.minimum(c[..., 1], np.maximum(c[..., 0], c[..., 2]))
+    c = np.clip(c, 0, 255)
+    return np.dstack([c * alpha[..., None], alpha * 255])  # premultiplied
+
+
+def shrink(pm, size):
+    """Scale premultiplied pixels, then undo the premultiplication."""
+    planes = [Image.fromarray(pm[..., i]).resize(size, Image.LANCZOS) for i in range(4)]
+    p = np.dstack([np.asarray(x) for x in planes])
+    alpha = np.clip(p[..., 3:4], 0, 255)
+    rgb = np.where(alpha > 1, p[..., :3] * 255 / np.maximum(alpha, 1), 0)
+    return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha]).round().astype(np.uint8), 'RGBA')
+
+
+def sprites():
+    """One atlas: every frame trimmed, with where it came from in its cell."""
+    frames, pieces = {}, []
+    for sheet, (cols, rows, high, names) in SHEETS.items():
+        im = Image.open(os.path.join(RAW, sheet + '.jpg'))
+        pm = key_out(im)
+        ch, cw = im.height / rows, im.width / cols
+        k = high / ch
+        # A pose may reach into the next cell, so cut by connected shape: each shape belongs to
+        # the cell its middle is in.
+        labels, count = ndimage.label(pm[..., 3] > 20)
+        middles = ndimage.center_of_mass(pm[..., 3], labels, range(1, count + 1))
+        home = np.zeros(count + 1, int) - 1
+        for n, (my, mx) in enumerate(middles):
+            home[n + 1] = min(int(my // ch), rows - 1) * cols + min(int(mx // cw), cols - 1)
+        owner = home[labels]
+        # Soft edges fall outside every shape, so they go with the shape next to them.
+        near = ndimage.distance_transform_edt(labels == 0, return_distances=False, return_indices=True)
+        owner = owner[near[0], near[1]]
+        for i, name in enumerate(names):
+            mine = pm * (owner == i)[..., None]
+            rows_used = np.where(mine[..., 3].max(1) > 20)[0]
+            cols_used = np.where(mine[..., 3].max(0) > 20)[0]
+            y0, y1 = max(rows_used[0] - 6, 0), min(rows_used[-1] + 7, im.height)
+            x0, x1 = max(cols_used[0] - 6, 0), min(cols_used[-1] + 7, im.width)
+            size = (round((x1 - x0) * k), round((y1 - y0) * k))
+            small = shrink(mine[y0:y1, x0:x1], size)
+            at = (round((x0 - (i % cols) * cw) * k), round((y0 - (i // cols) * ch) * k))
+            pieces.append((name, small, at, (round(cw * k), high)))
+    pieces.sort(key=lambda p: -p[1].height)
+    W, x, y, row = 2048, 0, 0, 0
+    spots = []
+    for name, im, box, size in pieces:
+        if x + im.width + 4 > W:
+            x, y, row = 0, y + row + 4, 0
+        spots.append((name, im, box, size, x, y))
+        x += im.width + 4
+        row = max(row, im.height)
+    atlas = Image.new('RGBA', (W, y + row), (0, 0, 0, 0))
+    for name, im, box, size, x, y in spots:
+        atlas.paste(im, (x, y))
+        # x, y, w, h in the atlas, then the trimmed offset inside a cell of this size
+        frames[name] = [x, y, im.width, im.height, box[0], box[1], size[0], size[1]]
+    atlas.save(os.path.join(OUT, 'sprites.webp'), quality=90, method=6)
+    # A script rather than JSON, so that the page also works straight from a folder.
+    with open(os.path.join(ROOT, 'web/js/atlas.js'), 'w', newline='\n') as f:
+        f.write('// Written by tools/art/pack.py. name: [x, y, w, h] in art/sprites.webp, then where that\n')
+        f.write('// trimmed picture sits inside its cell, and the size of the cell.\n')
+        f.write("'use strict';\nK.ATLAS = {\n")
+        for name in sorted(frames):
+            f.write(f'  {name}: {json.dumps(frames[name])},\n')
+        f.write('};\n')
+    print('atlas', atlas.size, len(frames), 'frames')
+
+
+def tail():
+    """The straight tail, which js/fox.js bends. It is drawn small, so it gets a thicker outline."""
+    pm = key_out(Image.open(os.path.join(RAW, 'tail.jpg')))
+    ys, xs = np.where(pm[..., 3] > 60)
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    wide, high = 420, round(420 * (y1 - y0) / (x1 - x0))
+    im = shrink(pm[y0:y1, x0:x1], (wide, high))
+    pad = 10
+    big = Image.new('RGBA', (wide + pad, high + pad * 2), (0, 0, 0, 0))
+    big.paste(im, (0, pad))
+    far = ndimage.distance_transform_edt(np.asarray(big)[..., 3] < 128)
+    edge = (np.clip(pad - 1 - far, 0, 1) * 255).astype(np.uint8)
+    ink = Image.new('RGBA', big.size, (10, 12, 21, 0))
+    ink.putalpha(Image.fromarray(edge))
+    ink.alpha_composite(big)
+    ink.save(os.path.join(OUT, 'tail.webp'), quality=92, method=6)
+    print('tail', ink.size)
+
+
+def small(name, wide, quality=80, soften=0):
+    im = Image.open(os.path.join(RAW, name + '.jpg')).convert('RGB')
+    if im.width > wide:
+        im = im.resize((wide, round(im.height * wide / im.width)), Image.LANCZOS)
+    if soften:
+        im = im.filter(ImageFilter.GaussianBlur(soften))
+    path = os.path.join(OUT, name + '.webp')
+    im.save(path, quality=quality, method=6)
+    print(name, im.size, os.path.getsize(path) // 1024, 'KB')
+
+
+def places():
+    for f in sorted(os.listdir(RAW)):
+        if f.startswith('bg-'): small(f[:-4], 1120 if 'spine' in f else 1920, 78, 1.4)  # softer than the foreground
+        if f.startswith('wall-'): small(f[:-4], 768, 80)
+
+
+def story():
+    for f in sorted(os.listdir(RAW)):
+        name = f[:-4]
+        if name.startswith(('intro-', 'get-', 'end-')) or name in ('title-art', 'boss'): small(name, 1600, 80)
+        if name.startswith('page-'): small(name, 1200, 80)
+
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    parts = {'sprites': sprites, 'tail': tail, 'places': places, 'story': story}
+    for part in sys.argv[1:] or parts:
+        parts[part]()

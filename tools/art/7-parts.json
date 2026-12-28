@@ -1,0 +1,12 @@
+{
+ "style": "Style: match the reference image's modern European science-fiction comic album look: confident black ink outlines, flat cel colours with one shadow tone. No text, no letters, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "tail",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": ["fox-ref"],
+   "prompt": "One single object, large, centred: ONLY the fox tail of the character in the reference image, cut off from the body and laid out perfectly STRAIGHT and HORIZONTAL like a museum specimen, seen from the side. The narrow root is at the far LEFT, the tail gets thick and bushy in the middle and right part and ends in a soft rounded point at the far RIGHT. The left two thirds are orange fur, the right third is cream-white fur, with a zigzag fur line between them. The outline is mostly smooth with only a few small fur tufts that all point to the right. Real soft fur, not fire, no flames, no glow, no sparks. No character, no body, no scarf. It fills most of the width of the picture. Background: perfectly flat pure green #00FF00, no shadow."
+  }
+ ]
+}

@@ -92,6 +92,7 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
     s.flag(mut out, g.sturdy)
     s.flag(mut out, b.dash_ready)
     s.flag(mut out, b.flare_ready)
+    s.put(mut out, g.pod.to_f32())
     s.at = HEAD
     for f in g.foes {
         s.put(mut out, f.kind.to_f32())
