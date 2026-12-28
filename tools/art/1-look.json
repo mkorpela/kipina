@@ -1,0 +1,17 @@
+{
+  "style": "Style: modern European science-fiction comic album, confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, crisp clean shapes, strong silhouette. No text, no letters, no logos, no watermark, no speech bubbles.",
+  "jobs": [
+    {
+      "name": "hero-ref",
+      "aspect": "1:1",
+      "size": "2K",
+      "prompt": "Character design of Kipina, a small courier robot shaped like a fox cub, standing on two legs in strict side view facing right, full body, centred. Rounded off-white ceramic body plates over a dark ink-blue joint frame, two large pointed fox ears with orange inner panels, a round dark glass visor with two simple glowing warm-yellow eyes, a short orange scarf blowing back, and a big bushy tail made of living orange-and-yellow electric flame. Chunky toy-like proportions: head almost half of the height, short legs, small paws. Brave and curious expression. Original design, not resembling any existing game or film character. Plain, perfectly flat pure magenta #FF00FF background with no shadow, no floor and no gradient."
+    },
+    {
+      "name": "cover",
+      "aspect": "16:9",
+      "size": "2K",
+      "prompt": "Wide comic book splash illustration for a video game title screen. A tiny fox-shaped courier robot with off-white plates, orange scarf and a glowing flame tail stands with its back mostly to us on a broken gantry at the lower left, looking up into the colossal dark interior of a derelict generation starship: ribs like a cathedral, dead gardens hanging from decks, frozen coolant falls, and far above a cracked observation dome with a green and rose aurora glowing in space. The robot's tail is the only warm light. Large calm dark area in the upper left third for a title to be placed later. Dramatic scale, deep teal, petrol blue and warm orange."
+    }
+  ]
+}

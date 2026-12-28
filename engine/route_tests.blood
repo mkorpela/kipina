@@ -1,0 +1,207 @@
+/// Can the ship be finished, and can anybody get stuck?
+///
+/// The solver plays the real movement code. It holds each combination of buttons for a few
+/// frames, remembers every kind of situation it has been in, and keeps going until nothing new
+/// turns up. It never fights and never bounces off enemies, so whatever it reaches, a player can.
+namespace kipina
+
+const HOLD: u64 = 4
+/// Situations are told apart by position to 4 pixels, speed, and which moves are left.
+const GRAIN: f32 = 4.0
+const SPOTS_X: u64 = 600
+const SPOTS_Y: u64 = 272
+const KINDS: u64 = 5 * 7 * 32
+
+struct Search {
+    seen: Vec<u64>
+    /// Tiles the body has been in, and tiles it has stood in.
+    been: Vec<bool>
+    stood: Vec<bool>
+    queue: Vec<Body>
+}
+
+priv fn situation(b: Body) -> u64 {
+    let x = (b.x / GRAIN).to_u64()
+    let y = (b.y / GRAIN).to_u64()
+    let across = (std.num.clamp(b.vx, -4.0, 4.0) / 2.0 + 2.5).to_u64()
+    let down = (std.num.clamp(b.vy, -5.9, 5.9) / 2.0 + 3.5).to_u64()
+    let bits: u64 = 0
+    if b.dash_ready { bits += 1 }
+    if b.flare_ready { bits += 2 }
+    if b.held & JUMP != 0 { bits += 4 }
+    if b.lock > 0 || b.dash > 0 { bits += 8 }
+    if b.dash_rest > 0 { bits += 16 }
+    ((y * SPOTS_X + x) * 5 + across) * 7 * 32 + down * 32 + bits
+}
+
+priv fn Search.new() -> Search {
+    Search {
+        seen: Vec.filled(SPOTS_X * SPOTS_Y * KINDS / 64 + 1, 0),
+        been: Vec.filled(MAP_W * MAP_H, false),
+        stood: Vec.filled(MAP_W * MAP_H, false),
+        queue: [],
+    }
+}
+
+priv fn tile_under(b: Body) -> u64 {
+    let col = cell(b.x + BODY_W * 0.5).to_u64()
+    let row = cell(b.y + BODY_H * 0.5).to_u64()
+    row * MAP_W + col
+}
+
+priv fn Search.visit(mut s: Search, b: Body) {
+    let at = tile_under(b)
+    s.been[at] = true
+    if b.grounded { s.stood[at] = true }
+    let key = situation(b)
+    let bit = 1u64 << (key % 64)
+    if s.seen[key / 64] & bit == 0 {
+        s.seen[key / 64] |= bit
+        s.queue.push(b)
+    }
+}
+
+/// Everywhere a body starting in tile `from` can get to. Stops early at a tile in `goals`.
+priv fn explore(w: World, from: u64, abilities: u32, goals: [bool]) -> Search {
+    let s = Search.new()
+    let x = (from % MAP_W).to_f32() * TILE + 3.0
+    let y = (from / MAP_W).to_f32() * TILE + 2.0
+    s.visit(Body.new(x, y))
+    let head: u64 = 0
+    while head < s.queue.len() {
+        let start = s.queue[head]
+        head += 1
+        for steer in 0..3u32 {
+            for action in 0..4u32 {
+                let input = steer | match action { 0 => 0, 1 => JUMP, 2 => DASH, _ => DOWN | JUMP }
+                if action == 2 && abilities & PHASE == 0 { continue }
+                if action == 3 && steer != 0 { continue }
+                let b = start
+                let hurt = false
+                for _ in 0..HOLD {
+                    let _ = b.step(w, input, abilities)
+                    if b.on_spikes(w) { hurt = true; break }
+                }
+                if hurt { continue }
+                s.visit(b)
+                if goals[tile_under(b)] { return s }
+            }
+        }
+    }
+    s
+}
+
+priv fn nowhere() -> Vec<bool> { Vec.filled(MAP_W * MAP_H, false) }
+
+/// Did the search touch the thing marked with `what`, wherever the map puts it in that screen?
+priv fn Search.found(s: Search, m: Mark) -> bool {
+    for row in m.row - 1..=m.row {
+        for col in m.col - 1..=m.col + 1 {
+            if s.been[row * MAP_W + col] { return true }
+        }
+    }
+    false
+}
+
+priv fn find(w: World, what: u8) -> Mark {
+    for m in w.marks { if m.what == what { return m } }
+    Mark { what, col: 1, row: 1 }
+}
+
+priv fn Search.count(s: Search, w: World, what: u8) -> u64 {
+    let total: u64 = 0
+    for m in w.marks { if m.what == what && s.found(m) { total += 1 } }
+    total
+}
+
+priv fn start_of(w: World) -> u64 {
+    let p = find(w, 'P')
+    p.row * MAP_W + p.col
+}
+
+test "every screen is 30 by 17 and the ship has one of each key thing" {
+    for row in 0..SCREENS_Y {
+        for col in 0..SCREENS_X {
+            let lines = screen(col, row).lines()
+            if lines.len() == 0 { continue }
+            assert lines.len() == SCREEN_H
+            for line in lines { assert line.len() == SCREEN_W }
+        }
+    }
+    let w = World.new()
+    for what in b"P123W" {
+        let total: u64 = 0
+        for m in w.marks { if m.what == what { total += 1 } }
+        assert total == 1
+    }
+}
+
+test "with no abilities only the claws are in reach" {
+    let w = World.new()
+    let s = explore(w, start_of(w), 0, nowhere())
+    assert s.found(find(w, '1'))
+    assert !s.found(find(w, '2')) && !s.found(find(w, '3')) && !s.found(find(w, 'W'))
+}
+
+test "the claws open the way to the dash and no further" {
+    let w = World.new()
+    let s = explore(w, start_of(w), CLAWS, nowhere())
+    assert s.found(find(w, '2'))
+    assert !s.found(find(w, '3'))
+    assert !s.found(find(w, 'W'))
+}
+
+test "the dash opens the way to the flare and no further" {
+    let w = World.new()
+    let s = explore(w, start_of(w), CLAWS | PHASE, nowhere())
+    assert s.found(find(w, '3'))
+    assert !s.found(find(w, 'W'))
+}
+
+test "with everything, the Warden, all pages and all cells are in reach" {
+    let w = World.new()
+    let s = explore(w, start_of(w), CLAWS | PHASE | FLARE, nowhere())
+    assert s.found(find(w, 'W'))
+    assert s.count(w, '*') == 8
+    assert s.count(w, '+') == 3
+}
+
+/// From every tile a player can stand in, a recharge pod can be reached again.
+priv fn stuck_spots(abilities: u32) -> Vec<u64> {
+    let w = World.new()
+    let reach = explore(w, start_of(w), abilities, nowhere())
+    let safe = nowhere()
+    for m in w.marks { if m.what == 'S' { safe[m.row * MAP_W + m.col] = true } }
+    let stuck: Vec<u64> = []
+    // Sweep outward from what is known to be safe, so each check is a short walk.
+    let waiting: Vec<u64> = []
+    for at in 0..reach.stood.len() { if reach.stood[at] && !safe[at] { waiting.push(at) } }
+    for at in waiting {
+        let s = explore(w, at, abilities, safe)
+        let home = false
+        for i in 0..safe.len() { if safe[i] && s.been[i] { home = true; break } }
+        if home { safe[at] = true } else { stuck.push(at) }
+    }
+    stuck
+}
+
+/// Fail with the places by name: screen column and row, then tile column and row within it.
+priv fn assert_no_stuck_spots(abilities: u32) {
+    let spots = stuck_spots(abilities)
+    let list = ""
+    for at in spots {
+        let col = at % MAP_W
+        let row = at / MAP_W
+        list.push(" ${col / SCREEN_W},${row / SCREEN_H}:${col % SCREEN_W},${row % SCREEN_H}")
+    }
+    std.r#test.assert_eq("stuck at screen:tile", list, "")
+}
+
+@timeout(ms: 120000)
+test "nobody gets stuck before the claws" { assert_no_stuck_spots(0) }
+@timeout(ms: 120000)
+test "nobody gets stuck with the claws" { assert_no_stuck_spots(CLAWS) }
+@timeout(ms: 120000)
+test "nobody gets stuck with the dash" { assert_no_stuck_spots(CLAWS | PHASE) }
+@timeout(ms: 120000)
+test "nobody gets stuck with everything" { assert_no_stuck_spots(CLAWS | PHASE | FLARE) }

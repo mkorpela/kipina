@@ -1,0 +1,11 @@
+/// Kipinä: a small comic-book metroidvania aboard a dead starship.
+/// Movement, world, enemies and saving are Blood compiled to WebAssembly. The page draws and
+/// plays sounds.
+Package {
+    name: "kipina"
+    src: "engine"
+    entry: "kipina.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["kip_*"] }
+}

@@ -1,0 +1,7 @@
+# Build output and Blood's local store
+/target/
+.blood/
+# Full-size generated art and audio; the game uses the smaller copies in web/
+/art/raw/
+/audio/raw/
+node_modules/
