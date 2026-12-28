@@ -13,11 +13,12 @@ K.Input = class {
     this.menuMode = () => false; // true while a screen, not the game, has the buttons
     this.padBefore = 0;
     this.padRepeat = 0;
+    this.taps = 0;               // buttons pressed since the game last looked, so quick taps are not lost
     this.quiet = 0;              // buttons that must be let go before they count again
 
     addEventListener('keydown', (e) => this.key(e, true));
     addEventListener('keyup', (e) => this.key(e, false));
-    addEventListener('blur', () => { this.keys.clear(); this.touch = 0; });
+    addEventListener('blur', () => { this.keys.clear(); this.touch = this.taps = 0; });
     addEventListener('gamepadconnected', (e) => this.use('pad', e.gamepad));
     addEventListener('gamepaddisconnected', () => { this.pad = 0; if (this.device === 'pad') this.use('keys'); });
   }
@@ -46,7 +47,7 @@ K.Input = class {
     const word = K.MENU_KEYS[e.code];
     if (!bit && !word) return;
     e.preventDefault();
-    if (down) { this.keys.add(e.code); this.use('keys'); } else this.keys.delete(e.code);
+    if (down) { this.keys.add(e.code); if (!e.repeat) this.taps |= bit || 0; this.use('keys'); } else this.keys.delete(e.code);
     if (down && !e.repeat && word && (menu || word === 'pause' || word === 'map' || word === 'no')) this.onMenu(word === 'no' && !menu ? 'pause' : word);
     else if (down && e.repeat && menu && /up|down|left|right/.test(word)) this.onMenu(word);
   }
@@ -77,13 +78,16 @@ K.Input = class {
       let w = 0;
       if (on(9)) w |= 1;
       if (on(8)) w |= 2;
-      if (on(0)) w |= 4;
-      if (on(1)) w |= 8;
+      // In menus, yes is the bottom button, except on Nintendo pads, where it is the right one.
+      const right = K.Input.brandOf(p.id) === 'nintendo';
+      if (on(right ? 1 : 0)) w |= 4;
+      if (on(right ? 0 : 1)) w |= 8;
       if (b || w) this.use('pad', p);
       bits |= b;
       words |= w;
       this.lastPad = p.index;
     }
+    this.taps |= bits & ~this.pad;
     this.pad = bits;
 
     const B = K.BUTTON;
@@ -104,7 +108,8 @@ K.Input = class {
   }
 
   bits() {
-    let b = this.touch | this.pad;
+    let b = this.touch | this.pad | this.taps;
+    this.taps = 0;
     for (const code of this.keys) b |= K.KEYS[code] || 0;
     // Left and right together mean neither.
     if ((b & 3) === 3) b &= ~3;
@@ -149,7 +154,7 @@ K.Input = class {
     touch: { move: 'The left pad', jump: 'Jump', strike: 'Swipe', dash: 'Dash', mend: 'Mend', map: 'Map', pause: 'Pause', ok: 'Tap' },
     xbox: { move: 'Left stick or D-pad', jump: 'A', strike: 'X', dash: 'B or RT', mend: 'Y or LT', map: 'View', pause: 'Menu', ok: 'A' },
     playstation: { move: 'Left stick or D-pad', jump: '✕', strike: '□', dash: '○ or R2', mend: '△ or L2', map: 'Create', pause: 'Options', ok: '✕' },
-    nintendo: { move: 'Left stick or D-pad', jump: 'B', strike: 'Y', dash: 'A or ZR', mend: 'X or ZL', map: 'Minus', pause: 'Plus', ok: 'B' },
+    nintendo: { move: 'Left stick or D-pad', jump: 'B', strike: 'Y', dash: 'A or ZR', mend: 'X or ZL', map: 'Minus', pause: 'Plus', ok: 'A' },
   };
 }
 
@@ -211,6 +216,7 @@ K.TouchPad = class {
   sum() {
     let b = this.dir || 0;
     for (const bit of this.held.values()) b |= bit;
+    this.input.taps |= b & ~this.input.touch;
     this.input.touch = b;
     for (const el of this.buttons) el.classList.toggle('on', !!(b & +el.dataset.bit));
   }

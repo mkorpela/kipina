@@ -1,0 +1,142 @@
+// Checks touch on phone-sized screens, three makes of controller, the keyboard, and saving.
+//   node tools/play/devices.mjs [folder for pictures]
+import { mkdirSync } from 'node:fs';
+import { open } from './browser.mjs';
+
+const out = process.argv[2] || 'out/devices';
+mkdirSync(out, { recursive: true });
+let failed = 0;
+const check = (ok, what) => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
+const state = (page) => page.evaluate(() => { const s = K.app.now; return s && { x: s.x, y: s.y, vx: s.vx, vy: s.vy, strike: s.strike, room: s.room, screen: K.app.screen, playing: K.app.playing, device: K.app.input.device, brand: K.app.input.brand }; });
+
+async function phone(name, width, height) {
+  const { page, problems, close } = await open({ width, height, phone: true, scale: 2 });
+  const shot = (n) => page.screenshot({ path: `${out}/${name}-${n}.jpg`, type: 'jpeg', quality: 80 });
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y, id]) => ({ x, y, id })) });
+  const mid = async (sel) => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  await shot('title');
+  await page.tap('#new'); await page.waitForTimeout(200); await shot('choose');
+  await page.tap('#brave'); await page.waitForTimeout(900); await shot('intro');
+  await page.tap('#skip'); await page.waitForTimeout(700); await shot('play');
+  const from = await state(page);
+  check(from.device === 'touch', `${name}: knows it is a touch screen`);
+  const [sx, sy] = await mid('#stick');
+  const [jx, jy] = await mid('#b-jump');
+  await touch('touchStart', [[sx, sy, 1]]);
+  await touch('touchMove', [[sx + 45, sy, 1]]);
+  await page.waitForTimeout(350);
+  const ran = await state(page);
+  check(ran.x > from.x + 20, `${name}: the stick walks (${from.x.toFixed(0)} to ${ran.x.toFixed(0)})`);
+  await touch('touchStart', [[sx + 45, sy, 1], [jx, jy, 2]]);
+  await page.waitForTimeout(150);
+  const up = await state(page);
+  check(up.vy < -1 && up.vx > 1, `${name}: jumps while walking (${up.vx.toFixed(1)}, ${up.vy.toFixed(1)})`);
+  await shot('jump');
+  await touch('touchEnd', []);
+  await page.waitForTimeout(700);
+  const rest = await state(page);
+  check(Math.abs(rest.vx) < 0.1, `${name}: stops when let go`);
+  await page.tap('#b-strike');
+  await page.waitForTimeout(60);
+  check((await state(page)).strike > 0, `${name}: swipes`);
+  await page.tap('#t-map'); await page.waitForTimeout(300); await shot('map');
+  check((await state(page)).screen === 'map', `${name}: the map button works`);
+  const wide = await page.evaluate(() => [...document.querySelectorAll('#map *, #pad .b, #corner button')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.left < -1); }).map((e) => e.id || e.tagName));
+  check(!wide.length, `${name}: nothing sticks out sideways ${wide}`);
+  await page.tap('#map .back'); await page.waitForTimeout(150);
+  await page.tap('#t-pause'); await page.waitForTimeout(200); await shot('pause');
+  await page.tap('#to-options'); await page.waitForTimeout(200); await shot('options');
+  await page.tap('#options .back');
+  await page.tap('#to-how'); await page.waitForTimeout(200); await shot('how');
+  // Pages and gifts, through made-up moments.
+  await page.evaluate(() => { K.app.playing = true; K.app.tell([{ ...K.PAGES[0], page: 1 }]); });
+  await page.waitForTimeout(900); await shot('page');
+  await page.evaluate(() => K.app.tell([{ ...K.GIFTS[1], head: K.GIFTS[1].name, boom: K.GIFTS[1].sound, gift: true }]));
+  await page.waitForTimeout(900); await shot('gift');
+  await page.evaluate(() => K.app.tell([{ letter: true }]));
+  await page.waitForTimeout(700); await shot('letter');
+  check(!problems.length, `${name}: no console errors ${problems.join(' | ')}`);
+  await close();
+}
+
+async function controller(id, brand, jumpName) {
+  const { page, problems, close } = await open();
+  await page.evaluate((id) => {
+    const pad = { id, index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), timestamp: 0 };
+    window.pad = pad;
+    navigator.getGamepads = () => [pad, null, null, null];
+    dispatchEvent(new Event('gamepadconnected'));
+  }, id);
+  const press = async (n, ms = 90) => { await page.evaluate((n) => { pad.buttons[n] = { pressed: true, touched: true, value: 1 }; }, n); await page.waitForTimeout(ms); await page.evaluate((n) => { pad.buttons[n] = { pressed: false, touched: false, value: 0 }; }, n); await page.waitForTimeout(130); };
+  const yes = brand === 'nintendo' ? 1 : 0;
+  await press(13); // down
+  check(await page.evaluate(() => document.activeElement.id) !== 'new', `${brand}: the d-pad moves through the menu`);
+  await press(12);
+  await press(yes); // New game
+  check(await page.evaluate(() => K.app.screen) === 'choose', `${brand}: the yes button picks`);
+  await press(yes === 1 ? 0 : 1);
+  check(await page.evaluate(() => K.app.screen) === 'title', `${brand}: the no button goes back`);
+  await press(yes); await press(yes); await page.waitForTimeout(600);
+  for (let i = 0; i < 8 && await page.evaluate(() => K.app.screen); i++) { await press(yes); await page.waitForTimeout(350); }
+  const from = await state(page);
+  check(from.playing && !from.screen, `${brand}: the intro can be read through to the game`);
+  check(from.device === 'pad' && from.brand === brand, `${brand}: recognised as ${from.device} ${from.brand}`);
+  await page.evaluate(() => { pad.axes[0] = 0.9; }); await page.waitForTimeout(350);
+  const ran = await state(page);
+  check(ran.x > from.x + 20, `${brand}: the stick walks`);
+  await page.evaluate(() => { pad.axes[0] = 0; }); await page.waitForTimeout(250);
+  await page.evaluate(() => { pad.buttons[0] = { pressed: true, touched: true, value: 1 }; }); await page.waitForTimeout(90);
+  check((await state(page)).vy < -1, `${brand}: the bottom button jumps`);
+  await page.evaluate(() => { pad.buttons[0] = { pressed: false, touched: false, value: 0 }; }); await page.waitForTimeout(700);
+  await page.evaluate(() => { pad.buttons[2] = { pressed: true, touched: true, value: 1 }; }); await page.waitForTimeout(50);
+  check((await state(page)).strike > 0, `${brand}: the left button swipes`);
+  await page.evaluate(() => { pad.buttons[2] = { pressed: false, touched: false, value: 0 }; });
+  await press(9); check(await page.evaluate(() => K.app.screen) === 'pause', `${brand}: the menu button pauses`);
+  await press(9); check(!await page.evaluate(() => K.app.screen), `${brand}: and goes on`);
+  await press(8); check(await page.evaluate(() => K.app.screen) === 'map', `${brand}: the other one opens the map`);
+  await press(8);
+  const name = await page.evaluate(() => K.app.input.name('jump'));
+  check(name === jumpName, `${brand}: jump is called ${name}`);
+  check(!problems.length, `${brand}: no console errors ${problems.join(' | ')}`);
+  await close();
+}
+
+async function keyboard() {
+  const { page, problems, close } = await open();
+  await page.keyboard.press('Enter'); await page.waitForTimeout(150);
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(80);
+  check(await page.evaluate(() => document.activeElement.id) === 'gentle', 'keyboard: arrows move through the menu');
+  await page.keyboard.press('Enter'); await page.waitForTimeout(700);
+  for (let i = 0; i < 8 && await page.evaluate(() => K.app.screen); i++) { await page.keyboard.press('Space'); await page.waitForTimeout(500); }
+  check(await page.evaluate(() => K.app.now.maxHp) === 7, 'keyboard: Gentle has seven lamps');
+  const from = await state(page);
+  await page.keyboard.down('ArrowRight'); await page.waitForTimeout(500); await page.keyboard.up('ArrowRight');
+  check((await state(page)).x > from.x + 40, 'keyboard: arrows walk');
+  // Frames per second of the real clock, measured over two seconds.
+  const before = await page.evaluate(() => K.app.now.frames); await page.waitForTimeout(2000);
+  const rate = (await page.evaluate(() => K.app.now.frames) - before) / 2;
+  check(rate > 57 && rate < 63, `keyboard: the clock runs at ${rate} steps a second`);
+  await page.evaluate(() => { K.app.saved = null; });
+  await page.reload();
+  await page.waitForFunction(() => K.app?.screen === 'title');
+  check(await page.isVisible('#go-on'), 'saving: Continue is offered after closing the page');
+  await page.click('#go-on'); await page.waitForTimeout(300);
+  check((await state(page)).playing, 'saving: Continue goes back to the game');
+  await page.keyboard.press('Escape'); await page.click('#leave'); await page.waitForTimeout(200);
+  await page.evaluate(() => localStorage.setItem('kipina.save', '[9,9,9,9,9,9,9,9]'));
+  await page.evaluate(() => { K.app.title(); }); await page.click('#go-on'); await page.waitForTimeout(200);
+  check(await page.evaluate(() => K.app.screen) === 'title', 'saving: a broken save is refused and the title stays');
+  check(!problems.length, `keyboard: no console errors ${problems.join(' | ')}`);
+  await close();
+}
+
+await Promise.all([
+  phone('portrait', 390, 844), phone('small', 360, 640), phone('landscape', 844, 390), phone('tablet', 1024, 768),
+  controller('Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', 'xbox', 'A'),
+  controller('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'playstation', '✕'),
+  controller('Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', 'nintendo', 'B'),
+  keyboard(),
+]);
+console.log(failed ? `${failed} failed` : 'all ok');
+process.exit(failed ? 1 : 0);
