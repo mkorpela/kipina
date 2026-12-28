@@ -1,0 +1,62 @@
+{
+ "style": "This is a background layer for a side-scrolling game, seen straight from the side with a level horizon. Match the reference image's modern European science-fiction comic album look: black ink outlines, flat cel colours, one shadow tone, halftone dots in the shadows. Keep it atmospheric and calm: medium-low contrast, distant shapes paler and hazier, nothing sharp or bright in the lower middle, so that small characters in front stay readable. No characters, no creatures, no text, no letters, no frame, no border.",
+ "jobs": [
+  {
+   "name": "bg-boilers",
+   "prompt": "The boiler deck in the belly of a gigantic starship, wide panorama: rows of enormous riveted iron boilers like sleeping whales, thick bundles of pipes, round gauges without numbers, a few furnace doors glowing dull orange, coal carts on rails, drifting warm steam. Palette: soot brown, rust red, deep plum shadow, dull ember orange light.",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-furnace",
+   "prompt": "The great furnace hall of a starship: one colossal round furnace door like a rose window in the far wall, closed, with orange light leaking around its rim, heavy chains and buckets hanging, heaps of coal at the sides, brick and iron vaults. Palette: near-black brown, ember orange, brass.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-chimney",
+   "prompt": "Inside the giant chimney of a starship, a very tall vertical view looking level: curved brick and iron walls with ribs and broken service ladders and catwalks, faint orange light from far below fading to cold starlight blue at the very top, soot drifting upward. Palette: burnt orange at the bottom, plum in the middle, midnight blue at the top.",
+   "aspect": "9:16",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ]
+  },
+  {
+   "name": "bg-outside",
+   "prompt": "Standing outside on the back of a gigantic dark starship in deep space, wide panorama: the ship's endless ribbed hull and cathedral-like spires fall away into the distance, a huge ringed planet low on the horizon, a river of stars, faint green and rose aurora, and far away dozens of tiny giant moths circling like birds. Vast, silent, beautiful. Palette: midnight blue-teal, violet, pale rose, cold white starlight.",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "cover",
+    "page-3"
+   ]
+  },
+  {
+   "name": "wall-boilers",
+   "prompt": "Seamless square texture for the inside of solid walls in a side-scrolling comic-style game, filling the whole image evenly edge to edge with no focal point, no horizon, no light source, no border and no text; very dark and low contrast, drawn with thin black ink lines and flat colours, matching the reference image's comic style. Subject: soot-stained firebricks and riveted iron bands, very dark warm brown with a little rust red.",
+   "aspect": "1:1",
+   "size": "1K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  },
+  {
+   "name": "wall-outside",
+   "prompt": "Seamless square texture for the inside of solid walls in a side-scrolling comic-style game, filling the whole image evenly edge to edge with no focal point, no horizon, no light source, no border and no text; very dark and low contrast, drawn with thin black ink lines and flat colours, matching the reference image's comic style. Subject: large weathered outer hull plates of a starship with seams, small rivets and old scratches, very dark blue-grey with a little violet.",
+   "aspect": "1:1",
+   "size": "1K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  }
+ ]
+}

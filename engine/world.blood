@@ -3,8 +3,8 @@ namespace kipina
 
 pub const TILE: f32 = 16.0
 /// The whole ship, in tiles.
-pub const MAP_W: u64 = 150
-pub const MAP_H: u64 = 68
+pub const MAP_W: u64 = 180
+pub const MAP_H: u64 = 85
 
 pub const AIR: u8 = 0
 pub const HULL: u8 = 1
@@ -13,6 +13,10 @@ pub const LEDGE: u8 = 3
 pub const SPIKES: u8 = 4
 pub const STATIC: u8 = 5
 pub const GATE: u8 = 6
+/// Warm air that carries things up.
+pub const DRAFT: u8 = 7
+/// The boiler doors.
+pub const DOOR: u8 = 8
 
 /// Something the map places in the world: its letter and the tile it stands in.
 @derive(Copy)
@@ -25,8 +29,10 @@ pub struct Mark {
 pub struct World {
     tiles: Vec<u8>
     marks: Vec<Mark>
-    /// The arena gate is shut.
+    /// The gates of the room being fought in are shut.
     shut: bool
+    /// The Stoker is calm, the boiler doors stand open and the big fire is lit.
+    warm: bool
 }
 
 /// A camera room, in screens.
@@ -39,7 +45,10 @@ pub struct Room {
 }
 
 pub const ARENA_ROOM: u64 = 9
-pub const ROOMS: [Room; 10] = [
+pub const FURNACE_ROOM: u64 = 11
+pub const CHIMNEY_ROOM: u64 = 12
+pub const OUTSIDE_ROOM: u64 = 13
+pub const ROOMS: [Room; 14] = [
     Room { col: 1, row: 3, wide: 1, high: 1 },
     Room { col: 0, row: 3, wide: 1, high: 1 },
     Room { col: 2, row: 1, wide: 1, high: 3 },
@@ -50,6 +59,10 @@ pub const ROOMS: [Room; 10] = [
     Room { col: 1, row: 1, wide: 1, high: 1 },
     Room { col: 2, row: 0, wide: 1, high: 1 },
     Room { col: 3, row: 0, wide: 1, high: 1 },
+    Room { col: 2, row: 4, wide: 3, high: 1 },
+    Room { col: 5, row: 4, wide: 1, high: 1 },
+    Room { col: 5, row: 1, wide: 1, high: 3 },
+    Room { col: 4, row: 0, wide: 2, high: 1 },
 ]
 
 /// The room holding a point, or the first one for a point outside every room.
@@ -71,6 +84,8 @@ priv fn tile_of(letter: u8) -> u8 {
         '^' => SPIKES,
         '%' => STATIC,
         'D' => GATE,
+        'u' => DRAFT,
+        'B' => DOOR,
         _ => AIR,
     }
 }
@@ -93,7 +108,7 @@ pub fn World.new() -> World {
             }
         }
     }
-    World { tiles, marks, shut: false }
+    World { tiles, marks, shut: false, warm: false }
 }
 
 /// The tile at a column and row. Everything off the map is hull.
@@ -103,6 +118,13 @@ pub fn World.tile(w: World, col: i64, row: i64) -> u8 {
     w.tiles[(row * MAP_W.to_i64() + col).to_u64()]
 }
 
+/// Outside the ship there is hardly any weight.
+@inline
+pub fn weightless(x: f32, y: f32) -> bool {
+    let r = ROOMS[OUTSIDE_ROOM]
+    x >= (r.col * SCREEN_W).to_f32() * TILE && y < ((r.row + r.high) * SCREEN_H).to_f32() * TILE
+}
+
 /// Which tile column or row a coordinate falls in.
 @inline
 pub fn cell(v: f32) -> i64 { std.f32.floor(v / TILE).to_i64() }
@@ -110,7 +132,7 @@ pub fn cell(v: f32) -> i64 { std.f32.floor(v / TILE).to_i64() }
 /// Does a tile stop a body from every side? `phasing` bodies pass through static.
 @inline
 pub fn World.stops(w: World, tile: u8, phasing: bool) -> bool {
-    tile == HULL || tile == SLICK || (tile == STATIC && !phasing) || (tile == GATE && w.shut)
+    tile == HULL || tile == SLICK || (tile == STATIC && !phasing) || (tile == GATE && w.shut) || (tile == DOOR && !w.warm)
 }
 
 /// Is any tile under this box solid?

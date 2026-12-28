@@ -1,0 +1,21 @@
+{
+ "style": "Instrumental only, no vocals, no spoken words. Game soundtrack that can loop: steady tempo throughout, no big ending, no fade-out. Original composition. Warm analogue synths blended with Nordic folk instruments and small orchestra.",
+ "jobs": [
+  {
+   "name": "boilers",
+   "prompt": "Exploration music for a hot, creaking boiler deck in the belly of a starship. Slow swinging work-song rhythm on anvils, pipes and low drums, a grumbling bass clarinet melody, warm accordion, soft hiss of steam. Heavy but good-humoured. 88 bpm, G minor."
+  },
+  {
+   "name": "stoker",
+   "prompt": "Boss fight music for a grumpy, lovable furnace robot. Stomping folk dance at full steam: tuba and bass synth, hammered anvils, fast fiddle, clapping rhythm, puffing locomotive percussion. Funny and fierce at once. 138 bpm, G minor."
+  },
+  {
+   "name": "chimney",
+   "prompt": "Escape music: a rush up a giant chimney with heat rising below. Racing string ostinato, galloping frame drums, pulsing synth bass, kantele running upward in fast arpeggios, brass swells. Breathless, brave and hopeful. 160 bpm, D minor lifting to F major."
+  },
+  {
+   "name": "outside",
+   "prompt": "Music for walking on the outside of a starship in complete silence among gentle giant moths. Weightless: very soft bowed kantele, glass harmonica, slow deep synth pad, a lonely tender five-note melody, distant whale-like tones. Awe and tenderness. 56 bpm, F major."
+  }
+ ]
+}

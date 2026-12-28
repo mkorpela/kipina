@@ -38,8 +38,8 @@ test "a new game wakes at the start, whole, with the ship stocked" {
     let g = fresh()
     assert g.hp == 4 && g.max_hp() == 4
     assert g.room == 0 && g.abilities == 0 && g.taken == 0
-    assert g.finds.len() == 14
-    assert g.pods.len() == 6
+    assert g.finds.len() == 19
+    assert g.pods.len() == 9
     let wardens: u64 = 0
     for f in g.foes { if f.kind == WARDEN { wardens += 1 } }
     assert wardens == 1
@@ -128,7 +128,7 @@ test "claws knock an orb out of the air" {
     g.put(38, 65)
     g.foes.clear()
     g.body.face = 1.0
-    g.shots.push(Shot { x: g.body.x + 40.0, y: g.body.y + 2.0, vx: -2.0, vy: 0.0, wave: false, life: 240 })
+    g.shots.push(Shot { x: g.body.x + 40.0, y: g.body.y + 2.0, vx: -2.0, vy: 0.0, wave: false, drop: 0.0, life: 240 })
     assert g.hold(STRIKE, 14, PARRIED) == 1
     assert g.shots.len() == 0
     assert g.hp == 4

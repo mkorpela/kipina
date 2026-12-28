@@ -8,8 +8,8 @@ namespace kipina
 const HOLD: u64 = 4
 /// Situations are told apart by position to 4 pixels, speed, and which moves are left.
 const GRAIN: f32 = 4.0
-const SPOTS_X: u64 = 600
-const SPOTS_Y: u64 = 272
+const SPOTS_X: u64 = 720
+const SPOTS_Y: u64 = 340
 const KINDS: u64 = 5 * 7 * 32
 
 struct Search {
@@ -65,6 +65,13 @@ priv fn Search.visit(mut s: Search, b: Body) {
         s.seen[key / 64] |= bit
         s.queue.push(b)
     }
+}
+
+/// The ship before the Stoker is calmed, or after.
+priv fn ship(warm: bool) -> World {
+    let w = World.new()
+    w.warm = warm
+    w
 }
 
 /// Forget the last walk by wiping only what it touched, which is far less than the whole table.
@@ -153,7 +160,7 @@ test "every screen is 30 by 17 and the ship has one of each key thing" {
         }
     }
     let w = World.new()
-    for what in b"P123W" {
+    for what in b"P123456LKW" {
         let total: u64 = 0
         for m in w.marks { if m.what == what { total += 1 } }
         assert total == 1
@@ -175,24 +182,33 @@ test "the claws open the way to the dash and no further" {
     assert !s.found(find(w, 'W'))
 }
 
-test "the dash opens the way to the flare and no further" {
-    let w = World.new()
+test "the dash opens the way to the Stoker, who keeps the flare" {
+    let w = ship(false)
     let s = explore(w, start_of(w), CLAWS | PHASE)
-    assert s.found(find(w, '3'))
-    assert !s.found(find(w, 'W'))
+    assert s.found(find(w, 'K'))
+    assert !s.found(find(w, '3'))
+    assert !s.found(find(w, 'L')) && !s.found(find(w, 'W'))
 }
 
-test "with everything, the Warden, all pages and all cells are in reach" {
-    let w = World.new()
+test "a calm Stoker opens the way to the flare and no further" {
+    let w = ship(true)
+    let s = explore(w, start_of(w), CLAWS | PHASE)
+    assert s.found(find(w, '3'))
+    assert !s.found(find(w, 'L')) && !s.found(find(w, 'W'))
+}
+
+test "with everything, the whole ship is in reach" {
+    let w = ship(true)
     let s = explore(w, start_of(w), CLAWS | PHASE | FLARE)
-    assert s.found(find(w, 'W'))
+    assert s.found(find(w, 'W')) && s.found(find(w, 'L'))
+    assert s.found(find(w, '4')) && s.found(find(w, '5')) && s.found(find(w, '6'))
     assert s.count(w, '*') == 8
-    assert s.count(w, '+') == 3
+    assert s.count(w, '+') == 4
 }
 
 /// From every tile a player can stand in, a recharge pod can be reached again.
-priv fn stuck_spots(abilities: u32) -> Vec<u64> {
-    let w = World.new()
+priv fn stuck_spots(abilities: u32, warm: bool) -> Vec<u64> {
+    let w = ship(warm)
     let reach = explore(w, start_of(w), abilities)
     let safe = nowhere()
     for m in w.marks { if m.what == 'S' { safe[m.row * MAP_W + m.col] = true } }
@@ -208,8 +224,8 @@ priv fn stuck_spots(abilities: u32) -> Vec<u64> {
 }
 
 /// Fail with the places by name: screen column and row, then tile column and row within it.
-priv fn assert_no_stuck_spots(abilities: u32) needs { std.test.Asserts } {
-    let spots = stuck_spots(abilities)
+priv fn assert_no_stuck_spots(abilities: u32, warm: bool) needs { std.test.Asserts } {
+    let spots = stuck_spots(abilities, warm)
     let list = ""
     for at in spots {
         let col = at % MAP_W
@@ -220,10 +236,12 @@ priv fn assert_no_stuck_spots(abilities: u32) needs { std.test.Asserts } {
 }
 
 @timeout(ms: 120000)
-test "nobody gets stuck before the claws" { assert_no_stuck_spots(0) }
+test "nobody gets stuck before the claws" { assert_no_stuck_spots(0, false) }
 @timeout(ms: 120000)
-test "nobody gets stuck with the claws" { assert_no_stuck_spots(CLAWS) }
+test "nobody gets stuck with the claws" { assert_no_stuck_spots(CLAWS, false) }
 @timeout(ms: 120000)
-test "nobody gets stuck with the dash" { assert_no_stuck_spots(CLAWS | PHASE) }
+test "nobody gets stuck with the dash" { assert_no_stuck_spots(CLAWS | PHASE, false) }
 @timeout(ms: 120000)
-test "nobody gets stuck with everything" { assert_no_stuck_spots(CLAWS | PHASE | FLARE) }
+test "nobody gets stuck behind the calm Stoker" { assert_no_stuck_spots(CLAWS | PHASE, true) }
+@timeout(ms: 120000)
+test "nobody gets stuck with everything" { assert_no_stuck_spots(CLAWS | PHASE | FLARE, true) }

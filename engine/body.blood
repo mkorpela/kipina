@@ -17,6 +17,10 @@ pub const MEND: u32 = 128
 pub const CLAWS: u32 = 1
 pub const PHASE: u32 = 2
 pub const FLARE: u32 = 4
+/// The stamps: a longer reach, quicker mending and a quicker dash.
+pub const EXPRESS: u32 = 8
+pub const FRAGILE: u32 = 16
+pub const AIRMAIL: u32 = 32
 
 pub const BODY_W: f32 = 10.0
 pub const BODY_H: f32 = 14.0
@@ -37,6 +41,13 @@ const FALL: f32 = 0.34
 pub const DASH_SPEED: f32 = 5.6
 pub const DASH_FRAMES: u8 = 10
 const DASH_REST: u8 = 24
+const AIRMAIL_REST: u8 = 13
+/// Outside, everything falls this much slower.
+const LIGHT: f32 = 0.4
+const LIGHT_FALL_MAX: f32 = 2.4
+/// How fast a draft carries, and how quickly it takes hold.
+const DRAFT_SPEED: f32 = 3.4
+const DRAFT_PULL: f32 = 0.6
 /// Late and early jumps still count, within this many frames.
 const COYOTE: u8 = 7
 const BUFFER: u8 = 7
@@ -137,7 +148,7 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
     if pressed & DASH != 0 && abilities & PHASE != 0 && b.dash_ready && b.dash_rest == 0 {
         if steer != 0.0 { b.face = steer } else if b.sliding { b.face = -b.wall }
         b.dash = DASH_FRAMES
-        b.dash_rest = DASH_REST
+        b.dash_rest = if abilities & AIRMAIL != 0 { AIRMAIL_REST } else { DASH_REST }
         b.dash_ready = false
         b.lock = 0
         did = .Dashed
@@ -158,7 +169,14 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
             if steer != 0.0 { b.face = steer }
         }
         let pull = if b.vy >= 0.0 { FALL } else if input & JUMP != 0 || b.spring > 0 { FLOAT } else { CUT }
-        b.vy = std.num.min(b.vy + pull, FALL_MAX)
+        let light = weightless(b.x, b.y)
+        b.vy = std.num.min(b.vy + if light { pull * LIGHT } else { pull }, if light { LIGHT_FALL_MAX } else { FALL_MAX })
+        if w.tile(cell(b.x + BODY_W * 0.5), cell(b.y + BODY_H * 0.5)) == DRAFT {
+            b.vy = toward(b.vy, -DRAFT_SPEED, DRAFT_PULL)
+            b.spring = 8
+            b.dash_ready = true
+            b.flare_ready = true
+        }
         b.sliding = abilities & CLAWS != 0 && !b.grounded && b.wall != 0.0 && steer == b.wall && b.vy > 0.0
         if b.sliding { b.vy = std.num.min(b.vy, SLIDE) }
 

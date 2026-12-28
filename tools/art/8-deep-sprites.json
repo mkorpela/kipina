@@ -1,0 +1,44 @@
+{
+ "style": "Style: match the reference image's modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "foe-stoker",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate drawings of the same creature, arranged in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, all at exactly the same scale, strict side view facing RIGHT. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no smoke, no sparks. Creature: THE STOKER, a big round grumpy but lovable furnace robot that shovels coal in the belly of a starship: a pot-bellied riveted cast-iron stove for a body with a round grated furnace door in the belly glowing orange, a small dented chimney pipe on its head like a hat, two tired round amber eyes under heavy iron brows, a bristly moustache made of a wire brush, thick short arms with big mittens, stubby legs, soot-black and rust-red iron with brass bands. Poses: 1 standing with fists on its hips, scowling; 2 winding up, leaning far back, one leg raised, about to throw itself forward; 3 curled up completely into a perfect iron ball for rolling, limbs tucked in, the grate glowing; 4 taking an enormous breath, chest and cheeks blown up, eyes shut, arms back; 5 bent forward blowing out hard, mouth wide open below the moustache; 6 sitting on the floor with legs stretched out, happy and sleepy, eyes curved in a smile, hands resting on its belly.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-crawler",
+    "fox-ref"
+   ]
+  },
+  {
+   "name": "foe-roller",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 4 separate drawings of the same creature, arranged in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, all at exactly the same scale, strict side view facing RIGHT. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no smoke, no sparks. Creature: a tumbler, a knee-high maintenance robot like an armadillo made of overlapping copper and soot-black plates, one round orange eye-lamp, small shovel-shaped feet. Poses: 1 uncurled, standing on its feet, looking right; 2 uncurled, flattened and dizzy, plates open, eye half shut; 3 curled up into a tight round ball, plates closed, the eye peeking out; 4 the same tight ball turned a quarter round.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-crawler"
+   ]
+  },
+  {
+   "name": "foe-moth",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 4 separate drawings of the same creature, arranged in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, all at exactly the same scale, strict side view facing RIGHT. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no smoke, no sparks. Creature: a gentle giant space moth, soft and furry like a plush toy, dusky violet and midnight-blue wings with pale rose edges and round moon-shaped spots, big dark kind eyes, feathery antennae, a round fluffy cream collar. It flies to the right. Poses: 1 wings fully raised; 2 wings level, stretched wide towards the viewer; 3 wings swept fully down; 4 wings halfway up, looking happily surprised, eyes wide.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "page-3",
+    "foe-wisp"
+   ]
+  },
+  {
+   "name": "props-2",
+   "prompt": "Sheet of exactly 8 separate game props in a clean grid of 4 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, all seen straight from the front, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow. Row 1: 1 a large old postage stamp with perforated edges, brick red, picturing three claw marks; 2 a large old postage stamp with perforated edges, warm mustard yellow, picturing a small heart with a sticking plaster on it; 3 a large old postage stamp with perforated edges, sky blue, picturing one white wing; 4 a worn cream-coloured envelope closed with a round red wax seal, no writing. Row 2: 5 a lump of burning coal, black with glowing orange cracks; 6 a small old fox robot like the one in the reference image, but weathered grey-white and frosted over, with a faded blue scarf, sitting and hugging its knees with its eyes dark, its bushy tail wrapped around it and the tail tip glowing softly; 7 the same old fox robot with the blue scarf sitting in the same place, awake, eyes glowing warm yellow, one hand raised in a small wave; 8 a round iron floor grate seen from the side, low and flat, with an orange rim.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "props"
+   ]
+  }
+ ]
+}

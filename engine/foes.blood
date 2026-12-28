@@ -6,13 +6,17 @@ pub const CRAWLER: u8 = 0
 pub const WISP: u8 = 1
 pub const SENTRY: u8 = 2
 pub const WARDEN: u8 = 3
+/// Harmless, and soft to land on.
+pub const MOTH: u8 = 4
+pub const TUMBLER: u8 = 5
+pub const STOKER: u8 = 6
 
 /// What a foe is doing. The drawing picks its pose from this.
 pub const WANDER: u8 = 0
 pub const WIND_UP: u8 = 1
 pub const RUSH: u8 = 2
 pub const RECOVER: u8 = 3
-/// The Warden's own.
+/// The Warden crouches and leaps. The Stoker breathes in and blows fire.
 pub const CROUCH: u8 = 4
 pub const LEAP: u8 = 5
 pub const VOLLEY: u8 = 6
@@ -23,6 +27,8 @@ pub const WATCH: u8 = 9
 
 pub const WARDEN_HP: u8 = 34
 const WARDEN_HALF: u8 = 17
+pub const STOKER_HP: u8 = 22
+const STOKER_HALF: u8 = 11
 
 @derive(Copy)
 pub struct Foe {
@@ -40,6 +46,8 @@ pub struct Foe {
     clock: u32
     /// Frames before it may attack again.
     rest: u8
+    /// Walls it will still bounce off before a roll ends.
+    left: u8
     /// Frames of flashing after a hit.
     hurt: u8
     /// The last swing that hit it, so that one swing hits once.
@@ -54,6 +62,8 @@ pub struct Shot {
     vy: f32
     /// A wave runs along the floor. Anything else is an orb.
     wave: bool
+    /// How fast its fall quickens. Only coals have any weight.
+    drop: f32
     life: u32
 }
 
@@ -65,6 +75,9 @@ pub fn Foe.size(f: Foe) -> (f32, f32) {
         CRAWLER => (20.0, 13.0),
         WISP => (14.0, 16.0),
         SENTRY => (16.0, 18.0),
+        MOTH => (26.0, 16.0),
+        TUMBLER => (17.0, 16.0),
+        STOKER => (34.0, 36.0),
         _ => (40.0, 46.0),
     }
 }
@@ -77,6 +90,9 @@ pub fn Foe.from_mark(m: Mark) -> Option<Foe> {
         'c' => { kind = CRAWLER; hp = 3 }
         'f' => { kind = WISP; hp = 2 }
         't' => { kind = SENTRY; hp = 3 }
+        'm' => { kind = MOTH; hp = 1 }
+        'r' => { kind = TUMBLER; hp = 3 }
+        'K' => { kind = STOKER; hp = STOKER_HP }
         'W' => { kind = WARDEN; hp = WARDEN_HP }
         _ => return .None
     }
@@ -90,9 +106,10 @@ pub fn Foe.from_mark(m: Mark) -> Option<Foe> {
         home_y: 0.0,
         face: -1.0,
         hp,
-        state: if kind == WARDEN { WATCH } else { WANDER },
+        state: if kind == WARDEN || kind == STOKER { WATCH } else { WANDER },
         clock: 0,
         rest: 0,
+        left: 0,
         hurt: 0,
         swing: 0,
     }
@@ -124,6 +141,9 @@ pub fn Foe.step(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, mu
         CRAWLER => f.crawl(w, px, py),
         WISP => f.drift(w, px, py),
         SENTRY => f.watch(w, px, py, mut shots, mut events),
+        MOTH => f.glide(),
+        TUMBLER => f.tumble(w, px, py),
+        STOKER => f.stoke(w, px, py, mut shots, mut events, mut rng),
         _ => f.guard(w, px, py, mut shots, mut events, mut rng),
     }
 }
@@ -216,6 +236,7 @@ priv fn fire(mut shots: Vec<Shot>, x: f32, y: f32, to_x: f32, to_y: f32, lean: f
         vx: ax / size * speed,
         vy: ay / size * speed,
         wave: false,
+        drop: 0.0,
         life: 240,
     })
 }
@@ -236,6 +257,134 @@ priv fn Foe.watch(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, 
             }
         }
         _ => if f.clock > 18 { f.enter(WANDER) }
+    }
+}
+
+/// Sail slowly to and fro around home, rising and sinking a little.
+priv fn Foe.glide(mut f: Foe) {
+    if f.x > f.home_x + 80.0 { f.face = -1.0 }
+    if f.x < f.home_x - 80.0 { f.face = 1.0 }
+    f.vx = toward(f.vx, f.face * 0.6, 0.03)
+    let beat = (f.clock % 160).to_f32() / 80.0 - 1.0
+    let goal = f.home_y + (distance(beat) - 0.5) * 22.0
+    f.vy = toward(f.vy, std.num.clamp((goal - f.y) * 0.05, -0.9, 0.9), 0.06)
+    f.x += f.vx
+    f.y += f.vy
+}
+
+/// Potter about, then curl up and roll at the player, turning at walls and edges.
+priv fn Foe.tumble(mut f: Foe, w: World, px: f32, py: f32) {
+    let (wide, high) = f.size()
+    let mid = f.x + wide * 0.5
+    let near = distance(px - mid) < 130.0 && distance(py - f.y - high * 0.5) < 26.0
+    match f.state {
+        WIND_UP => {
+            f.vx = 0.0
+            if f.clock > 24 { f.enter(RUSH) }
+        }
+        RUSH => {
+            if f.at_edge(w) { f.face = -f.face }
+            f.vx = f.face * 2.5
+            if f.clock > 130 { f.enter(STUNNED) }
+        }
+        STUNNED => {
+            f.vx = 0.0
+            if f.clock > 60 {
+                f.enter(WANDER)
+                f.rest = 50
+            }
+        }
+        _ => {
+            if f.at_edge(w) { f.face = -f.face }
+            f.vx = f.face * 0.4
+            if near && f.rest == 0 {
+                f.face = sign(px - mid)
+                f.enter(WIND_UP)
+            }
+        }
+    }
+    if !w.blocked(f.x + f.vx, f.y, wide, high, false) { f.x += f.vx }
+}
+
+// ── The Stoker ─────────────────────────────────────────────────────────────
+
+/// How far its fire reaches, and how high.
+pub const BREATH_LONG: f32 = 86.0
+pub const BREATH_HIGH: f32 = 24.0
+
+/// The box its fire fills, as x, y, width and height, or nothing if it is not blowing.
+pub fn Foe.breath(f: Foe) -> Option<(f32, f32, f32, f32)> {
+    if f.kind != STOKER || f.state != LEAP || f.clock < 5 { return .None }
+    let (wide, high) = f.size()
+    let long = std.num.min(f.clock.to_f32() * 6.0, BREATH_LONG)
+    let x = if f.face > 0.0 { f.x + wide - 4.0 } else { f.x + 4.0 - long }
+    .Some((x, f.y + high - BREATH_HIGH, long, BREATH_HIGH))
+}
+
+priv fn Foe.stoke(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, mut events: Vec<Event>, mut rng: u64) {
+    let (wide, high) = f.size()
+    let mid = f.x + wide * 0.5
+    let angry = f.hp <= STOKER_HALF
+    f.vx = 0.0
+    match f.state {
+        WANDER => {
+            f.face = sign(px - mid)
+            if f.clock > (if angry { 30 } else { 50 }) {
+                let roll = random(mut rng) % 100
+                let close = distance(px - mid) < 110.0
+                if roll < 42 {
+                    f.enter(WIND_UP)
+                    f.left = if angry { 2 } else { 1 }
+                } else if close && roll < 76 {
+                    f.enter(CROUCH)
+                } else {
+                    f.enter(VOLLEY)
+                }
+                events.push(Event { what: WARNED, x: mid, y: f.y, value: f.state.to_u32() })
+            }
+        }
+        WIND_UP => {
+            f.face = sign(px - mid)
+            if f.clock > (if angry { 28 } else { 36 }) { f.enter(RUSH) }
+        }
+        RUSH => f.vx = f.face * (if angry { 3.9 } else { 3.3 })
+        CROUCH => if f.clock > (if angry { 34 } else { 44 }) { f.enter(LEAP) }
+        LEAP => if f.clock > 36 { f.enter(RECOVER) }
+        VOLLEY => {
+            f.face = sign(px - mid)
+            let again = angry && f.clock == 46
+            if f.clock == 26 || again {
+                for i in 0..4i64 {
+                    // Up and over: the four come down around the player.
+                    shots.push(Shot {
+                        x: mid - SHOT_SIZE * 0.5,
+                        y: f.y,
+                        vx: std.num.clamp((px - mid) / 62.0, -3.0, 3.0) + (i.to_f32() - 1.5) * 0.62 + if again { 0.3 } else { 0.0 },
+                        vy: -4.6 - (i % 2).to_f32() * 0.5,
+                        wave: false,
+                        drop: 0.15,
+                        life: 200,
+                    })
+                }
+                events.push(Event { what: FIRED, x: mid, y: f.y, value: 1 })
+            }
+            if f.clock > (if angry { 70 } else { 56 }) { f.enter(WANDER) }
+        }
+        STUNNED => if f.clock > 70 { f.enter(WANDER) }
+        RECOVER => if f.clock > 30 { f.enter(WANDER) }
+        _ => {}
+    }
+    if !w.blocked(f.x + f.vx, f.y, wide, high, false) {
+        f.x += f.vx
+        return
+    }
+    if f.state != RUSH { return }
+    events.push(Event { what: SLAMMED, x: mid + f.face * wide * 0.5, y: f.y + high * 0.6, value: 1 })
+    if f.left > 0 {
+        f.left -= 1
+        f.face = -f.face
+    } else {
+        f.enter(STUNNED)
     }
 }
 
@@ -316,8 +465,8 @@ priv fn Foe.guard(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, 
             if f.state == LEAP {
                 f.enter(RECOVER)
                 let floor = f.y + high - 12.0
-                shots.push(Shot { x: mid - 8.0, y: floor, vx: -2.7, vy: 0.0, wave: true, life: 120 })
-                shots.push(Shot { x: mid, y: floor, vx: 2.7, vy: 0.0, wave: true, life: 120 })
+                shots.push(Shot { x: mid - 8.0, y: floor, vx: -2.7, vy: 0.0, wave: true, drop: 0.0, life: 120 })
+                shots.push(Shot { x: mid, y: floor, vx: 2.7, vy: 0.0, wave: true, drop: 0.0, life: 120 })
                 if angry { for i in 0..3i64 { fire(mut shots, mid, f.y, mid, f.y - 50.0, (i - 1).to_f32() * 0.7, 2.0) } }
                 events.push(Event { what: SLAMMED, x: mid, y: f.y + high, value: 0 })
             }

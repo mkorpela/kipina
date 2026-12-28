@@ -30,6 +30,13 @@ pub const ENTERED: u8 = 22
 pub const BOUNCED: u8 = 23
 pub const WARNED: u8 = 24
 pub const DAWN: u8 = 25
+/// A moth was patted, and a curled-up tumbler was batted away.
+pub const FLUFFED: u8 = 26
+pub const BATTED: u8 = 27
+pub const SIZZLED: u8 = 28
+/// The heat starts to rise in the chimney, and is outrun.
+pub const RUMBLED: u8 = 29
+pub const ESCAPED: u8 = 30
 
 @derive(Copy)
 pub struct Event {
@@ -44,6 +51,7 @@ const STURDY_HP: u8 = 7
 const CHARGE_MAX: u8 = 9
 const MEND_COST: u8 = 3
 const MEND_FRAMES: u8 = 42
+const FRAGILE_FRAMES: u8 = 22
 const STRIKE_FRAMES: u8 = 13
 /// The claws are out while the strike timer is above this.
 const STRIKE_ENDS: u8 = 5
@@ -97,6 +105,9 @@ pub struct Game {
     fighting: bool
     freed: bool
     done: bool
+    /// How high the heat has risen in the chimney, or 0.0 when there is none.
+    heat: f32
+    escaped: bool
     rng: u64
 }
 
@@ -116,7 +127,7 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
     let pods: Vec<Mark> = []
     for m in world.marks {
         match m.what {
-            '1' | '2' | '3' | '*' | '+' => finds.push(m),
+            '1' | '2' | '3' | '4' | '5' | '6' | '*' | '+' | 'L' => finds.push(m),
             'S' => pods.push(m),
             _ => {}
         }
@@ -157,6 +168,8 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
         fighting: false,
         freed: false,
         done: false,
+        heat: 0.0,
+        escaped: false,
         rng: seed | 1,
     }
     g.wake()
@@ -186,8 +199,8 @@ priv fn Game.restock(mut g: Game, except: u64) {
         if Foe.from_mark(m) is .Some(fresh) {
             let f = fresh
             if room_at(f.home_x, f.home_y) == except { continue }
-            if f.kind == WARDEN && g.freed {
-                // It stays where it knelt down, waiting for the spark.
+            if (f.kind == WARDEN && g.freed) || (f.kind == STOKER && g.world.warm) {
+                // It stays where it sat down.
                 f.state = KNEEL
                 f.hp = 1
             }
@@ -218,6 +231,7 @@ pub fn Game.wake(mut g: Game) {
     g.shots.clear()
     g.fighting = false
     g.world.shut = false
+    g.heat = 0.0
     g.resting = true
     g.restock(999)
     let (x, y) = g.middle()
@@ -282,6 +296,7 @@ pub fn Game.tick(mut g: Game, input: u32) {
     g.pick_up()
     g.rest()
     g.change_room()
+    g.raise_heat()
     g.aim_camera(0.12)
 }
 
@@ -289,7 +304,7 @@ priv fn Game.move_body(mut g: Game, input: u32) {
     let still = input & MEND != 0 && g.body.grounded && g.charge >= MEND_COST && g.hp < g.max_hp() && g.strike == 0
     if still {
         g.mending += 1
-        if g.mending >= MEND_FRAMES {
+        if g.mending >= (if g.abilities & FRAGILE != 0 { FRAGILE_FRAMES } else { MEND_FRAMES }) {
             g.mending = 0
             g.hp += 1
             g.charge -= MEND_COST
@@ -323,7 +338,8 @@ priv fn Game.remember_safe_ground(mut g: Game) {
     let row = cell(g.body.y + BODY_H + 2.0)
     for col in cell(g.body.x) - 1..cell(g.body.x + BODY_W) + 2 {
         let tile = g.world.tile(col, row)
-        if tile != HULL && tile != SLICK { return }
+        // With the heat coming up, any foothold will do.
+        if tile != HULL && tile != SLICK && !(tile == LEDGE && g.heat > 0.0) { return }
     }
     g.safe_x = g.body.x
     g.safe_y = g.body.y
@@ -352,30 +368,43 @@ priv fn Game.swing_claws(mut g: Game, input: u32) {
         if !overlap(x, y, wide, high, f.x, f.y, fw, fh) { continue }
         landed = true
         f.swing = g.swing
-        f.hp -= 1
-        f.hurt = 12
         let at_x = f.x + fw * 0.5
         let at_y = f.y + fh * 0.5
+        if f.kind == MOTH || (f.kind == TUMBLER && f.state == RUSH && g.aim != BELOW) {
+            // Moths only mind a little. A rolling tumbler is all armour, but can be sent back.
+            if f.kind == MOTH {
+                f.hurt = 30
+                f.vy = if g.aim == BELOW { 1.8 } else { -1.2 }
+            } else {
+                f.face = g.body.face
+                g.freeze = 3
+            }
+            g.events.push(Event { what: if f.kind == MOTH { FLUFFED } else { BATTED }, x: at_x, y: at_y, value: 0 })
+            g.foes[i] = f
+            continue
+        }
+        f.hp -= 1
+        f.hurt = 12
         if f.kind == WISP {
             f.vx = if g.aim == AHEAD { g.body.face * 2.6 } else { 0.0 }
             f.vy = if g.aim == ABOVE { -2.4 } else if g.aim == BELOW { 2.4 } else { -0.6 }
         }
-        if f.kind == WARDEN && f.hp == WARDEN_HP / 2 { g.events.push(Event { what: ENRAGED, x: at_x, y: at_y, value: 0 }) }
+        if (f.kind == WARDEN && f.hp == WARDEN_HP / 2) || (f.kind == STOKER && f.hp == STOKER_HP / 2) { g.events.push(Event { what: ENRAGED, x: at_x, y: at_y, value: 0 }) }
         g.events.push(Event { what: STRUCK, x: at_x, y: at_y, value: f.kind.to_u32() })
         g.charge = std.num.min(g.charge + 1, CHARGE_MAX)
         g.freeze = 4
         if f.hp == 0 {
-            if f.kind == WARDEN {
+            if f.kind == WARDEN || f.kind == STOKER {
                 f.hp = 1
                 f.state = KNEEL
                 f.clock = 0
                 f.vx = 0.0
-                g.freed = true
+                if f.kind == WARDEN { g.freed = true } else { g.world.warm = true }
                 g.fighting = false
                 g.world.shut = false
                 g.freeze = 40
                 g.shots.clear()
-                g.events.push(Event { what: FREED, x: at_x, y: at_y, value: 0 })
+                g.events.push(Event { what: FREED, x: at_x, y: at_y, value: f.kind.to_u32() })
             } else {
                 g.freeze = 6
                 g.events.push(Event { what: BEAT, x: at_x, y: at_y, value: f.kind.to_u32() })
@@ -405,45 +434,85 @@ priv fn Game.swing_claws(mut g: Game, input: u32) {
 /// The box the claws sweep, as x, y, width and height.
 pub fn Game.reach(g: Game) -> (f32, f32, f32, f32) {
     let b = g.body
+    let more: f32 = if g.abilities & EXPRESS != 0 { 11.0 } else { 0.0 }
     match g.aim {
-        ABOVE => (b.x - 9.0, b.y - 25.0, 28.0, 28.0),
-        BELOW => (b.x - 9.0, b.y + BODY_H - 3.0, 28.0, 26.0),
-        _ => (if b.face > 0.0 { b.x + BODY_W - 3.0 } else { b.x + 3.0 - 30.0 }, b.y - 6.0, 30.0, 25.0),
+        ABOVE => (b.x - 9.0, b.y - 25.0 - more, 28.0, 28.0 + more),
+        BELOW => (b.x - 9.0, b.y + BODY_H - 3.0, 28.0, 26.0 + more),
+        _ => (if b.face > 0.0 { b.x + BODY_W - 3.0 } else { b.x + 3.0 - 30.0 - more }, b.y - 6.0, 30.0 + more, 25.0),
     }
 }
 
-priv fn Game.run_foes(mut g: Game) {
-    if !g.fighting && !g.freed && g.room == ARENA_ROOM {
-        let gate = (ROOMS[ARENA_ROOM].col * SCREEN_W).to_f32() * TILE
-        if g.body.x > gate + 5.0 * TILE {
-            g.fighting = true
-            g.world.shut = true
-            for i in 0..g.foes.len() {
-                if g.foes[i].kind == WARDEN {
-                    g.foes[i].state = WANDER
-                    g.foes[i].clock = 0
-                }
-            }
-            g.say(FIGHT, 0)
+/// Start the fight once the player is well inside a room whose guardian is still on guard.
+priv fn Game.meet_guardian(mut g: Game) {
+    let kind = if g.room == ARENA_ROOM && !g.freed { WARDEN } else if g.room == FURNACE_ROOM && !g.world.warm { STOKER } else { return }
+    let gate = (ROOMS[g.room].col * SCREEN_W).to_f32() * TILE
+    if g.fighting || g.body.x < gate + 5.0 * TILE { return }
+    g.fighting = true
+    g.world.shut = true
+    for i in 0..g.foes.len() {
+        if g.foes[i].kind == kind {
+            g.foes[i].state = WANDER
+            g.foes[i].clock = 0
         }
     }
+    g.say(FIGHT, kind.to_u32())
+}
+
+priv fn Game.run_foes(mut g: Game) {
+    g.meet_guardian()
     let (px, py) = g.middle()
     for i in 0..g.foes.len() {
         let f = g.foes[i]
         if f.hp == 0 || room_at(f.home_x, f.home_y) != g.room { continue }
         f.step(g.world, px, py, mut g.shots, mut g.events, mut g.rng)
+        if f.kind == STOKER && f.state == CROUCH && f.clock > 10 && g.body.dash == 0 {
+            // Its deep breath tugs at anybody in front of it.
+            let tug = if px < f.x { 0.8 } else { -0.8 }
+            if !g.world.blocked(g.body.x + tug, g.body.y, BODY_W, BODY_H, false) { g.body.x += tug }
+        }
         g.foes[i] = f
     }
+}
+
+/// The heat that chases the player up the chimney the first time.
+priv fn Game.raise_heat(mut g: Game) {
+    if g.room != CHIMNEY_ROOM || !g.world.warm || g.escaped {
+        if g.heat > 0.0 && g.room == OUTSIDE_ROOM {
+            g.escaped = true
+            g.body.vy = -5.0
+            g.body.spring = 40
+            g.say(ESCAPED, 0)
+        }
+        g.heat = 0.0
+        return
+    }
+    if g.dead > 0 || g.spiked > 0 { return }
+    if g.heat == 0.0 {
+        let r = ROOMS[CHIMNEY_ROOM]
+        g.heat = ((r.row + r.high) * SCREEN_H).to_f32() * TILE + 130.0
+        g.say(RUMBLED, 0)
+    }
+    // It never falls so far behind that it is forgotten.
+    g.heat = std.num.min(g.heat - if g.sturdy { 0.5 } else { 0.75 }, g.body.y + 210.0)
+    if g.body.y + BODY_H < g.heat + 4.0 { return }
+    g.say(SPIKED, 1)
+    g.hp -= 1
+    g.heat = std.num.max(g.heat, g.safe_y + 130.0)
+    if g.hp == 0 { g.die() } else { g.spiked = SPIKE_FRAMES }
 }
 
 priv fn Game.run_shots(mut g: Game) {
     for i in 0..g.shots.len() {
         let s = g.shots[i]
         if s.life == 0 { continue }
+        s.vy += s.drop
         s.x += s.vx
         s.y += s.vy
         s.life -= 1
-        if g.world.blocked(s.x + 2.0, s.y + 2.0, SHOT_SIZE - 4.0, SHOT_SIZE - 4.0, false) { s.life = 0 }
+        if g.world.blocked(s.x + 2.0, s.y + 2.0, SHOT_SIZE - 4.0, SHOT_SIZE - 4.0, false) {
+            s.life = 0
+            if s.drop > 0.0 { g.events.push(Event { what: SIZZLED, x: s.x + SHOT_SIZE * 0.5, y: s.y + SHOT_SIZE * 0.5, value: 0 }) }
+        }
         g.shots[i] = s
     }
     g.shots.retain { s => s.life > 0 }
@@ -455,7 +524,13 @@ priv fn Game.settle_contact(mut g: Game) {
     let x = g.body.x + 1.0
     let y = g.body.y + 2.0
     for f in g.foes {
-        if f.hp == 0 || f.state == KNEEL || f.state == WATCH { continue }
+        if f.hp == 0 || f.kind == MOTH || f.state == KNEEL || f.state == WATCH { continue }
+        if f.breath() is .Some(fire) {
+            if overlap(x, y, BODY_W - 2.0, BODY_H - 3.0, fire.0, fire.1, fire.2, fire.3) {
+                g.take_hit(f.x + 17.0)
+                return
+            }
+        }
         let (fw, fh) = f.size()
         if overlap(x, y, BODY_W - 2.0, BODY_H - 3.0, f.x + 2.0, f.y + 2.0, fw - 4.0, fh - 3.0) {
             g.take_hit(f.x + fw * 0.5)
@@ -498,6 +573,19 @@ priv fn Game.die(mut g: Game) {
 /// Middle of the tile a mark stands in.
 priv fn Mark.middle(m: Mark) -> (f32, f32) { (m.col.to_f32() * TILE + 8.0, m.row.to_f32() * TILE + 8.0) }
 
+/// The ability a find gives, as a bit, or 0.
+priv fn gift_of(what: u8) -> u32 {
+    match what {
+        '1' => CLAWS,
+        '2' => PHASE,
+        '3' => FLARE,
+        '4' => EXPRESS,
+        '5' => FRAGILE,
+        '6' => AIRMAIL,
+        _ => 0,
+    }
+}
+
 priv fn Game.pick_up(mut g: Game) {
     let (x, y) = g.middle()
     for i in 0..g.finds.len() {
@@ -507,19 +595,14 @@ priv fn Game.pick_up(mut g: Game) {
         let (mx, my) = m.middle()
         if distance(x - mx) > 13.0 || distance(y - my) > 14.0 { continue }
         g.taken |= bit
-        match m.what {
-            '1' => g.abilities |= CLAWS,
-            '2' => g.abilities |= PHASE,
-            '3' => g.abilities |= FLARE,
-            '+' => g.hp = g.max_hp(),
-            _ => {}
-        }
+        g.abilities |= gift_of(m.what)
+        if m.what == '+' { g.hp = g.max_hp() }
         g.events.push(Event { what: TOOK, x: mx, y: my, value: i.to_u32() })
     }
     // Reaching the freed Warden ends the game.
     if g.freed && !g.done {
         for f in g.foes {
-            if f.state == KNEEL && f.clock > 90 && distance(x - f.x - 20.0) < 34.0 && distance(y - f.y - 30.0) < 40.0 {
+            if f.kind == WARDEN && f.state == KNEEL && f.clock > 90 && distance(x - f.x - 20.0) < 34.0 && distance(y - f.y - 30.0) < 40.0 {
                 g.done = true
             }
         }
@@ -556,7 +639,7 @@ priv fn Game.change_room(mut g: Game) {
 
 // ── Saving ─────────────────────────────────────────────────────────────────
 
-pub const SAVE_VERSION: u32 = 1
+pub const SAVE_VERSION: u32 = 2
 pub const SAVE_LEN: u64 = 8
 
 pub fn Game.save(g: Game) -> [u32; 8] {
@@ -564,30 +647,55 @@ pub fn Game.save(g: Game) -> [u32; 8] {
     if g.sturdy { flags |= 1 }
     if g.freed { flags |= 2 }
     if g.done { flags |= 4 }
+    if g.world.warm { flags |= 8 }
+    if g.escaped { flags |= 16 }
     [SAVE_VERSION, g.abilities, g.taken, g.pod.to_u32(), g.seen, g.frames, g.deaths, flags]
 }
 
+/// Version 1 knew a smaller ship. These are its finds and pods in the order it numbered them, by
+/// the tile they stand in, so that its saves still work.
+const OLD_FINDS: [(u8, u64, u64); 14] = [
+    ('*', 65, 6), ('*', 34, 22), ('+', 55, 22), ('*', 109, 22), ('3', 147, 22), ('*', 15, 40), ('1', 4, 42),
+    ('*', 37, 39), ('2', 102, 42), ('+', 128, 39), ('+', 16, 57), ('*', 42, 56), ('*', 111, 58), ('*', 133, 59),
+]
+const OLD_PODS: [(u64, u64); 6] = [(83, 14), (85, 31), (123, 31), (64, 48), (35, 65), (123, 65)]
+
 /// Rebuild a game from a save, or answer nothing for one that makes no sense.
 pub fn Game.load(save: [u32], seed: u64) -> Option<Game> {
-    if save.len() < SAVE_LEN || save[0] != SAVE_VERSION { return .None }
+    if save.len() < SAVE_LEN || save[0] == 0 || save[0] > SAVE_VERSION { return .None }
     let g = Game.new(save[7] & 1 != 0, seed)
-    if save[2] >> g.finds.len().to_u32() != 0 { return .None }
-    g.taken = save[2]
+    if save[0] == 1 {
+        if save[2] >> OLD_FINDS.len().to_u32() != 0 { return .None }
+        for old in 0..OLD_FINDS.len() {
+            if save[2] & (1u32 << old.to_u32()) == 0 { continue }
+            let (what, col, row) = OLD_FINDS[old]
+            for i in 0..g.finds.len() {
+                let m = g.finds[i]
+                // The three moves are known by letter, since the flare has moved.
+                let same = m.what == what && ((m.col == col && m.row == row) || (what != '*' && what != '+'))
+                if same { g.taken |= 1u32 << i.to_u32() }
+            }
+        }
+        g.pod = 999
+        if save[3].to_u64() < OLD_PODS.len() {
+            let (col, row) = OLD_PODS[save[3].to_u64()]
+            for i in 0..g.pods.len() { if g.pods[i].col == col && g.pods[i].row == row { g.pod = i } }
+        }
+    } else {
+        if save[2] >> g.finds.len().to_u32() != 0 { return .None }
+        g.taken = save[2]
+        g.pod = save[3].to_u64()
+    }
     // Abilities follow from what was taken, so the two can never disagree.
     for i in 0..g.finds.len() {
-        if g.taken & (1u32 << i.to_u32()) == 0 { continue }
-        match g.finds[i].what {
-            '1' => g.abilities |= CLAWS,
-            '2' => g.abilities |= PHASE,
-            '3' => g.abilities |= FLARE,
-            _ => {}
-        }
+        if g.taken & (1u32 << i.to_u32()) != 0 { g.abilities |= gift_of(g.finds[i].what) }
     }
-    g.pod = save[3].to_u64()
-    g.seen = save[4] & 0x3ff
+    g.seen = save[4] & ((1u32 << ROOMS.len().to_u32()) - 1)
     g.frames = save[5]
     g.deaths = save[6]
     g.freed = save[7] & 2 != 0
+    g.world.warm = save[7] & 8 != 0
+    g.escaped = save[7] & 16 != 0
     g.wake()
     .Some(g)
 }
