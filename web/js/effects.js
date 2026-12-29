@@ -181,9 +181,10 @@ K.Effects = class {
     g.scale(pop, pop);
     g.beginPath();
     g.roundRect(-wide, -high, wide * 2, high * 2, size * 0.9);
-    g.moveTo(x - cx - 5, high - 1);
+    // The pointer goes round the same way as the box. The other way, the strip they share stays unfilled.
+    g.moveTo(x - cx + 6, high - 1);
     g.lineTo(x - cx + 1, high + 9);
-    g.lineTo(x - cx + 6, high - 1);
+    g.lineTo(x - cx - 5, high - 1);
     g.strokeStyle = K.INK;
     g.lineWidth = 2.6;
     g.stroke();

@@ -704,9 +704,10 @@
       const tip = Math.min(Math.max(m.x - cx, -wide + 9), wide - 9);
       g.beginPath();
       g.roundRect(-wide, -high, wide * 2, high * 2, 4);
-      g.moveTo(tip - 6, high - 1);
+      // The same way round as the box, see drawBubble.
+      g.moveTo(tip + 6, high - 1);
       g.lineTo(tip, high + 9);
-      g.lineTo(tip + 6, high - 1);
+      g.lineTo(tip - 6, high - 1);
       g.strokeStyle = K.INK;
       g.lineWidth = 3;
       g.stroke();
