@@ -11,6 +11,7 @@ const wide = Math.round((high * 16) / 9);
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 
 // Which run, from which step, for how many, and the words over it. `xray` turns that view on after so many steps.
+// `hold` stops the game at a step for so many pictures, so that the words can be read. Count on three words a second.
 const CLIPS = JSON.parse(readFileSync(new URL('./trailer.json', import.meta.url), 'utf8'));
 
 const { page, problems, close } = await open({ width: wide, height: high });
@@ -85,8 +86,8 @@ await page.evaluate(([wide, high]) => {
     g.fillStyle = '#ffd23f';
     g.fillText('Kipinä', 0, 0);
     g.restore();
-    clip.lines.forEach((l, i) => {
-      const t = Math.min(1, Math.max(0, (age - 14 - i * 22) / 12));
+    clip.lines.forEach(([from, l], i) => {
+      const t = Math.min(1, Math.max(0, (age - from) / 12));
       g.globalAlpha = t;
       g.fillStyle = '#fdf6e3';
       g.font = `700 ${52 * u}px "Comic Neue"`;
@@ -175,19 +176,22 @@ await page.evaluate(([wide, high]) => {
       const left = clip.steps - age - 1;
       if (clip.run) {
         if (clip.xray !== undefined) K.options.xray = age >= clip.xray;
-        a.playing = true;
-        a.step();
-        step++;
-        if (a.screen) a.close();
-        a.playing = false;
+        const [from, long] = clip.hold || [0, 0];
+        if (age < from || age >= from + long) {
+          a.playing = true;
+          a.step();
+          step++;
+          if (a.screen) a.close();
+          a.playing = false;
+        }
         a.painter.frame(a.was, a.now, 1);
         g.drawImage($('view'), 0, 0, wide, high);
       } else if (clip.hunt !== undefined) drawHunt(); else title(age, left, clip);
       const said = (clip.words || []).filter((w) => age >= w[0]).at(-1);
       // Above the guardian's name and strength, when there is one.
       if (said) words(said[1], age - said[0], left + 1, 70 * u, high - (clip.fight ? 190 : 90) * u);
+      // The video ends on its last words, because that is the picture most players stop on.
       if (!clip.open || age > 9) sweep(clip.open ? 99 : age, clip.close ? 99 : left);
-      if (clip.close && left < 40) { g.fillStyle = `rgba(8,10,18,${1 - left / 40})`; g.fillRect(0, 0, wide, high); }
       pictures.push(page.toDataURL('image/jpeg', 0.93).slice(23));
     }
     return pictures;
