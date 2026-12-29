@@ -89,6 +89,7 @@ node tools/play/preview.mjs                       # the picture shown when the l
 node tools/play/devices.mjs                       # phones, tablets, three controllers, saving
 node tools/play/music.mjs                         # which track plays where, looping, the first touch
 node tools/play/corners.mjs                       # endings seen twice, lost pictures and other corners
+node tools/play/slow.mjs                          # late pictures must not move or stretch any button
 node tools/play/monkey.mjs                        # random buttons from many saves
 ```
 
