@@ -1,0 +1,63 @@
+---
+name: blood-game-rules
+description: How to change the rules of this game, which are written in the Blood language (engine/*.blood) and compiled to WebAssembly. Use before editing any .blood file, adding a machine, room, move or event, running the engine tests, or rebuilding web/js/wasm.js.
+---
+
+# The rules, in Blood
+
+Everything that can happen is in `engine/`. The page never decides anything: it calls `kip_tick` sixty times
+a second and reads back a flat sheet of numbers and a list of events. So a rule changes in Blood first, with a
+test, and only then does the page learn to draw it.
+
+Blood is newer than most of what a model has read. Read the skill that ships with the compiler
+(`share/skill/SKILL.md` in its download) before writing any, and trust the compiler's messages: they name the
+line and usually the fix. This project uses Blood 0.0.26.
+
+## Things that cost us time
+
+- `let` can be changed. Parameters say `mut` or `move`, or they are borrowed.
+- `if x is .Some(f)` and `for f in g.foes` give a **copy**. Change `g.foes[i]`, or copy to a `let`, change that and
+  write it back: `let f = g.foes[i]` … `g.foes[i] = f`.
+- `priv` means private to the file. Tests are other files, so what they call must be `pub`. A `pub` that only tests
+  use is a lint finding (`unwired_export`): keep such helpers `priv` in the test file.
+- `Vec.remove` can fail and wants handling. `retain { f => … }` is simpler.
+- A list of floats needs its type on the first number: `[41.0f32, 45.0]`. Characters are `'a'`. Optional is `Option<T>`.
+- There is no formatter. `blood lint` must say 0 findings.
+- `blood test`, `blood lint` and `blood build` share a store and must **not** use it at the same moment. Run them in
+  turn, or give each a store of its own with `--db .blood-lint`.
+- Tests need `--release`. Pick some with `-k TEXT`.
+- Tests are built by the machine's own Clang, the web file by one that has `wasm-ld` for `wasm32`. If
+  `BLOOD_CC` or `BLOOD_WASM_LD` point at the second, unset them for tests only.
+- Do not use `--release` for the web file. Clang 23.1.6 breaks some loops at `-O2` and `-O3`; `tools/build.sh` asks
+  for `--opt z`.
+
+## The round for every change
+
+```sh
+blood test --release engine && blood lint
+sh tools/build.sh            # writes web/js/wasm.js
+sh tools/fresh.sh            # must say "wasm.js matches the engine"
+sh tools/play/all.sh         # the coded player still gets through every part (see the coded-player skill)
+```
+
+A new `.blood` file also goes into the list in `tools/fresh.sh`.
+
+## To add a machine
+
+1. `foes.blood`: a number, a size, a map letter, a `Foe.step` branch, and its moves as states with a visible warning.
+2. `skills.blood`: a row for its ordinary self and one for the night shift. No numbers of difficulty anywhere else.
+3. `game.blood`: what it leaves (`nuts_in`), and anything special about being hit.
+4. `screens.blood`: put its letter on the map, and in the legend at the top.
+5. Page: `K.FOES` in `poses.js`, `foePose` and `drawFoes` in `draw.js`, its events in `main.js`.
+6. `duel.mjs` and `tune.mjs`: how a fight with it should go. Then search for its numbers (tune-difficulty skill).
+7. Tests for what makes it special, and for what must never happen (it stays off spikes, it cannot be farmed).
+
+## To add an event or a number for the page
+
+Events are numbers in `game.blood` and again in `K.EV` in `web/js/engine.js`. Numbers for the page go at the end of
+the head in `web.blood`, and by name at the same place in `K.HEAD`. Raise `HEAD` there and `K.HEAD_LEN` here together.
+
+## Saves
+
+Finds, lamps and stations are saved by their order on the map. A new find therefore gets a new letter that is counted
+last, so that old saves still mean the same thing. `kip_load` must go on accepting them.
