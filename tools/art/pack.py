@@ -28,12 +28,15 @@ SHEETS = {
     'foe-roller': (2, 2, 220, ['roll0', 'dizzy', 'ball1', 'ball2']),
     'foe-stoker': (3, 2, 400, ['stoker', 'stokeWind', 'stokeBall', 'stokeIn', 'stokeOut', 'stokeSit']),
     'npc-lokero': (2, 2, 330, ['lokero', 'lokeroHi', 'lokeroSort', 'lokeroYay']),
-    'props': (4, 2, 256, [None, None, 'claws', 'dashgem', 'flare', 'page', 'cell', 'lantern']),
+    'props': (4, 2, 256, [None, None, 'claws', 'dashgem', None, 'page', 'cell', 'lantern']),
     'props-2': (4, 2, 256, ['stamp4', 'stamp5', 'stamp6', 'envelope', 'coal', 'oldFox', 'oldFoxHi', 'grate']),
     'props-3': (4, 2, 230, [None, None, 'wreck', 'nut', 'mapItem', 'oil', 'coil2', 'nuts']),
     'props-4': (3, 2, 256, ['tape0', 'tape1', 'eye0', 'eye1', 'chart', 'crayon']),
     'props-5': (3, 2, 330, ['station0', 'station1', 'bed', 'wheel0', 'wheel1', 'can']),
     'props-6': (3, 2, 200, ['sticker0', 'sticker1', 'sticker2', 'sticker3', 'sticker4', 'sticker5']),
+    'props-7': (2, 2, 230, ['stamper', 'stamped', 'capsule', 'postmark']),
+    'props-8': (2, 2, 330, ['flare', None, None, None]),
+    'foe-doorman': (3, 2, 300, ['door1', None, 'doorWind', 'doorSlam', 'doorOpen', 'doorTurn']),
     'plants': (4, 4, 230, [f'plant{kind}{step}' for kind in range(4) for step in range(1, 5)]),
 }
 

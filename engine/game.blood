@@ -63,6 +63,11 @@ pub const VISITED: u8 = 46
 /// Sparks thrown (value: how many) and one that ends.
 pub const ZAPPED: u8 = 47
 pub const POPPED: u8 = 48
+/// A blow that did nothing (value: the kind of foe), and the great stamp coming down.
+pub const BLOCKED: u8 = 49
+pub const STAMPED: u8 = 50
+/// Enough lamps are lit for the ship to give something back (value: 1, 2 or 3).
+pub const BRIGHTER: u8 = 51
 
 @derive(Copy)
 pub struct Event {
@@ -92,6 +97,7 @@ const STRIKE_REST: u8 = 21
 const MERCY: u8 = 80
 const DEATH_FRAMES: u8 = 80
 const SPIKE_FRAMES: u8 = 26
+const LOOK_FRAMES: u8 = 28
 
 pub const AHEAD: u8 = 0
 pub const ABOVE: u8 = 1
@@ -134,6 +140,12 @@ pub struct Game {
     mending: u8
     /// One bit for each lamp that is lit.
     lamps: u32
+    /// What the lamps have earned so far: 1 the tube post, 2 one more bulb, 3 the northern lights.
+    bright: u8
+    /// One bit for each charging station used, which the tube post can go to.
+    stops: u32
+    /// Frames spent standing still and looking up or down.
+    look: u8
     seeds: u32
     beds: [Bed; 4]
     garden_done: bool
@@ -220,6 +232,9 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
         rub: 0.0,
         mending: 0,
         lamps: 0,
+        bright: 0,
+        stops: 0,
+        look: 0,
         seeds: 0,
         beds: [Bed { stage: 0, wet: 0, picked: false }; 4],
         garden_done: false,
@@ -268,6 +283,7 @@ pub fn Game.max_hp(g: Game) -> u8 {
     }
     if g.abilities & SPARE != 0 { max += 1 }
     if g.abilities & ROSE != 0 { max += 1 }
+    if g.bright >= 2 { max += 1 }
     max
 }
 
@@ -302,6 +318,7 @@ pub fn Game.wake(mut g: Game) {
     let at = Mark { what: 'P', col: 1, row: 1 }
     if g.pod < g.pods.len() {
         at = g.pods[g.pod]
+        g.stops |= 1u32 << g.pod.to_u32()
     } else {
         for m in g.world.marks { if m.what == 'P' { at = m } }
     }
@@ -340,7 +357,12 @@ priv fn Game.aim_camera(mut g: Game, ease: f32) {
     let bottom = top + (r.high * SCREEN_H).to_f32() * TILE
     let (x, y) = g.middle()
     let goal_x = std.num.clamp(x + g.body.face * 22.0 - VIEW_W * 0.5, left, right - VIEW_W)
-    let goal_y = std.num.clamp(y - 14.0 - VIEW_H * 0.5, top, bottom - VIEW_H)
+    // Look up or down after standing still for a moment, and further down in a long fall.
+    let still = g.body.grounded && distance(g.body.vx) < 0.3 && g.strike == 0
+    let way: f32 = if g.body.held & (UP | DOWN) == UP { -1.0 } else if g.body.held & (UP | DOWN) == DOWN { 1.0 } else { 0.0 }
+    g.look = if still && way != 0.0 { std.num.min(g.look + 1, LOOK_FRAMES) } else { 0 }
+    let more: f32 = if g.look == LOOK_FRAMES { way * 72.0 } else if g.body.vy > 4.8 { 40.0 } else { 0.0 }
+    let goal_y = std.num.clamp(y - 14.0 + more - VIEW_H * 0.5, top, bottom - VIEW_H)
     g.cam_x += (goal_x - g.cam_x) * ease
     g.cam_y += (goal_y - g.cam_y) * ease
 }
@@ -455,12 +477,15 @@ priv fn Game.swing_claws(mut g: Game, input: u32) {
 
     let (x, y, wide, high) = g.reach()
     let landed = false
+    let shoved = false
+    let (px, _) = g.middle()
     for i in 0..g.foes.len() {
         let f = g.foes[i]
         if f.hp == 0 || f.swing == g.swing || f.state == KNEEL || f.state == WATCH { continue }
         let (fw, fh) = f.size()
         if !overlap(x, y, wide, high, f.x, f.y, fw, fh) { continue }
         landed = true
+        if f.shielded(px) && g.aim != BELOW { shoved = true }
         g.hit_foe(i, g.swing, 1, false)
     }
     for i in 0..g.shots.len() {
@@ -478,7 +503,8 @@ priv fn Game.swing_claws(mut g: Game, input: u32) {
         g.body.flare_ready = true
         g.say(BOUNCED, 0)
     } else if g.aim == AHEAD {
-        g.body.vx = -g.body.face * 1.8
+        g.body.vx = -g.body.face * if shoved { 3.0 } else { 1.8 }
+        if shoved { g.body.lock = 7 }
     }
 }
 
@@ -490,6 +516,13 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
     f.swing = swing
     let at_x = f.x + fw * 0.5
     let at_y = f.y + fh * 0.5
+    let (px, _) = g.middle()
+    if f.kind == STAMPER || (f.shielded(px) && (g.aim != BELOW || spark)) {
+        g.freeze = 3
+        g.events.push(Event { what: BLOCKED, x: at_x + if f.kind == DOORMAN { f.face * 10.0 } else { 0.0 }, y: at_y, value: f.kind.to_u32() })
+        g.foes[i] = f
+        return
+    }
     if f.kind == MOTH || (f.kind == TUMBLER && f.state == RUSH && (g.aim != BELOW || spark)) {
         // Moths only mind a little. A rolling tumbler is all armour, but can be sent back.
         if f.kind == MOTH {
@@ -530,7 +563,7 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
             g.events.push(Event { what: FREED, x: at_x, y: at_y, value: f.kind.to_u32() })
         } else {
             g.freeze = 6
-            g.nuts += match f.kind { WISP => 2, CRAWLER => 3, SENTRY => 4, _ => 5 }
+            g.nuts += nuts_in(f.kind)
             g.events.push(Event { what: BEAT, x: at_x, y: at_y, value: f.kind.to_u32() })
         }
     }
@@ -665,7 +698,27 @@ priv fn Game.run_foes(mut g: Game) {
             if !g.world.blocked(g.body.x + tug, g.body.y, BODY_W, BODY_H, false) { g.body.x += tug }
         }
         g.foes[i] = f
+        if f.kind == STAMPER && f.state == RUSH { g.stamp_out(f) }
     }
+}
+
+/// Whatever ordinary machine is under the great stamp is done for, and leaves its nuts.
+priv fn Game.stamp_out(mut g: Game, press: Foe) {
+    let (wide, high) = press.size()
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.hp == 0 || f.kind == STAMPER || f.kind == MOTH || f.kind == WARDEN || f.kind == STOKER { continue }
+        let (fw, fh) = f.size()
+        if !overlap(press.x, press.y, wide, high, f.x, f.y, fw, fh) { continue }
+        g.foes[i].hp = 0
+        g.nuts += nuts_in(f.kind)
+        g.events.push(Event { what: BEAT, x: f.x + fw * 0.5, y: f.y + fh * 0.5, value: f.kind.to_u32() })
+    }
+}
+
+/// The brass nuts a machine leaves behind.
+priv fn nuts_in(kind: u8) -> u32 {
+    match kind { WISP => 2, CRAWLER => 3, SENTRY => 4, _ => 5 }
 }
 
 /// The heat that chases the player up the chimney the first time.
@@ -727,7 +780,7 @@ priv fn Game.settle_contact(mut g: Game) {
     let x = g.body.x + 1.0
     let y = g.body.y + 2.0
     for f in g.foes {
-        if f.hp == 0 || f.kind == MOTH || f.state == KNEEL || f.state == WATCH { continue }
+        if f.hp == 0 || f.kind == MOTH || f.state == KNEEL || f.state == WATCH || (f.kind == STAMPER && f.state != RUSH) { continue }
         if f.breath() is .Some(fire) {
             if overlap(x, y, BODY_W - 2.0, BODY_H - 3.0, fire.0, fire.1, fire.2, fire.3) {
                 g.take_hit(f.x + 17.0)
@@ -840,11 +893,20 @@ priv fn Game.rest(mut g: Game) {
         if distance(x - mx) > 12.0 || !g.body.grounded || g.resting { continue }
         g.resting = true
         g.pod = i
+        g.stops |= 1u32 << i.to_u32()
         g.hp = g.max_hp()
         g.restock(g.room)
         g.say(RESTED, i.to_u32())
     }
     if !close { g.resting = false }
+}
+
+/// Go by tube post to another charging station that has been used, from the one stood at.
+pub fn Game.send(mut g: Game, to: u64) -> bool {
+    if g.bright == 0 || !g.resting || !g.body.grounded || g.dead > 0 || g.fighting || to >= g.pods.len() || g.stops & (1u32 << to.to_u32()) == 0 { return false }
+    g.pod = to
+    g.wake()
+    true
 }
 
 priv fn Game.change_room(mut g: Game) {
@@ -862,12 +924,12 @@ priv fn Game.change_room(mut g: Game) {
 // ── Saving ─────────────────────────────────────────────────────────────────
 
 pub const SAVE_VERSION: u32 = 2
-pub const SAVE_LEN: u64 = 14
+pub const SAVE_LEN: u64 = 15
 const OLD_SAVE_LEN: u64 = 8
 /// Abilities that no find explains: bought, won or grown.
 const EARNED: u32 = CHART | FAST | THRIFTY | SPARE | STICKERS | ROSE | LIVELY
 
-pub fn Game.save(g: Game) -> [u32; 14] {
+pub fn Game.save(g: Game) -> [u32; 15] {
     let flags: u32 = 0
     if g.sturdy { flags |= 1 }
     if g.freed { flags |= 2 }
@@ -875,8 +937,9 @@ pub fn Game.save(g: Game) -> [u32; 14] {
     if g.world.warm { flags |= 8 }
     if g.escaped { flags |= 16 }
     if g.garden_done { flags |= 32 }
+    flags |= g.bright.to_u32() << 6
     [SAVE_VERSION, g.abilities, g.taken, g.pod.to_u32(), g.seen, g.frames, g.deaths, flags, g.abilities & EARNED, g.nuts,
-        g.lamps, g.seeds, pack_beds(g.beds), g.round]
+        g.lamps, g.seeds, pack_beds(g.beds), g.round, g.stops]
 }
 
 /// Version 1 knew a smaller ship. These are its finds and pods in the order it numbered them, by
@@ -919,6 +982,8 @@ pub fn Game.load(save: [u32], seed: u64) -> Option<Game> {
         g.seeds = std.num.min(save[11], 4)
         g.beds = unpack_beds(save[12])
         g.round = save[13]
+        g.stops = save[14] & ((1u32 << g.pods.len().to_u32()) - 1)
+        g.bright = ((save[7] >> 6) & 3).to_u8()
     }
     // Abilities follow from what was taken, so the two can never disagree.
     for i in 0..g.finds.len() {

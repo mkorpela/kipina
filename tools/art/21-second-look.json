@@ -1,0 +1,15 @@
+{
+ "style": "Style: match the reference image's modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "props-8",
+   "prompt": "Sheet of exactly 4 separate game props in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, all seen straight from the side, on a perfectly flat pure green #00FF00 background with no floor, no shadow. 1 a ship's signal flare: a stubby brick-red cartridge with brass caps and a pull ring, standing upright and tilted slightly to the right, a bright fountain of white-hot and orange sparks shooting out of its top; 2 the same signal flare cartridge, closed and cold, not lit; 3 a small round brass bell-shaped pneumatic-post hatch with a round glass door and a handle, closed; 4 the same hatch, open, warm light inside.",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "props",
+    "props-3"
+   ]
+  }
+ ]
+}

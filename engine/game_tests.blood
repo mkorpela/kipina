@@ -869,3 +869,164 @@ test "a guardian's lamps mend once and go out" {
     assert g.hold(0, 200, MENDED) == 1
     assert g.hp == 2 && g.lamps == 0
 }
+
+/// A bare floor to try moves on: the Crash Bay, whose floor is row 65.
+test "a jump that clips a corner slips past it" {
+    let g = fresh()
+    // The ledge-free corner at the bottom of the shaft down from the Greenhouse, columns 3 to 5.
+    let b = Body.new(6.0 * TILE - BODY_W + 4.0, 62.0 * TILE)
+    b.vy = -5.0
+    b.held = JUMP
+    for _ in 0..16 { let _ = b.step(g.world, JUMP, 0) }
+    assert b.y < 60.0 * TILE && b.x <= 6.0 * TILE - BODY_W
+}
+
+test "a jump just after letting go of a wall still kicks off it" {
+    let g = fresh()
+    let b = Body.new(3.0 * TILE, 55.0 * TILE)
+    for _ in 0..10 { let _ = b.step(g.world, LEFT, CLAWS) }
+    assert b.sliding
+    for _ in 0..4 { let _ = b.step(g.world, RIGHT, CLAWS) }
+    assert b.wall == 0.0
+    assert b.step(g.world, RIGHT | JUMP, CLAWS) == .Kicked
+    assert b.vx > 2.0
+    // But only once.
+    let _ = b.step(g.world, RIGHT, CLAWS)
+    assert b.step(g.world, RIGHT | JUMP, CLAWS) != .Kicked
+}
+
+test "a dash pressed a little early still comes" {
+    let g = fresh()
+    g.abilities = PHASE
+    g.put(36, 65)
+    assert g.hold(DASH, 1, DASHED) == 1
+    let _ = g.hold(0, 18, DASHED)
+    assert g.hold(DASH, 1, DASHED) == 0
+    assert g.hold(0, 8, DASHED) == 1
+}
+
+test "standing still and holding up or down looks that way" {
+    let g = fresh()
+    g.put(66, 48)
+    let _ = g.hold(0, 60, 0)
+    let level = g.cam_y
+    let _ = g.hold(UP, 90, 0)
+    assert g.cam_y < level - 50.0
+    let _ = g.hold(0, 90, 0)
+    assert distance(g.cam_y - level) < 2.0
+}
+
+test "a doorman is hit from behind, from above or after a slam, and not through its door" {
+    let g = fresh()
+    g.put(38, 65)
+    g.only('d', 39, 65)
+    g.body.face = 1.0
+    g.foes[0].face = -1.0
+    assert g.hold(STRIKE, 2, BLOCKED) == 1
+    assert g.foes[0].hp == 4 && g.body.vx < -2.0
+    let _ = g.hold(0, 30, BLOCKED)
+    // Its back is turned.
+    g.put(38, 65)
+    g.foes[0].x = g.body.x + 16.0
+    g.foes[0].face = 1.0
+    g.foes[0].state = WANDER
+    assert g.hold(STRIKE, 2, STRUCK) == 1
+    let _ = g.hold(0, 30, BLOCKED)
+    // The door is still swinging after a slam.
+    g.put(38, 65)
+    g.foes[0].x = g.body.x + 18.0
+    g.foes[0].face = -1.0
+    g.foes[0].state = RECOVER
+    g.foes[0].clock = 0
+    g.mercy = 60
+    assert g.hold(STRIKE, 2, STRUCK) == 1
+    assert g.foes[0].hp == 2
+}
+
+test "a doorman comes at the player, slams its door and turns round slowly" {
+    let g = fresh()
+    g.put(36, 65)
+    g.only('d', 42, 65)
+    let states: u32 = 0
+    for _ in 0..500 {
+        g.mercy = 9
+        g.tick(0)
+        states |= 1u32 << g.foes[0].state.to_u32()
+    }
+    assert states & (1 << RUSH.to_u32()) != 0 && states & (1 << RECOVER.to_u32()) != 0
+    g.foes[0].state = WANDER
+    g.foes[0].face = 1.0
+    g.foes[0].left = 0
+    g.foes[0].rest = 90
+    g.foes[0].x = g.body.x + 30.0
+    g.mercy = 90
+    let _ = g.hold(0, 20, 0)
+    assert g.foes[0].face == 1.0
+    let _ = g.hold(0, 20, 0)
+    assert g.foes[0].face == -1.0
+}
+
+test "the great stamp warns, comes down, stamps machines too and cannot be broken" {
+    let g = fresh()
+    g.put(38, 65)
+    g.only('h', 38, 60)
+    if Foe.from_mark(Mark { what: 'c', col: 38, row: 65 }) is .Some(f) { g.foes.push(f) }
+    let warned = false
+    let stamped: u32 = 0
+    for _ in 0..90 {
+        // Hold the crawler still beneath it, and the player clear of it.
+        g.foes[1].x = g.foes[0].x + 3.0
+        g.mercy = 9
+        if g.foes[0].state == WIND_UP { warned = true; g.body.x = 44.0 * TILE }
+        g.tick(0)
+        for e in g.events { if e.what == STAMPED { stamped += 1 } }
+    }
+    assert warned && stamped == 1
+    assert g.foes[1].hp == 0 && g.nuts == 3 && g.hp == 4
+    let _ = g.hold(0, 120, 0)
+    assert g.foes[0].y == g.foes[0].home_y
+    // Under it while it falls is the only place it hurts.
+    g.put(38, 65)
+    assert g.hold(0, 60, HURT) == 1
+}
+
+test "every nine lamps the ship gives something back" {
+    let g = fresh()
+    let nth: u32 = 0
+    let gifts: u32 = 0
+    for m in g.world.marks {
+        if m.what != 'l' { continue }
+        g.put(m.col, m.row)
+        g.hp = g.max_hp()
+        g.charge = 9
+        gifts += g.hold(SPARK, 1, BRIGHTER)
+        nth += 1
+        assert g.bright.to_u32() == nth / 9
+        assert g.max_hp() == if nth >= 18 { 5 } else { 4 }
+        g.shots.clear()
+    }
+    assert nth == 27 && gifts == 3
+    let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
+    assert back.bright == 3 && back.max_hp() == 5
+}
+
+test "the tube post goes between charging stations that were used" {
+    let g = fresh()
+    let s = g.pods[0]
+    let t = g.pods[1]
+    g.put(t.col, t.row)
+    g.put(s.col, s.row)
+    assert g.resting && g.stops == 3
+    assert !g.send(1)
+    g.bright = 1
+    assert !g.send(2) && !g.send(99)
+    assert g.send(1)
+    let (x, _) = g.middle()
+    let (mx, _) = t.middle()
+    assert distance(x - mx) < 12.0 && g.pod == 1 && g.hp == g.max_hp()
+    // Not from just anywhere.
+    let _ = g.hold(RIGHT, 40, 0)
+    assert !g.send(0)
+    let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
+    assert back.stops == 3 && back.bright == 1
+}

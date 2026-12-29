@@ -48,6 +48,21 @@ for (const [name, room, col, row, more] of spots) {
   }, [room, col, row, more]);
   await shot(`r-${name}`);
 }
+// The newer machines in each pose, and the northern lights.
+if (!only || 'machines'.includes(only)) {
+  await page.evaluate(() => {
+    const a = K.app;
+    a.playing = false;
+    const r = K.RECTS[6];
+    const foe = (id, kind, x, y, state, clock, face = -1, vx = 0) => ({ id, kind, x, y, vx, vy: 0, face, hp: 3, state, clock, hurt: 0 });
+    const s = { ...a.now, room: 6, x: 1640, y: 482, grounded: 1, vx: 0, vy: 0, face: 1, bright: 3, camX: 1440 + 80, camY: 272 + 47, lamps: 0x7ffffff, abilities: 7, nuts: 57,
+      foes: [foe(0, 7, 1700, 472, 0, 30, -1, -0.5), foe(1, 7, 1745, 472, 1, 12), foe(2, 7, 1790, 472, 2, 5), foe(3, 7, 1840, 472, 3, 20), foe(4, 7, 1600, 472, 0, 9, -1), foe(5, 8, 1880, 468, 3, 3), foe(6, 8, 1720, 340, 1, 9)] };
+    a.painter.stampInk(1893, 482);
+    for (let i = 0; i < 60; i++) { s.x = 1580 + i; a.painter.step(s); }
+    a.painter.frame(s, s, 1);
+  });
+  await shot('r-machines');
+}
 // Screens that need something to show.
 await page.evaluate(() => {
   const a = K.app;
@@ -57,6 +72,21 @@ await page.evaluate(() => {
 });
 await wait(500); await shot('20-shop');
 await page.evaluate(() => K.app.map()); await wait(200); await shot('21-map');
+// A real trip by tube post, from a save with nine lamps lit.
+const trip = await page.evaluate(async () => {
+  const a = K.app;
+  a.goOn([2, 7, 0, 0, 511, 900, 0, 64, 0, 30, 511, 0, 0, 0, 0b10111]);
+  for (let i = 0; i < 90; i++) a.step();
+  a.map();
+  const b = [...document.querySelectorAll('#tubes button')];
+  b[1]?.focus();
+  await new Promise((r) => setTimeout(r, 150));
+  return b.map((x) => x.textContent);
+});
+console.log('tube post offers', trip.join(' | '));
+await shot('21-tubes');
+await page.click('#tubes button:nth-child(2)'); await wait(250); await shot('21-tube-ride');
+console.log('arrived in', await page.evaluate(() => `${K.ROOMS[K.app.now.room].name}, screen ${K.app.screen}`));
 await page.evaluate(() => K.app.log()); await wait(500); await shot('22-log');
 await page.evaluate(() => { K.app.close(); K.app.meetGuardian(true); }); await wait(900); await shot('23-stoker');
 console.log(problems.length ? problems.join('\n') : 'no console errors');

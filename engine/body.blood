@@ -71,6 +71,10 @@ const DRAFT_PULL: f32 = 0.6
 const COYOTE: u8 = 7
 const BUFFER: u8 = 7
 const KICK_LOCK: u8 = 6
+/// A dash pressed a little early waits this long for its turn.
+const DASH_BUFFER: u8 = 7
+/// How far a jump that clips a corner is nudged aside to get past it.
+const NUDGE: u64 = 5
 
 @derive(Copy)
 pub struct Body {
@@ -98,6 +102,10 @@ pub struct Body {
     dash_rest: u8
     dash_ready: bool
     flare_ready: bool
+    dash_wish: u8
+    /// Which wall was just let go of, and the frames for which a jump still kicks off it.
+    left_wall: f32
+    wall_grace: u8
 }
 
 /// What a step did, for sounds and drawing.
@@ -131,6 +139,9 @@ pub fn Body.new(x: f32, y: f32) -> Body {
         dash_rest: 0,
         dash_ready: false,
         flare_ready: false,
+        dash_wish: 0,
+        left_wall: 0.0,
+        wall_grace: 0,
     }
 }
 
@@ -157,7 +168,10 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
     b.sink = tick(b.sink)
     b.spring = tick(b.spring)
     b.dash_rest = tick(b.dash_rest)
+    b.dash_wish = tick(b.dash_wish)
+    b.wall_grace = tick(b.wall_grace)
     if pressed & JUMP != 0 { b.buffer = BUFFER }
+    if pressed & DASH != 0 { b.dash_wish = DASH_BUFFER }
 
     let steer: f32 = 0.0
     if input & RIGHT != 0 { steer += 1.0 }
@@ -165,9 +179,10 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
     let run = if abilities & FAST != 0 { FAST_RUN } else { RUN }
     let did: Move = .Nothing
 
-    if pressed & DASH != 0 && abilities & PHASE != 0 && b.dash_ready && b.dash_rest == 0 {
+    if b.dash_wish > 0 && abilities & PHASE != 0 && b.dash_ready && b.dash_rest == 0 {
         if steer != 0.0 { b.face = steer } else if b.sliding { b.face = -b.wall }
         b.dash = DASH_FRAMES
+        b.dash_wish = 0
         b.dash_rest = if abilities & AIRMAIL != 0 { AIRMAIL_REST } else { DASH_REST }
         b.dash_ready = false
         b.lock = 0
@@ -210,10 +225,12 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
                 b.buffer = 0
                 b.coyote = 0
                 did = .Jumped
-            } else if abilities & CLAWS != 0 && b.wall != 0.0 {
+            } else if abilities & CLAWS != 0 && (b.wall != 0.0 || b.wall_grace > 0) {
+                let wall = if b.wall != 0.0 { b.wall } else { b.left_wall }
                 b.vy = -WALL_JUMP
-                b.vx = -b.wall * WALL_KICK
-                b.face = -b.wall
+                b.vx = -wall * WALL_KICK
+                b.face = -wall
+                b.wall_grace = 0
                 b.lock = KICK_LOCK
                 b.buffer = 0
                 b.sliding = false
@@ -232,7 +249,12 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
     b.slide_x(w, phasing)
     b.slide_y(w, phasing)
     b.find_wall(w)
+    if b.wall != 0.0 && !b.grounded && did != .Kicked {
+        b.left_wall = b.wall
+        b.wall_grace = COYOTE
+    }
     if b.grounded {
+        b.wall_grace = 0
         b.coyote = COYOTE
         b.sliding = false
     }
@@ -275,6 +297,15 @@ priv fn Body.slide_y(mut b: Body, w: World, phasing: bool) {
     let next = b.y + b.vy
     if b.vy < 0.0 {
         if w.bars(b.x, next, BODY_W, BODY_H, phasing) {
+            for i in 1..=NUDGE {
+                let by = i.to_f32()
+                for aside in [by, -by] {
+                    if w.bars(b.x + aside, next, BODY_W, BODY_H, phasing) || w.bars(b.x + aside, b.y, BODY_W, BODY_H, phasing) { continue }
+                    b.x += aside
+                    b.y = next
+                    return
+                }
+            }
             b.y = (cell(next) + 1).to_f32() * TILE
             b.vy = 0.0
         } else {

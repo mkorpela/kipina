@@ -8,7 +8,7 @@ K.EV = {
   WOKE: 12, TOOK: 13, RESTED: 14, MENDED: 15, FIRED: 16, PARRIED: 17, FIGHT: 18, SLAMMED: 19, ENRAGED: 20, FREED: 21,
   ENTERED: 22, BOUNCED: 23, WARNED: 24, DAWN: 25, FLUFFED: 26, BATTED: 27, SIZZLED: 28, RUMBLED: 29, ESCAPED: 30, CLICKED: 31, LISTENED: 32,
   ECHOED: 33, LIT: 34, FIZZLED: 35, WENT_OUT: 36, PLANTED: 37, WATERED: 38, GREW: 39, PICKED: 40, GARDEN: 41, SPUN: 42, DROPPED_IN: 43,
-  OFFERED: 44, CHOSE: 45, VISITED: 46, ZAPPED: 47, POPPED: 48,
+  OFFERED: 44, CHOSE: 45, VISITED: 46, ZAPPED: 47, POPPED: 48, BLOCKED: 49, STAMPED: 50, BRIGHTER: 51,
 };
 K.TILE = { AIR: 0, HULL: 1, SLICK: 2, LEDGE: 3, SPIKES: 4, STATIC: 5, GATE: 6, DRAFT: 7, DOOR: 8, PLATE_A: 9, PLATE_B: 10, SHUTTER_A: 11, SHUTTER_B: 12, EYE: 13, SHUTTER_EYE: 14, FLAP: 15 };
 K.MAP_W = 180;
@@ -25,9 +25,9 @@ K.HEAD = ['x', 'y', 'vx', 'vy', 'face', 'grounded', 'sliding', 'dash', 'strike',
   'abilities', 'taken', 'room', 'seen', 'camX', 'camY', 'frames', 'deaths', 'dead', 'spiked', 'fighting', 'freed', 'done', 'freeze',
   'resting', 'foeCount', 'shotCount', 'eventCount', 'sturdy', 'dashReady', 'flareReady', 'pod', 'heat', 'warm', 'escaped', 'nuts',
   'openA', 'openB', 'lit', 'echo', 'echoAt', 'echoX', 'echoY', 'echoHow', 'taken2', 'lamps1', 'lamps2', 'near', 'nearNth', 'nearX', 'nearY', 'seeds',
-  'bed0', 'bed1', 'bed2', 'bed3', 'wave', 'round', 'layout', 'offer0', 'offer1', 'offer2'];
+  'bed0', 'bed1', 'bed2', 'bed3', 'wave', 'round', 'layout', 'offer0', 'offer1', 'offer2', 'bright', 'stops'];
 K.HEAD_LEN = 72;
-K.SAVE_LEN = 14;
+K.SAVE_LEN = 15;
 
 K.Engine = class {
   static async open() {
@@ -95,6 +95,9 @@ K.Engine = class {
   }
 
   tick(buttons) { this.e.kip_tick(this.game, buttons >>> 0); }
+
+  // By tube post to another charging station, by its number.
+  send(to) { return !!this.e.kip_send(this.game, to); }
 
   buy(item) { return !!this.e.kip_buy(this.game, item); }
 

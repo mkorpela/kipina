@@ -32,7 +32,7 @@ h1, h2 { margin: 0; line-height: 1; }
 .tall #stage { align-self: start; margin-top: var(--safe-t); }
 
 #caption {
-  position: absolute; left: 2.5%; top: 18%; max-width: 78%; padding: .35em .8em .45em;
+  position: absolute; left: 2.5%; top: 25%; max-width: 78%; padding: .35em .8em .45em;
   background: var(--lamp); color: var(--ink); border: 3px solid var(--ink); box-shadow: 4px 4px 0 var(--ink);
   rotate: -1.2deg; opacity: 0; pointer-events: none; font-size: clamp(14px, 1.7vw, 20px);
 }
@@ -54,6 +54,7 @@ h1, h2 { margin: 0; line-height: 1; }
 #tip.show { opacity: 1; translate: -50% 0; }
 .open #tip, .open #caption, .open #toast { visibility: hidden; }
 [data-device=touch] #tip { left: 58%; max-width: 40vw; }
+[data-device=touch] #caption { top: 30%; }
 #turn { display: none; }
 .tall:not(.open) #turn { display: block; position: fixed; left: 0; right: 0; top: calc(var(--safe-t) + 56.25vw + 118px); text-align: center; opacity: .65; }
 .tall #caption { top: auto; bottom: 5%; }
@@ -253,3 +254,11 @@ input[type=checkbox] { width: 26px; height: 26px; margin: 0; accent-color: var(-
   #caption.show { animation: caption 4.2s steps(1) !important; }
   #toast.show { animation: caption 3s steps(1) !important; }
 }
+
+/* ── The tube post, on the map ── */
+/* The map gives up some room for the buttons. */
+#map .sheet:has(#tubes:not([hidden])) #map-view { width: min(100%, calc((100dvh - 440px) * 2.086)); }
+#map-tubes { margin: .4em 0 .2em; font-weight: 700; }
+#tubes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: .5em; }
+#tubes[hidden] { display: none; }
+#tubes button { font-size: 15px; padding: .25em .8em; background: var(--lamp); }

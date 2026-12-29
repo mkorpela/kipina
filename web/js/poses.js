@@ -27,6 +27,8 @@ K.FOES = [
   { w: 26, h: 16, scale: 0.17, mid: true, names: ['moth1', 'moth2', 'moth3', 'mothOh'] },
   { w: 17, h: 16, scale: 0.115, names: ['roll0', 'dizzy'], round: ['ball1', 'ball2'] },
   { w: 34, h: 36, scale: 0.135, names: ['stoker', 'stokeWind', 'stokeIn', 'stokeOut', 'stokeSit'], round: ['stokeBall'] },
+  { w: 18, h: 24, scale: 0.118, at: { door1: [176, 285], doorWind: [165, 286], doorSlam: [190, 270], doorOpen: [141, 273], doorTurn: [150, 272] } },
+  { w: 26, h: 14, scale: 0.122, at: { stamper: [162, 191], stamped: [145, 192] } },
 ];
 // The Warden's eye in each drawing, for the glow.
 K.EYES = { guard: [304, 126], crouch: [331, 208], midair: [293, 156], slam: [359, 181], rush: [381, 137], kneel: [331, 182] };

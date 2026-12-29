@@ -88,13 +88,15 @@ K.STOKER = {
 };
 K.RUMBLE = 'Far below, somebody very helpful has lit the big one.';
 
-// What the ship makes of its lamps coming back, by how many are lit.
-K.LAMPS = {
-  1: 'Lamplight mends you. Far above, something heavy turns its head.',
-  9: 'Nine lamps. Somebody up there is counting them.',
-  18: 'Eighteen lamps. The ship looks almost awake.',
-  27: 'Every lamp on the ship is lit. The dark has nowhere left to sit.',
+K.FIRST_LAMP = 'Lamplight mends you. Far above, something heavy turns its head.';
+// What the ship gives back at nine, eighteen and twenty-seven lamps.
+K.BRIGHTER = {
+  1: 'Nine lamps, and the old tube post is humming again! At a charging station, open the map with {map} and travel by tube.',
+  2: 'Eighteen lamps. The ship looks almost awake, and it has found you one more bulb of health.',
+  3: 'Every lamp on the ship is lit. The dark has nowhere left to sit, and your tail has caught the northern lights.',
 };
+K.DOORMAN = ['NO ENTRY!', 'WE ARE CLOSED!', 'NOT TODAY!', 'STAFF ONLY!', 'DONK!'];
+K.INK_STAMPS = ['LATE', 'FRAGILE', 'OOPS', 'VOID', 'APPROVED', 'RETURN'];
 
 K.LOKERO = {
   first: 'A customer! Take a number, please. Forty-one? What a coincidence.',
@@ -141,11 +143,11 @@ K.SECRET = { art: 'end-letter', text: '"Dear Earth. Thank you for your letter. T
 K.SECRET_17 = '"Dear Earth. Thank you for your letters. The moths are very polite. We are keeping the foxes."';
 K.SECRET_HINT = 'The Warden is still missing {n} of its log. It would like them back.';
 
-K.CREDITS = 'Kipinä is Finnish for "spark", and Revontulet are the northern lights. The game runs on Blood, compiled to WebAssembly. Art and music were made with Gemini models.';
+K.CREDITS = 'Kipinä is Finnish for "spark". The Finnish word for the northern lights, revontulet, means "fox fires": in an old story a fox paints them on the sky with its tail. The game runs on Blood, compiled to WebAssembly. Art and music were made with Gemini models.';
 
 // How each thing that can be picked up looks: picture, height and the colour of its light.
 K.FINDS = {
-  1: { name: 'claws', high: 27, light: '255,150,70' }, 2: { name: 'dashgem', high: 28, light: '90,220,255' }, 3: { name: 'flare', high: 29, light: '255,190,70' },
+  1: { name: 'claws', high: 27, light: '255,150,70' }, 2: { name: 'dashgem', high: 28, light: '90,220,255' }, 3: { name: 'flare', high: 33, light: '255,190,70' },
   4: { name: 'stamp4', high: 25, light: '255,110,90' }, 5: { name: 'stamp5', high: 25, light: '255,215,110' }, 6: { name: 'stamp6', high: 25, light: '130,195,255' },
   '*': { name: 'page', high: 16, light: '255,240,200' }, '+': { name: 'cell', high: 17, light: '255,200,90' }, E: { name: 'chart', high: 17, light: '255,240,200' },
   M: { name: 'crayon', high: 18, light: '215,170,255' }, n: { name: 'nuts', high: 17, light: '255,210,110' }, s: { light: '170,225,110' },

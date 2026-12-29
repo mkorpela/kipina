@@ -1,0 +1,25 @@
+{
+ "style": "Style: match the reference image's modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "foe-doorman",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate drawings of the same creature, arranged in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, all at exactly the same scale, strict side view facing RIGHT. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no smoke, no sparks. Creature: THE DOORMAN, a stiff, self-important little brass robot in the shape of an old hotel porter: a narrow upright barrel body of tarnished brass and dark teal enamel with two rows of rivets like coat buttons, a small round pillbox cap, one round amber eye-lamp, thin springy legs with flat feet. It carries a heavy arched iron ship's door with a round porthole and hinges, almost as tall as itself, and holds it upright in front of its body like a shield, on its RIGHT side. Poses: 1 marching: the leg nearest to the viewer stretched far forward, the other leg far back, door upright in front; 2 marching, mid-step: both legs straight and close together, body a little higher, door upright in front, eye the same plain round amber lamp; 3 winding up: leaning far back with the door hugged close to its chest; 4 slamming: lunging to the right with the door thrust far out in front at arm's length; 5 helpless WITHOUT its shield: the door has fallen flat on the floor BEHIND it on the left side, both arms are empty and wave in the air, the whole front of its body is open and unprotected, knees knocking, the eye a spiral, cap crooked; 6 turning round: seen from the front, holding the door sideways, alarmed. In poses 1 to 4 the door covers its RIGHT side.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-crawler",
+    "foe-stoker"
+   ]
+  },
+  {
+   "name": "props-7",
+   "prompt": "Sheet of exactly 4 separate game props in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, all seen straight from the front, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow. 1 the head of a huge mechanical rubber stamp for a post office machine: a wide flat block, much wider than tall, dark iron and brass with a thick brick-red rubber sole along its whole bottom edge, a short stout piston joint on top in the middle, two small worried-looking rivets; 2 the same stamp head squashed flat by a hard landing, its red rubber sole bulging out on both sides; 3 a brass pneumatic-post capsule lying on its side, a fat cylinder with round glass window, leather bumper rings at both ends and a small fin; 4 a round brick-red ink postmark as if stamped on paper: two concentric rough rings with four wavy lines running out to the right, no writing, no letters, no numbers, flat red ink only.",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "props-3",
+    "props-5"
+   ]
+  }
+ ]
+}

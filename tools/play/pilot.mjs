@@ -431,7 +431,7 @@ export class Pilot {
 // How a person might fare: slow to react, and unable to see what comes. Tells the health left.
 const trial = (kind, abilities, sturdy) => ({
   human: true,
-  save: (at, has) => [2, 0, has(abilities), kind === 3 ? at(8) : at(10, 120), 0, 0, 0, (sturdy ? 1 : 0) | (kind === 3 ? 24 : 0), 0, 0, 0x7ffffff, 0, 0, 0],
+  save: (at, has) => [2, 0, has(abilities), kind === 3 ? at(8) : at(10, 120), 0, 0, 0, (sturdy ? 1 : 0) | (kind === 3 ? 24 : 0), 0, 0, 0x7ffffff, 0, 0, 0, 0],
   run(p) {
     const r = p.K.RECTS[kind === 3 ? 9 : 11];
     const tries = [];
@@ -465,24 +465,24 @@ const STAGES = {
       p.gather(index('3'));
     },
   },
-  chase: { save: (at, has) => [2, 0, has(7), at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0], run(p, { index }) { p.gather(index('6')); p.rest(p.e.stations.find((m) => p.inRoom(m, 13))); } },
-  ending: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0], run(p) { p.rest(p.e.stations.find((m) => p.inRoom(m, 8))); p.boss(3); p.finish(); } },
+  chase: { save: (at, has) => [2, 0, has(7), at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], run(p, { index }) { p.gather(index('6')); p.rest(p.e.stations.find((m) => p.inRoom(m, 13))); } },
+  ending: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.rest(p.e.stations.find((m) => p.inRoom(m, 8))); p.boss(3); p.finish(); } },
   // The way from the furnace to the bridge without the chimney.
-  climb: { save: (at, has) => [2, 0, has(7), at(4), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.e.finds[i].what === 's' && p.inRoom(p.e.finds[i], 2))); p.rest(p.e.stations.find((m) => p.inRoom(m, 8))); } },
+  climb: { save: (at, has) => [2, 0, has(7), at(4), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.e.finds[i].what === 's' && p.inRoom(p.e.finds[i], 2))); p.rest(p.e.stations.find((m) => p.inRoom(m, 8))); } },
   finds: { run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [0, 1, 2, 3].some((r) => p.inRoom(p.e.finds[i], r)))); } },
-  finds2: { save: (at, has) => [2, 0, has(1), at(4), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [4, 5].some((r) => p.inRoom(p.e.finds[i], r)))); } },
-  finds3: { save: (at, has) => [2, 0, has(3), at(6), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [6, 7, 8].some((r) => p.inRoom(p.e.finds[i], r)))); } },
-  finds4: { save: (at, has) => [2, 0, has(3), at(10), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 10))); } },
-  outside: { save: (at, has) => [2, 0, has(7), at(13), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 13))); } },
-  sorting: { save: (at, has) => [2, 0, has(1), at(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.sorting(); } },
-  hall: { save: (at, has) => [2, 0, has(3), at(8), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.hall(); p.hall(); p.hall(); } },
-  echoes: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0], run(p) { p.muistola(); } },
-  garden: { save: (at, has) => [2, 0, has(3), at(2, 0), 0, 0, 0, 0, 0, 200, 0, 4, 0, 0], run(p) { p.shop(); p.garden(); } },
-  lamps: { save: (at, has) => [2, 0, has(7), at(0), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0], run(p) { p.allLamps([0, 1, 3, 14]); } },
-  lamps2: { save: (at, has) => [2, 0, has(7), at(2), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0], run(p) { p.allLamps([2, 7, 15]); } },
-  lamps3: { save: (at, has) => [2, 0, has(7), at(6), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0], run(p) { p.allLamps([4, 5, 6]); } },
-  lamps4: { save: (at, has) => [2, 0, has(7), at(10), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0], run(p) { p.allLamps([10, 11, 12]); } },
-  lamps5: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 26, 128, 0, 0, 0, 0, 0], run(p) { p.allLamps([8, 9, 13]); } },
+  finds2: { save: (at, has) => [2, 0, has(1), at(4), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [4, 5].some((r) => p.inRoom(p.e.finds[i], r)))); } },
+  finds3: { save: (at, has) => [2, 0, has(3), at(6), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [6, 7, 8].some((r) => p.inRoom(p.e.finds[i], r)))); } },
+  finds4: { save: (at, has) => [2, 0, has(3), at(10), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 10))); } },
+  outside: { save: (at, has) => [2, 0, has(7), at(13), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 13))); } },
+  sorting: { save: (at, has) => [2, 0, has(1), at(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.sorting(); } },
+  hall: { save: (at, has) => [2, 0, has(3), at(8), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.hall(); p.hall(); p.hall(); } },
+  echoes: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.muistola(); } },
+  garden: { save: (at, has) => [2, 0, has(3), at(2, 0), 0, 0, 0, 0, 0, 200, 0, 4, 0, 0, 0], run(p) { p.shop(); p.garden(); } },
+  lamps: { save: (at, has) => [2, 0, has(7), at(0), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([0, 1, 3, 14]); } },
+  lamps2: { save: (at, has) => [2, 0, has(7), at(2), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([2, 7, 15]); } },
+  lamps3: { save: (at, has) => [2, 0, has(7), at(6), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([4, 5, 6]); } },
+  lamps4: { save: (at, has) => [2, 0, has(7), at(10), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([10, 11, 12]); } },
+  lamps5: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 26, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([8, 9, 13]); } },
 };
 
 async function main() {

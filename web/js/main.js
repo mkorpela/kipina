@@ -4,7 +4,7 @@
 const $ = (id) => document.getElementById(id);
 const pick = (list) => list[(Math.random() * list.length) | 0];
 
-K.options = { music: 0.75, effects: 0.8, shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, rumble: true };
+K.options = { music: 0.75, effects: 0.8, shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, rumble: true, clock: false };
 
 // What the player's browser remembers. Everything still works if it remembers nothing.
 K.memory = {
@@ -28,6 +28,7 @@ K.App = class {
     this.tips = new Set(K.memory.get('tips') || []);
     this.stepSide = 0;
     this.met = !!K.memory.get('met');
+    this.bosses = K.memory.get('bosses') || 0;   // one bit for each guardian met
     Object.assign(K.options, K.memory.get('options') || {});
     this.input.menuMode = () => !!this.screen;
     this.input.onMenu = (word) => this.menu(word);
@@ -120,7 +121,7 @@ K.App = class {
       case E.SWUNG: play('swing'); break;
       case E.STRUCK: {
         const warden = e.value === 3 || e.value === 6;
-        play(warden || e.value === 2 ? 'clang' : 'hit');
+        play(warden || e.value === 2 || e.value === 7 ? 'clang' : 'hit');
         fx.lines(e.x, e.y, 9, ['#fff7d0', '#ffd257'], 5.5);
         fx.shards(e.x, e.y, 3, warden ? ['#8f98a3', '#c9a24c'] : ['#5f9a97', '#c4683a']);
         fx.word(pick(['POW!', 'KLANG!', 'BONK!', 'KRAK!', 'TOK!', 'WHAP!']), e.x + (Math.random() - 0.5) * 18, e.y - 18, 13);
@@ -130,7 +131,7 @@ K.App = class {
       }
       case E.BEAT:
         play('beat');
-        fx.shards(e.x, e.y, 14, [['#5f9a97', '#c4683a', '#d9d2c4'], ['#8af0ff', '#54606b', '#ffffff'], ['#c08a35', '#4c6470', '#e9c46a'], null, null, ['#6a5a58', '#c4683a', '#8f98a3']][e.value] || ['#fff'], 3.2);
+        fx.shards(e.x, e.y, 14, [['#5f9a97', '#c4683a', '#d9d2c4'], ['#8af0ff', '#54606b', '#ffffff'], ['#c08a35', '#4c6470', '#e9c46a'], null, null, ['#6a5a58', '#c4683a', '#8f98a3'], null, ['#c9a24c', '#2f6f6c', '#8f98a3']][e.value] || ['#fff'], 3.2);
         fx.burst(e.x, e.y, 12, 2.6, ['#ffd257', '#ff8a3a', '#fff3c4'], 2.6);
         fx.ring(e.x, e.y, 34, '#fff3c4');
         fx.word(pick(['KA-BLAM!', 'KRUNCH!', 'POOF!', 'KA-CHUNK!', 'SPROING!']), e.x, e.y - 22, 18, '#fdfaf0', '#ff6a35');
@@ -202,7 +203,13 @@ K.App = class {
         play('gate');
         fx.bump(6);
         this.input.rumble(0.8, 0.4, 260);
-        this.soon(20, () => this.meetGuardian(e.value === 6));
+        // Its picture is shown the first time only, not on every new try.
+        if (this.bosses & (1 << e.value)) this.soon(16, () => this.guardianAgain(e.value === 6));
+        else {
+          this.bosses |= 1 << e.value;
+          K.memory.set('bosses', this.bosses);
+          this.soon(20, () => this.meetGuardian(e.value === 6));
+        }
         break;
       case E.SLAMMED:
         play('slam');
@@ -320,6 +327,29 @@ K.App = class {
       case E.VISITED: this.soon(4, () => this.shop()); break;
       case E.ZAPPED: play('zap'); break;
       case E.POPPED: fx.burst(e.x, e.y, 5, 1.6, ['#ffd257', '#fff3c4'], 1.5, 0, 14); break;
+      case E.BLOCKED:
+        play(e.value === 7 ? 'blocked' : 'bat');
+        fx.word(e.value === 7 ? pick(K.DOORMAN) : pick(['TOK!', 'DONK!']), e.x, e.y - 22, 14, '#e6eef2');
+        fx.lines(e.x, e.y, 8, ['#ffffff', '#c9d1d6'], 5);
+        fx.bump(2.4);
+        this.input.rumble(0.5, 0.2, 80);
+        break;
+      case E.STAMPED:
+        play('stamp');
+        p.stampInk(e.x, e.y);
+        fx.bump(5);
+        fx.word(pick(['KA-THUNK!', 'STOMP!', 'KER-CHUNK!']), e.x, e.y - 40, 17);
+        fx.puff(e.x, e.y, 10, 34, '#c9c0b0');
+        this.input.rumble(0.7, 0.2, 120);
+        break;
+      case E.BRIGHTER:
+        play('bright');
+        fx.ring(mid, s.y + 6, 90, '#ffe08a', 44);
+        fx.burst(mid, s.y, 30, 3, ['#ffe08a', '#8af0c4', '#ff9be0'], 2.4, -0.02, 70);
+        this.tipUntil = 0;
+        this.note(K.BRIGHTER[e.value], 520);
+        this.keep();
+        break;
       case E.DAWN: this.keep(); this.soon(12, () => this.ending(s)); break;
     }
   }
@@ -335,7 +365,7 @@ K.App = class {
     this.input.rumble(0.2, 0.6, 120);
     let n = 0;
     for (let i = 0; i < this.engine.lamps.length; i++) if (s.lamps & (1 << i)) n++;
-    if (K.LAMPS[n]) this.note(K.LAMPS[n], 300);
+    if (n === 1) this.note(K.FIRST_LAMP, 300);
     this.keep();
   }
 
@@ -393,6 +423,13 @@ K.App = class {
       : s.heat || (s.wave > 0 && s.wave < 4) ? 'chimney'
         : s.freed && s.room === 9 ? null : K.ROOMS[s.room].music;
     this.sound.play(t);
+  }
+
+  guardianAgain(stoker) {
+    if (!this.now.fighting) return;
+    this.sound.play(stoker ? 'stoker' : 'warden', 0.5);
+    this.sound.fxPlay('angry');
+    this.painter.fx.say((stoker ? K.STOKER : K.WARDEN).meet, stoker ? 'stoker' : 'warden', 80);
   }
 
   meetGuardian(stoker) {
@@ -479,6 +516,8 @@ K.App = class {
     this.engine.start(sturdy);
     this.met = false;
     K.memory.set('met', false);
+    this.bosses = 0;
+    K.memory.set('bosses', 0);
     this.begin();
   }
 
@@ -517,6 +556,7 @@ K.App = class {
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
     this.screen = id;
     this.pad.letGo();
+    this.sound.duck(this.playing && ['pause', 'map', 'log', 'how', 'options'].includes(id));
     document.body.classList.toggle('open', true);
     const first = $(id).querySelector('.first:not([hidden])') || $(id).querySelector('button:not([hidden])');
     first?.focus({ preventScroll: true });
@@ -525,6 +565,7 @@ K.App = class {
   close() {
     for (const el of document.querySelectorAll('.screen')) el.hidden = true;
     this.screen = null;
+    this.sound.duck(false);
     this.input.hush();
     document.body.classList.toggle('open', false);
     document.activeElement?.blur?.();
@@ -618,6 +659,22 @@ K.App = class {
 
   map() {
     const s = this.now;
+    // At a charging station the tube post goes to every other one that has been used.
+    const posts = s.bright && s.resting && s.grounded && !s.fighting ? this.engine.stations.map((_, i) => i).filter((i) => s.stops & (1 << i) && i !== s.pod) : [];
+    this.painter.mapPick = undefined;
+    const box0 = $('tubes');
+    box0.innerHTML = '';
+    box0.hidden = !posts.length;
+    const redraw = () => this.painter.drawMap($('map-view'), s);
+    for (const i of posts) {
+      const b = document.createElement('button');
+      b.textContent = this.stopName(i);
+      b.onfocus = b.onmouseenter = () => { this.painter.mapPick = i; redraw(); };
+      b.onblur = b.onmouseleave = () => { this.painter.mapPick = undefined; redraw(); };
+      b.onclick = () => this.send(i);
+      box0.append(b);
+    }
+    $('map-tubes').hidden = !posts.length;
     this.open('map');
     const c = $('map-view');
     const box = c.getBoundingClientRect();
@@ -627,7 +684,36 @@ K.App = class {
     this.painter.drawMap(c, s);
     $('map-goal').textContent = K.goal(s);
     const lamps = this.engine.lamps.filter((_, i) => s.lamps & (1 << i)).length;
-    $('map-count').textContent = `Lamps lit ${lamps} of ${this.engine.lamps.length}. Log pages ${this.pages(s)} of 8. A star marks something left behind.`;
+    const gift = s.bright < 3 ? ` At ${(s.bright + 1) * 9} the ship gives something back.` : '';
+    $('map-count').textContent = `Lamps lit ${lamps} of ${this.engine.lamps.length}.${gift} Log pages ${this.pages(s)} of 8. A star marks something left behind.`;
+  }
+
+  // What to call a charging station: its room, and which one if there are two.
+  stopName(i) {
+    const { stations } = this.engine;
+    const room = (m) => K.RECTS.findIndex((r) => m.col * 16 >= r.x && m.col * 16 < r.x + r.w && m.row * 16 >= r.y && m.row * 16 < r.y + r.h);
+    const at = stations[i];
+    const twin = stations.find((m) => m !== at && room(m) === room(at));
+    const which = !twin ? '' : twin.row !== at.row ? (at.row < twin.row ? ', top' : ', middle') : at.col < twin.col ? ', west' : ', east';
+    return K.ROOMS[room(at)].name + which;
+  }
+
+  // Off by tube post.
+  send(i) {
+    if (!this.engine.send(i)) return;
+    this.sound.fxPlay('tube');
+    this.now = { ...this.engine.read(), lookUp: false };
+    this.was = this.now;
+    this.close();
+    const { fx } = this.painter;
+    fx.clear();
+    fx.flash = 1;
+    fx.word('FWOOMP!', this.now.x + 5, this.now.y - 26, 22);
+    fx.puff(this.now.x + 5, this.now.y + 12, 14, 30, '#f1ece0');
+    fx.ring(this.now.x + 5, this.now.y + 4, 46, '#ffe08a', 26);
+    this.caption(this.now.room);
+    this.music(this.now);
+    this.keep();
   }
 
   // Lokero's shelf.
@@ -750,6 +836,7 @@ K.App = class {
     $('o-effects').value = K.options.effects * 100;
     $('o-shake').checked = K.options.shake > 0;
     $('o-rumble').checked = K.options.rumble;
+    $('o-clock').checked = K.options.clock;
     this.open('options');
   }
 
@@ -841,6 +928,7 @@ K.App = class {
     option('o-music', (e) => { K.options.music = e.value / 100; });
     option('o-effects', (e) => { K.options.effects = e.value / 100; this.sound.fxPlay('move'); });
     option('o-shake', (e) => { K.options.shake = e.checked ? 1 : 0; });
+    option('o-clock', (e) => { K.options.clock = e.checked; });
     option('o-rumble', (e) => { K.options.rumble = e.checked; this.input.rumble(0.6, 0.6, 150); });
   }
 

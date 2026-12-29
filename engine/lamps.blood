@@ -4,6 +4,8 @@ namespace kipina
 
 const CHARGE_MAX: u8 = 9
 const LAMP_COST: u8 = 3
+/// Every nine lamps the ship gives something back.
+const LAMPS_EACH: u8 = 9
 const THRIFTY_COST: u8 = 2
 /// How far to run for one more bit of static.
 const RUB: f32 = 260.0
@@ -52,6 +54,13 @@ pub fn Game.give_spark(mut g: Game) {
             g.lamps |= 1u32 << nth.to_u32()
             let (x, y) = m.middle()
             g.events.push(Event { what: LIT, x, y, value: nth.to_u32() })
+            let lit: u8 = 0
+            for i in 0..32u32 { if g.lamps & (1u32 << i) != 0 { lit += 1 } }
+            if g.bright < 3 && lit >= (g.bright + 1) * LAMPS_EACH {
+                g.bright += 1
+                if g.bright == 2 { g.hp = g.max_hp() }
+                g.say(BRIGHTER, g.bright.to_u32())
+            }
         }
         'g' => g.tend(nth, m),
         'R' => g.listen(m),

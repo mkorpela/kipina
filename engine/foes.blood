@@ -10,6 +10,10 @@ pub const WARDEN: u8 = 3
 pub const MOTH: u8 = 4
 pub const TUMBLER: u8 = 5
 pub const STOKER: u8 = 6
+/// Carries its own door, and holds it in front.
+pub const DOORMAN: u8 = 7
+/// A great rubber stamp on an arm. It cannot be broken, but it stamps other machines too.
+pub const STAMPER: u8 = 8
 
 /// What a foe is doing. The drawing picks its pose from this.
 pub const WANDER: u8 = 0
@@ -83,6 +87,8 @@ pub fn Foe.size(f: Foe) -> (f32, f32) {
         MOTH => (26.0, 16.0),
         TUMBLER => (17.0, 16.0),
         STOKER => (34.0, 36.0),
+        DOORMAN => (18.0, 24.0),
+        STAMPER => (26.0, 14.0),
         _ => (40.0, 46.0),
     }
 }
@@ -98,6 +104,8 @@ pub fn Foe.from_mark(m: Mark) -> Option<Foe> {
         'm' => { kind = MOTH; hp = 1 }
         'r' => { kind = TUMBLER; hp = 3 }
         'K' => { kind = STOKER; hp = STOKER_HP }
+        'd' => { kind = DOORMAN; hp = 4 }
+        'h' => { kind = STAMPER; hp = 1 }
         'W' => { kind = WARDEN; hp = WARDEN_HP }
         _ => return .None
     }
@@ -148,6 +156,8 @@ pub fn Foe.step(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, mu
         SENTRY => f.watch(w, px, py, mut shots, mut events),
         MOTH => f.glide(),
         TUMBLER => f.tumble(w, px, py),
+        DOORMAN => f.attend(w, px, py),
+        STAMPER => f.stamp(w, px, py, mut events),
         STOKER => f.stoke(w, px, py, mut shots, mut events, mut rng),
         _ => f.guard(w, px, py, mut shots, mut events, mut rng),
     }
@@ -266,6 +276,89 @@ priv fn Foe.watch(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, 
             }
         }
         _ => if f.clock > 18 { f.enter(WANDER) }
+    }
+}
+
+/// Is its door between it and somebody standing at `px`? After a slam it stands open for a while.
+pub fn Foe.shielded(f: Foe, px: f32) -> bool {
+    let (wide, _) = f.size()
+    f.kind == DOORMAN && f.state != RECOVER && (px - f.x - wide * 0.5) * f.face > 0.0
+}
+
+/// Walk up behind the door, then slam it. It is slow to turn round.
+priv fn Foe.attend(mut f: Foe, w: World, px: f32, py: f32) {
+    let (wide, high) = f.size()
+    let dx = px - f.x - wide * 0.5
+    match f.state {
+        WIND_UP => {
+            f.vx = -f.face * 0.25
+            if f.clock > 24 { f.enter(RUSH) }
+        }
+        RUSH => {
+            f.vx = f.face * 3.2
+            if f.clock > 12 || f.at_edge(w) { f.enter(RECOVER) }
+        }
+        RECOVER => {
+            f.vx = 0.0
+            if f.clock > 50 {
+                f.enter(WANDER)
+                f.rest = 40
+            }
+        }
+        _ => {
+            if distance(dx) < 110.0 && distance(py - f.y - high * 0.5) < 26.0 {
+                f.vx = 0.0
+                if dx * f.face < 0.0 {
+                    f.left += 1
+                    if f.left > 32 {
+                        f.face = -f.face
+                        f.left = 0
+                    }
+                } else {
+                    f.left = 0
+                    if distance(dx) > 26.0 && !f.at_edge(w) { f.vx = f.face * 0.5 }
+                    if distance(dx) < 42.0 && f.rest == 0 { f.enter(WIND_UP) }
+                }
+            } else {
+                f.left = 0
+                if f.at_edge(w) { f.face = -f.face }
+                f.vx = f.face * 0.35
+            }
+        }
+    }
+    let next = f.x + f.vx
+    if !w.blocked(next, f.y, wide, high, false) && (f.state != WIND_UP || w.blocked(next, f.y + 2.0, 1.0, high, false)) { f.x = next }
+}
+
+/// Hang still, shake when somebody walks beneath, come down hard, and be wound up again slowly.
+priv fn Foe.stamp(mut f: Foe, w: World, px: f32, py: f32, mut events: Vec<Event>) {
+    let (wide, high) = f.size()
+    let mid = f.x + wide * 0.5
+    match f.state {
+        WIND_UP => if f.clock > 20 {
+            f.enter(RUSH)
+            f.vy = 2.0
+        }
+        RUSH => {
+            f.vy = std.num.min(f.vy + 0.6, 8.0)
+            if w.blocked(f.x, f.y + f.vy, wide, high, false) {
+                f.y = cell(f.y + f.vy + high - 0.01).to_f32() * TILE - high
+                f.vy = 0.0
+                f.enter(RECOVER)
+                events.push(Event { what: STAMPED, x: mid, y: f.y + high, value: 0 })
+            } else {
+                f.y += f.vy
+            }
+        }
+        RECOVER => if f.clock > 40 { f.enter(CROUCH) }
+        CROUCH => {
+            f.y = std.num.max(f.y - 1.2, f.home_y)
+            if f.y == f.home_y {
+                f.enter(WANDER)
+                f.rest = 24
+            }
+        }
+        _ => if f.rest == 0 && distance(px - mid) < 24.0 && py > f.y && py < f.y + 110.0 { f.enter(WIND_UP) }
     }
 }
 

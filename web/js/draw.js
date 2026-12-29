@@ -69,18 +69,45 @@ K.Art = class {
       // Meters and words stay readable on small screens.
       this.small = Math.min(1.9, Math.max(1, 2.5 / (this.scale / (window.devicePixelRatio || 1))));
       this.rooms.clear();
+      this.brewing = null;
       this.dots = null;
     }
 
     room(i) {
       let r = this.rooms.get(i);
       if (!r) {
-        r = K.paintRoom(this.engine, this.art, i, Math.min(this.scale, 4.8));
+        r = this.brewing?.i === i ? this.brew(Infinity) : K.paintRoom(this.engine, this.art, i, Math.min(this.scale, 4.8));
         this.rooms.set(i, r);
-        // Big canvases are costly on phones, so keep only the last few rooms.
-        if (this.rooms.size > 3) this.rooms.delete(this.rooms.keys().next().value);
-      } else { this.rooms.delete(i); this.rooms.set(i, r); }
+      }
       return r;
+    }
+
+    // Work on the picture of a room for so many milliseconds. Answers it once it is done.
+    brew(time) {
+      const until = performance.now() + time;
+      do {
+        const r = this.brewing.work.next();
+        if (r.done) { this.brewing = null; return r.value; }
+      } while (performance.now() < until);
+      return null;
+    }
+
+    // Paint the rooms closest to Kipinä ahead of time, a little in each frame, and forget the
+    // furthest: big canvases are costly, above all on phones.
+    prepare(s) {
+      const most = matchMedia('(pointer: coarse)').matches ? 4 : 6;
+      if (this.brewing) {
+        const { i } = this.brewing;
+        const r = this.brew(2.5);
+        if (r) this.rooms.set(i, r);
+        return;
+      }
+      if (this.time % 10) return;
+      const far = (i) => { const r = K.RECTS[i]; return Math.hypot(Math.max(r.x - s.x, 0, s.x - r.x - r.w), Math.max(r.y - s.y, 0, s.y - r.y - r.h)); };
+      const order = K.RECTS.map((_, i) => i).sort((a, b) => far(a) - far(b));
+      const next = order.slice(0, most).find((i) => !this.rooms.has(i) && far(i) < 420);
+      for (const i of order.slice(most)) this.rooms.delete(i);
+      if (next !== undefined) this.brewing = { i: next, work: K.roomPainter(this.engine, this.art, next, Math.min(this.scale, 4.8)) };
     }
 
     // Once per game step.
@@ -95,10 +122,74 @@ K.Art = class {
       this.tail.step(s.vx, s.vy, s.face);
       this.scarf.step(s.vx, s.vy, s.face, 0.6);
       this.stepThings(s);
+      this.stepInk(s);
+      this.prepare(s);
       // Kneel for a moment when a spark is given.
       if (this.tending > 0) this.tending--;
       const own = s.abilities;
       this.colors = K.STICKERS.slice(0, 6).filter((_, i) => own & (1024 << i)).map((k) => k.color);
+    }
+
+    // The marks of the great stamp, and the northern lights that follow a tail once every lamp is lit.
+    stepInk(s) {
+      this.ink = (this.ink || []).filter((m) => ++m.age < 520);
+      this.lights = this.lights || [];
+      if (s.bright < 3) return;
+      this.lights.push([s.x + 5 - s.face * 9 - s.vx * 1.5, s.y + 6 - s.vy, this.time]);
+      if (this.lights.length > 44) this.lights.shift();
+      const [a, b] = this.lights.slice(-2);
+      if (b && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) > 60) this.lights = [b];
+    }
+
+    stampInk(x, y) { this.ink.push({ x, y, age: 0, text: K.INK_STAMPS[(Math.random() * K.INK_STAMPS.length) | 0], turn: (Math.random() - 0.5) * 0.5 }); }
+
+    drawInk() {
+      const g = this.g;
+      for (const m of this.ink || []) {
+        if (!this.sees(m.x, m.y)) continue;
+        g.save();
+        g.translate(m.x, m.y - 20);
+        g.rotate(m.turn);
+        g.globalAlpha = 0.85 * Math.min(1, (520 - m.age) / 160);
+        const a = K.ATLAS.postmark;
+        K.sprite(g, this.art.images.sprites, 'postmark', 0, 0, 0.2, 1, a[4] + a[2] / 2, a[5] + a[3] / 2);
+        g.font = '10px Bangers, Impact, sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = '#c23b28';
+        g.fillText(m.text, -6, 0.5);
+        g.restore();
+      }
+    }
+
+    drawAurora() {
+      const g = this.g;
+      const n = this.lights.length;
+      if (n < 3) return;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      for (const [color, tall, wave, lift] of [['80,255,170', 24, 0.09, 0], ['70,210,255', 18, 0.13, 3], ['255,110,215', 13, 0.11, 7]]) {
+        for (let i = 1; i < n; i++) {
+          const [x0, y0, t0] = this.lights[i - 1];
+          const [x1, y1, t1] = this.lights[i];
+          const age = (this.time - t1) / 46;
+          const k = Math.max(0, 1 - age) * Math.min(1, i / 4 + 0.2);
+          const up = (t) => tall * (0.55 + 0.45 * Math.sin(t * wave + lift)) * (0.5 + age * 0.9);
+          const base0 = y0 + 5 + Math.sin(t0 * 0.12 + lift) * 2;
+          const base1 = y1 + 5 + Math.sin(t1 * 0.12 + lift) * 2;
+          const fade = g.createLinearGradient(0, base1, 0, base1 - up(t1));
+          fade.addColorStop(0, `rgba(${color},${0.34 * k})`);
+          fade.addColorStop(1, `rgba(${color},0)`);
+          g.fillStyle = fade;
+          g.beginPath();
+          g.moveTo(x0, base0);
+          g.lineTo(x1, base1);
+          g.lineTo(x1, base1 - up(t1));
+          g.lineTo(x0, base0 - up(t0));
+          g.fill();
+        }
+      }
+      g.restore();
     }
 
     // Which drawing of Kipinä fits this moment.
@@ -160,6 +251,7 @@ K.Art = class {
       this.drawThings(s);
       this.drawFinds(s);
       this.drawEcho(s);
+      this.drawInk(s);
       this.drawFoes(was, s, blend);
       this.drawFox(s, px, py, blend);
       this.drawShots(was, s, blend);
@@ -391,6 +483,8 @@ K.Art = class {
       if (f.kind === 2) return f.state === 1 ? 'aim' : f.state === 3 ? 'recoil' : f.near ? 'awake' : 'asleep';
       if (f.kind === 4) return f.hurt ? 'mothOh' : ['moth1', 'moth2', 'moth3', 'moth2'][(this.time >> 2) % 4];
       if (f.kind === 5) return f.state === 7 ? 'dizzy' : f.state === 2 || Math.abs(f.vx) > 1.2 ? 'ball1' : 'roll0';
+      if (f.kind === 7) return { 1: 'doorWind', 2: 'doorSlam', 3: 'doorOpen' }[f.state] || (f.near && f.behind ? 'doorTurn' : 'door1');
+      if (f.kind === 8) return f.state === 3 && f.clock < 26 ? 'stamped' : 'stamper';
       if (f.kind === 6) return { 1: 'stokeWind', 2: 'stokeBall', 4: 'stokeIn', 5: 'stokeOut', 6: 'stokeWind', 7: 'stokeIn', 8: 'stokeSit' }[f.state] || 'stoker';
       return { 9: 'guard', 0: 'guard', 4: 'crouch', 5: 'midair', 3: 'slam', 1: 'crouch', 2: 'rush', 6: 'guard', 7: 'kneel', 8: 'kneel' }[f.state];
     }
@@ -409,6 +503,7 @@ K.Art = class {
         const fy = ok ? mix(old.y, f.y, blend) : f.y;
         if (fx > cam.x + 460 || fx < cam.x - 90 || fy > cam.y + 280 || fy < cam.y - 90) continue;
         f.near = Math.abs(f.x - s.x) < 190 && Math.abs(f.y - s.y) < 130;
+        f.behind = (s.x + 5 - f.x - kind.w / 2) * f.face < 0 && Math.abs(f.x - s.x) < 110 && Math.abs(f.y - s.y) < 26;
         const name = this.foePose(f);
         const [ax, ay] = kind.at[name];
         let x = fx + kind.w / 2 + (f.hurt ? still : 0);
@@ -425,11 +520,20 @@ K.Art = class {
           if (f.state === 4) { const k = Math.min(1, f.clock / 14); tall = 1 - 0.1 * k; wide = 1 + 0.07 * k; }
           if (f.state === 3 && f.clock < 8) { tall = 0.86 + f.clock * 0.0175; wide = 1.1 - f.clock * 0.0125; }
           this.wardenShadow(x, y, fy, kind);
+        } else if (f.kind === 8) {
+          if (f.state === 1) x += this.time % 4 < 2 ? 0.9 : -0.9;
+          if (f.state === 3 && f.clock < 10) { tall = 0.82 + f.clock * 0.018; wide = 1.09 - f.clock * 0.009; }
+          this.stampArm(f, x, y);
         } else if (f.kind !== 1 && f.kind !== 4) {
           g.fillStyle = 'rgba(5,6,16,.4)';
           g.beginPath();
           g.ellipse(x, y, kind.w * 0.75, 2.2, 0, 0, 7);
           g.fill();
+        }
+        if (f.kind === 7) {
+          if (f.state === 0 && Math.abs(f.vx) > 0.1) turn = Math.sin(this.time * 0.22) * 0.07;
+          if (f.state === 1) x += this.time % 4 < 2 ? 0.6 : -0.6;
+          if (f.state === 2) x += f.face * 2;
         }
         if (f.kind === 5 && f.state === 1) { x += this.time % 4 < 2 ? 0.8 : -0.8; tall = 0.92; }
         if (ball) turn = (this.time * (f.kind === 6 ? 0.3 : 0.36)) % (Math.PI * 2);
@@ -445,13 +549,38 @@ K.Art = class {
         const o = { tall, wide, turn };
         K.sprite(g, sprites, name, x, y, kind.scale, f.face, ax, ay, o);
         if (f.kind === 3) this.wardenLight(f, name, x, y, kind, ax, ay, tall);
-        if (f.hurt > 5) K.sprite(g, this.white, name, x, y, kind.scale, f.face, ax, ay, { ...o, alpha: 0.75 });
+        if (f.hurt > 8) K.sprite(g, this.white, name, x, y, kind.scale, f.face, ax, ay, { ...o, alpha: 0.75 });
         if ((f.kind === 0 || f.kind === 2) && f.state === 1) this.alarm(x, fy - 10, f.clock);
-        if (f.kind === 5 && f.state === 1) this.alarm(x, fy - 10, f.clock);
+        if ((f.kind === 5 || f.kind === 7 || f.kind === 8) && f.state === 1) this.alarm(x, fy + (f.kind === 8 ? 26 : -10), f.clock);
+        if (f.kind === 7 && f.state === 3) this.dizzy(x, fy - 7);
         if (f.kind === 3 && f.state === 7) this.dizzy(x + f.face * 10, fy - 4);
         if ((f.kind === 5 || f.kind === 6) && f.state === 7) this.dizzy(x, fy - 5);
         if (f.kind === 6) this.drawBreath(f);
       }
+    }
+
+    // The great stamp hangs from the ceiling on a brass arm.
+    stampArm(f, x, y) {
+      const g = this.g;
+      const col = Math.floor((f.x + 13) / 16);
+      let row = Math.floor(f.y / 16);
+      while (row > 0 && this.engine.tile(col, row - 1) === 0) row--;
+      const top = row * 16;
+      const end = y - 16;
+      for (const [w, from, to] of [[7, 0, 0.5], [4.6, 0.35, 1]]) {
+        const a = top + (end - top) * from - (from ? 0 : 1);
+        const b = top + (end - top) * to;
+        g.fillStyle = K.INK;
+        g.fillRect(x - w / 2 - 1.1, a, w + 2.2, b - a);
+        g.fillStyle = w > 5 ? '#6b5a3c' : '#c9a24c';
+        g.fillRect(x - w / 2, a, w, b - a);
+        g.fillStyle = 'rgba(255,240,200,.4)';
+        g.fillRect(x - w / 2 + 0.7, a, 1.1, b - a);
+      }
+      g.fillStyle = K.INK;
+      g.fillRect(x - 9, top - 1, 18, 4.4);
+      g.fillStyle = '#7b6a4a';
+      g.fillRect(x - 8, top - 1, 16, 3.2);
     }
 
     wardenShadow(x, y, top, kind) {
@@ -616,6 +745,7 @@ K.Art = class {
         return [x + dx * c - dy * d, y + dx * d + dy * c];
       };
       const spark = this.spark(s);
+      if (s.bright >= 3) this.drawAurora(blend);
       const tip = K.drawTail(g, this.art.images.tail, this.tail, ...place(tx, ty), face, blend, spark);
       const neck = place(nx, ny);
       K.drawScarf(g, this.scarf, neck[0] - 1.6 * face, neck[1] + 0.3, blend);
@@ -793,6 +923,11 @@ K.Art = class {
         K.sprite(g, this.art.images.sprites, 'nut', 14, 43, k, 1, a[4] + a[2] / 2, a[5] + a[3] / 2);
         this.text(String(s.nuts), 24 + String(s.nuts).length * 2.2, 43.6, 10, '#ffe08a');
       }
+      if (K.options.clock) {
+        const t = s.frames / 60;
+        const two = (n) => String(Math.floor(n)).padStart(2, '0');
+        this.text(`${Math.floor(t / 60)}:${two(t % 60)}.${two((t * 100) % 100)}`, this.canvas.width / u - 34, 14, 11);
+      }
       g.restore();
 
       if (s.fighting) {
@@ -944,6 +1079,17 @@ K.Art = class {
         this.g2star(g);
         g.restore();
       });
+      if (this.mapPick !== undefined) {
+        const p = this.engine.stations[this.mapPick];
+        const [px, py] = [p.col * 16 + 8, p.row * 16 - 26];
+        g.beginPath();
+        g.moveTo(s.x + 5, s.y);
+        g.quadraticCurveTo((s.x + px) / 2, Math.min(s.y, py) - 160, px, py);
+        for (const [c, w] of [[K.INK, 26], ['#ffd257', 13]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
+        g.beginPath();
+        g.arc(px, py, 74, 0, 7);
+        for (const [c, w] of [[K.INK, 26], ['#ffd257', 13]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
+      }
       const x = s.x + 5;
       const y = s.y;
       g.beginPath();

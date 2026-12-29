@@ -1,0 +1,15 @@
+{
+ "style": "Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, dramatic light, warm and readable for children. One single full-bleed illustration, no panel borders, no frame. No text, no letters, no numbers, no logos, no watermark, no speech bubbles, no captions.",
+ "jobs": [
+  {
+   "name": "get-airmail",
+   "prompt": "A splash panel from a comic: the small robot fox courier from the reference image, with orange scarf and big orange fox tail with a white tip, seen from slightly below, springing from one floating sky-blue postage stamp to the next like stepping stones high in the air, arms spread wide like wings, one foot just pushing off a stamp, laughing, with three small paper aeroplanes darting around it. No rocket, no backpack, no ghost images. Light sky-blue and white background with bold radiating comic speed lines and a few halftone dots.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "get-express"
+   ]
+  }
+ ]
+}

@@ -97,6 +97,8 @@
   <div class="sheet wide">
     <h2>The Revontuli</h2>
     <canvas id="map-view" aria-label="Map of the rooms found so far"></canvas>
+    <p id="map-tubes" hidden>The tube post goes to</p>
+    <div id="tubes" hidden></div>
     <p id="map-goal" class="goal"></p>
     <p id="map-count"></p>
     <button class="back first">Back</button>
@@ -141,6 +143,7 @@
     <label>Effects<input id="o-effects" type="range" min="0" max="100" step="5"></label>
     <label class="tick"><input id="o-shake" type="checkbox">Screen shake</label>
     <label class="tick"><input id="o-rumble" type="checkbox">Vibration</label>
+    <label class="tick"><input id="o-clock" type="checkbox">Show the clock</label>
     <button class="back">Back</button>
   </div>
 </section>

@@ -114,7 +114,13 @@ const LOOK = {
 };
 K.LOOK = LOOK;
 
-K.paintRoom = (engine, art, index, scale) => {
+// All at once, or a little at a time with K.roomPainter, so that the next room is ready in advance.
+K.paintRoom = (...from) => {
+  const work = K.roomPainter(...from);
+  for (;;) { const r = work.next(); if (r.done) return r.value; }
+};
+
+K.roomPainter = function* (engine, art, index, scale) {
   const rect = K.RECTS[index];
   const style = K.ROOMS[index].wall;
   const look = LOOK[style];
@@ -134,10 +140,11 @@ K.paintRoom = (engine, art, index, scale) => {
   const solid = (c, r) => tile(c, r) === HULL || tile(c, r) === SLICK;
 
   // Spikes first, so that walls overlap their feet.
-  for (const [c, r, n] of runs((x, y) => tile(x, y) === SPIKES, c0, r0, c1, r1)) paintSpikes(g, look, style, c, r, n);
+  for (const [c, r, n] of runs((x, y) => tile(x, y) === SPIKES, c0, r0, c1, r1)) { paintSpikes(g, look, style, c, r, n); yield; }
 
   // Walls.
   const all = inkPath(outlines(solid, c0 - 2, r0 - 2, c1 + 2, r1 + 2), 3.5);
+  yield;
   g.save();
   g.clip(all);
   const wall = art.images[`wall-${style}`];
@@ -147,7 +154,9 @@ K.paintRoom = (engine, art, index, scale) => {
   g.fillRect(rect.x, rect.y, rect.w, rect.h);
   g.fillStyle = `rgba(8,10,22,${look.dark})`;
   g.fillRect(rect.x, rect.y, rect.w, rect.h);
-  paintDepth(g, solid, c0, r0, c1, r1);
+  yield;
+  yield* paintDepth(g, solid, c0, r0, c1, r1);
+  yield;
 
   // Slick hull is smooth and shiny, to tell it from walls that can be climbed.
   const slick = outlines((c, r) => tile(c, r) === SLICK, c0 - 2, r0 - 2, c1 + 2, r1 + 2);
@@ -163,20 +172,21 @@ K.paintRoom = (engine, art, index, scale) => {
   g.stroke(all);
   g.restore();
   g.globalAlpha = 1;
+  yield;
 
   const tops = runs((c, r) => solid(c, r) && !solid(c, r - 1) && tile(c, r - 1) !== SPIKES, c0, r0, c1, r1);
   const unders = runs((c, r) => solid(c, r) && !solid(c, r + 1), c0, r0, c1, r1 - 1);
-  for (const [c, r, n] of unders) paintUnder(g, look, style, c, r, n);
+  for (const [c, r, n] of unders) { paintUnder(g, look, style, c, r, n); yield; }
   g.strokeStyle = K.INK;
   g.lineWidth = 2.4;
   g.stroke(all);
-  for (const [c, r, n] of tops) paintTop(g, look, style, c, r, n, tile(c, r) === SLICK, c > c0 && !solid(c - 1, r), c + n < c1 && !solid(c + n, r));
-  for (const [c, r, n] of runs((x, y) => tile(x, y) === LEDGE, c0, r0, c1, r1)) paintLedge(g, look, style, c, r, n);
+  for (const [c, r, n] of tops) { paintTop(g, look, style, c, r, n, tile(c, r) === SLICK, c > c0 && !solid(c - 1, r), c + n < c1 && !solid(c + n, r)); yield; }
+  for (const [c, r, n] of runs((x, y) => tile(x, y) === LEDGE, c0, r0, c1, r1)) { paintLedge(g, look, style, c, r, n); yield; }
   return { canvas, scale, rect };
 };
 
 // Walls sink into darkness away from the open air.
-function paintDepth(g, solid, c0, r0, c1, r1) {
+function* paintDepth(g, solid, c0, r0, c1, r1) {
   const w = c1 - c0 + 2;
   const h = r1 - r0 + 2;
   const small = document.createElement('canvas');
@@ -184,6 +194,7 @@ function paintDepth(g, solid, c0, r0, c1, r1) {
   small.height = h;
   const s = small.getContext('2d');
   for (let y = 0; y < h; y++) {
+    if (y % 6 === 5) yield;
     for (let x = 0; x < w; x++) {
       let near = 9;
       for (let dy = -3; dy <= 3; dy++) {

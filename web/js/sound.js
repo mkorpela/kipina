@@ -7,6 +7,8 @@ K.Sound = class {
     this.now = null;   // the track that should be playing
     this.decks = [];
     this.throttle = {};
+    this.spots = {};   // where each track was left, to go on from there
+    this.low = 1;      // music steps back while a menu is open
   }
 
   // Browsers only allow sound after a click or key press, so this runs from the first one.
@@ -48,9 +50,11 @@ K.Sound = class {
   level() {
     if (!this.ctx) return;
     this.fx.gain.value = K.options.effects ** 2 * 0.9;
-    this.tunes.gain.value = K.options.music ** 2 * 0.95;
+    this.tunes.gain.setTargetAtTime(K.options.music ** 2 * 0.95 * this.low, this.ctx.currentTime, 0.12);
     for (const d of this.decks) d.apply();
   }
+
+  duck(on) { this.low = on ? 0.45 : 1; this.level(); }
 
   // ── Music ────────────────────────────────────────────────────────────────
 
@@ -59,8 +63,8 @@ K.Sound = class {
     if (this.now === name) return;
     this.now = name;
     if (!this.ctx) return;
-    for (const d of this.decks) d.fadeTo(0, fade);
-    if (name) this.decks.push(new K.Deck(this, name, fade));
+    for (const d of this.decks) { if (d.goal) this.spots[d.name] = d.el.currentTime; d.fadeTo(0, fade); }
+    if (name) this.decks.push(new K.Deck(this, name, fade, /^(title|warden|stoker|dawn)$/.test(name) ? 0 : this.spots[name]));
   }
 
   // Call every frame.
@@ -130,11 +134,12 @@ K.Sound = class {
 
 // One playing track.
 K.Deck = class {
-  constructor(sound, name, fade) {
+  constructor(sound, name, fade, from = 0) {
     this.sound = sound;
     this.name = name;
     this.el = new Audio(`music/${name}.mp3`);
     this.el.preload = 'auto';
+    if (from > 6) this.el.currentTime = from;
     this.gain = 0;
     this.goal = 1;
     this.rate = 1 / fade;
@@ -156,7 +161,7 @@ K.Deck = class {
 
   apply() {
     if (this.node) this.node.gain.value = this.gain;
-    else this.el.volume = Math.min(1, this.gain * K.options.music ** 2 * 0.95);
+    else this.el.volume = Math.min(1, this.gain * K.options.music ** 2 * 0.95 * this.sound.low);
   }
 
   tick() {
@@ -227,6 +232,11 @@ K.FX = {
   sticker: (s) => { s.noise('bandpass', 1200, 4200, 0.12, 0.24, { q: 2 }); s.tune([3, 7, 12, 15, 19], 0.06, 'square', 0.06, 0.3); s.tune([3, 7, 12, 15, 19], 0.06, 'triangle', 0.14, 0.5); },
   hello: (s) => { s.tone('triangle', 2093, 2093, 0.6, 0.12, { echo: 1 }); s.tone('triangle', 1568, 1568, 0.7, 0.1, { at: 0.16, echo: 1 }); },
   zap: (s, p) => { s.tone('square', 1500 * p, 500, 0.08, 0.05); s.noise('highpass', 4200, 6500, 0.06, 0.08); },
+  blocked: (s, p) => { s.tone('triangle', 196 * p, 190 * p, 0.5, 0.26, { echo: 1 }); s.tone('triangle', 523 * p, 515 * p, 0.3, 0.12); s.noise('bandpass', 1300, 600, 0.07, 0.4, { q: 3 }); },
+  creak: (s, p) => s.tone('sawtooth', 210 * p, 320 * p, 0.3, 0.05, { attack: 0.1 }),
+  stamp: (s) => { s.tone('sine', 150, 34, 0.4, 0.6); s.noise('lowpass', 1100, 90, 0.22, 0.55); s.noise('bandpass', 700, 1900, 0.14, 0.14, { q: 4, at: 0.1 }); },
+  tube: (s) => { s.noise('bandpass', 260, 4200, 0.6, 0.4, { q: 2.4, attack: 0.05, echo: 1 }); s.tone('sine', 140, 980, 0.55, 0.14, { echo: 1 }); s.tone('sine', 260, 70, 0.2, 0.4, { at: 0.62 }); s.tone('triangle', 2093, 2093, 0.5, 0.1, { at: 0.72, echo: 1 }); },
+  bright: (s) => { s.tune([-9, -5, -2, 3, 7, 10, 15, 19, 22], 0.1, 'triangle', 0.18, 1.1); s.tone('sine', 110, 111, 1.8, 0.2, { attack: 0.3 }); s.noise('highpass', 3000, 8000, 1.2, 0.06, { attack: 0.5, echo: 1 }); },
   move: (s) => s.tone('triangle', 620, 700, 0.05, 0.08),
   yes: (s) => s.tune([3, 10], 0.05, 'triangle', 0.12, 0.16),
   no: (s) => s.tune([3, -4], 0.05, 'triangle', 0.1, 0.14),

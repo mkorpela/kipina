@@ -1,0 +1,53 @@
+{
+ "style": "Instrumental only: no voices, no choir, no spoken words. Game soundtrack that can loop: steady tempo throughout, starts at once, no big ending, no fade-out, no sudden stop. An original composition with its own melody. Small and hand-made rather than cinematic: a few close-miked instruments in a tin-walled room, with warm analogue synths and plucked Finnish kantele. No orchestra, no brass fanfares, no epic trailer drums.",
+ "jobs": [
+  {
+   "name": "warden-a",
+   "prompt": "Boss battle music for a duel between a tiny robot fox and a huge, tired clockwork guardian. Uneven, lurching 7/8 pulse made from ticking gears, struck pipes and a stamping bass drum, growling analogue synth bass, prepared piano stabs, a scratchy bowed lyre playing a stubborn short tune, kantele tremolo that sparkles above. Tense, strange, dignified and a little sad. 148 bpm, F sharp minor."
+  },
+  {
+   "name": "warden-b",
+   "prompt": "Boss battle music for a duel between a tiny robot fox and a huge, tired clockwork guardian. Uneven, lurching 7/8 pulse made from ticking gears, struck pipes and a stamping bass drum, growling analogue synth bass, prepared piano stabs, a scratchy bowed lyre playing a stubborn short tune, kantele tremolo that sparkles above. Tense, strange, dignified and a little sad. 148 bpm, F sharp minor."
+  },
+  {
+   "name": "chimney-a",
+   "prompt": "Breathless race up a giant chimney while heat rises below. Straight motorik drum beat, dry and fast, bubbling sequenced synth that climbs a step every few bars, kantele arpeggios running upward, hand claps, squeaking accordion chords pushing on the off-beat. Giddy, brave, hopeful, never heroic or military. 164 bpm, E major with a mixolydian colour."
+  },
+  {
+   "name": "chimney-b",
+   "prompt": "Breathless race up a giant chimney while heat rises below. Straight motorik drum beat, dry and fast, bubbling sequenced synth that climbs a step every few bars, kantele arpeggios running upward, hand claps, squeaking accordion chords pushing on the off-beat. Giddy, brave, hopeful, never heroic or military. 164 bpm, E major with a mixolydian colour."
+  },
+  {
+   "name": "boilers-a",
+   "prompt": "Exploration music for a hot, creaking boiler deck in the belly of an old starship. Lazy blues shuffle clanked on pipes and buckets, grumbling bass clarinet tune, upright bass, wheezing harmonium, puffs of steam as percussion, twangy slide guitar far away. Heavy, sleepy and good-humoured. 84 bpm, C blues."
+  },
+  {
+   "name": "boilers-b",
+   "prompt": "Exploration music for a hot, creaking boiler deck in the belly of an old starship. Lazy blues shuffle clanked on pipes and buckets, grumbling bass clarinet tune, upright bass, wheezing harmonium, puffs of steam as percussion, twangy slide guitar far away. Heavy, sleepy and good-humoured. 84 bpm, C blues."
+  },
+  {
+   "name": "puzzle-a",
+   "prompt": "Music for thinking in a hall of old post sorting machines. Quiet clockwork of wood blocks, typewriter keys and small bells, plucked kantele asking short questions, vibraphone answering, soft double bass, tape-worn electric piano chords with jazzy sevenths. Curious, patient, dry humour. 92 bpm, B flat major."
+  },
+  {
+   "name": "puzzle-b",
+   "prompt": "Music for thinking in a hall of old post sorting machines. Quiet clockwork of wood blocks, typewriter keys and small bells, plucked kantele asking short questions, vibraphone answering, soft double bass, tape-worn electric piano chords with jazzy sevenths. Curious, patient, dry humour. 92 bpm, B flat major."
+  },
+  {
+   "name": "memory-a",
+   "prompt": "Music for a dim room that records whatever you do and plays it back. Slow kantele phrases, each followed by its own reversed tape echo, wobbly tape loops of glass and music box, very soft low synth, no drums at all. Tender, dreamlike, a little unsettling, full of space. 70 bpm, D flat lydian."
+  },
+  {
+   "name": "memory-b",
+   "prompt": "Music for a dim room that records whatever you do and plays it back. Slow kantele phrases, each followed by its own reversed tape echo, wobbly tape loops of glass and music box, very soft low synth, no drums at all. Tender, dreamlike, a little unsettling, full of space. 70 bpm, D flat lydian."
+  },
+  {
+   "name": "parcels-a",
+   "prompt": "Playful music for a mad game show in a lost-parcel office where the room reshuffles itself. Bouncy toy piano, slap bass, rattling cardboard-box drums, wind-up toys, bicycle bells, cheeky synth clarinet tune that keeps changing its mind. Quick, silly, competitive. 144 bpm, A major."
+  },
+  {
+   "name": "parcels-b",
+   "prompt": "Playful music for a mad game show in a lost-parcel office where the room reshuffles itself. Bouncy toy piano, slap bass, rattling cardboard-box drums, wind-up toys, bicycle bells, cheeky synth clarinet tune that keeps changing its mind. Quick, silly, competitive. 144 bpm, A major."
+  }
+ ]
+}

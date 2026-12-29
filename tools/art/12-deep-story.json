@@ -54,17 +54,6 @@
    ]
   },
   {
-   "name": "get-airmail",
-   "prompt": "The small fox robot of the reference image has stuck a big sky-blue postage stamp picturing a white wing on its shoulder and shoots across the picture, scarf and tail streaming straight behind, leaving three crisp cyan after-images. Bold comic background of horizontal sky-blue and white speed lines.",
-   "aspect": "16:9",
-   "size": "2K",
-   "refs": [
-    "fox-ref",
-    "props-2",
-    "get-dash"
-   ]
-  },
-  {
    "name": "page-17",
    "prompt": "On the outside of a gigantic dark starship under a sky full of stars, an old frosted fox robot with a faded blue scarf sits leaning against a small antenna mast, hugging a sealed envelope. Only the tip of its tail still glows. Very high above it, and all around, dozens of enormous gentle violet moths circle slowly around that one small light. Silent, tender, vast.",
    "aspect": "4:3",

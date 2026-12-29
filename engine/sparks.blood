@@ -41,7 +41,7 @@ pub fn Game.turned_back(g: Game, s: Shot) -> Shot {
 }
 
 priv fn Game.is_prey(g: Game, f: Foe) -> bool {
-    f.hp > 0 && f.kind != MOTH && f.state != KNEEL && f.state != WATCH && room_at(f.home_x, f.home_y) == g.room
+    f.hp > 0 && f.kind != MOTH && f.kind != STAMPER && f.state != KNEEL && f.state != WATCH && room_at(f.home_x, f.home_y) == g.room
 }
 
 pub fn Game.fly_spark(mut g: Game, mut s: Shot) {
