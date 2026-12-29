@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { open } from './browser.mjs';
 
-const MOMENTS = [['hall', 3618], ['echoes', 862]]; // which run, and at which step
+const MOMENTS = [['hall', 3618], ['echoes', 1372]]; // which run, and at which step
 const { page, problems, close } = await open({ width: 1280, height: 720, scale: 2 });
 const runs = MOMENTS.map(([name, at]) => ({ at, ...JSON.parse(readFileSync(`out/runs/${name}.json`, 'utf8')) }));
 const picture = await page.evaluate((runs) => {

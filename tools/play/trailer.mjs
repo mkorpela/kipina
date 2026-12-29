@@ -281,7 +281,9 @@ await page.evaluate(([wide, high]) => {
   };
 }, [wide, high]);
 
-const video = spawn(FFMPEG, ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', '60', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19', '-pix_fmt', 'yuv420p', `${out}.silent.mp4`], { stdio: ['pipe', 'inherit', 'inherit'] });
+const video = spawn(FFMPEG, ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', '60', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '19',
+  // The colour range every player expects, and says so.
+  '-vf', 'scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', `${out}.silent.mp4`], { stdio: ['pipe', 'inherit', 'inherit'] });
 const done = new Promise((ok) => video.on('close', ok));
 for (const clip of CLIPS) {
   await page.evaluate(([c, r]) => window.cue(c, r), [clip, clip.run ? JSON.parse(readFileSync(`out/runs/${clip.run}.json`, 'utf8')) : null]);

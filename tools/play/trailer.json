@@ -2,11 +2,11 @@
   { "open": true, "steps": 250, "lines": [[14, "A small fox. A dark ship."], [60, "A very late letter."]] },
   { "run": "story", "from": 578, "steps": 215, "signs": true, "words": [[12, "The lights are out. You carry a spark."]] },
   { "run": "story", "from": 2490, "steps": 190, "words": [[15, "Find new moves. Reach new rooms."]] },
-  { "run": "echoes", "from": 770, "steps": 175, "words": [[15, "Work with your own echo."]] },
+  { "run": "echoes", "from": 1296, "steps": 175, "words": [[15, "Work with your own echo."]] },
   { "run": "hall", "from": 3560, "steps": 220, "words": [[15, "Collect stickers. Stack their tricks."]] },
   { "run": "chase", "from": 330, "steps": 195, "words": [[12, "Run."]] },
-  { "run": "story", "from": 3960, "steps": 550, "fight": true, "xray": 141, "hold": [143, 280], "words": [[10, "Meet the staff."], [143, "The rules are written in Blood.", 96], [205, "Blood is a new programming language."]],
+  { "run": "story", "from": 4039, "steps": 550, "fight": true, "xray": 141, "hold": [143, 280], "words": [[10, "Meet the staff."], [143, "The rules are written in Blood.", 96], [205, "Blood is a new programming language."]],
     "code": { "file": "engine/body.blood", "from": "    if b.dash_wish > 0 && abilities & PHASE", "lines": 9 } },
   { "hunt": 1, "steps": 330, "pace": 5000, "words": [[20, "The same code finds its own way through the ship."]] },
-  { "close": true, "steps": 570, "lines": [[14, "Built in one night by an AI agent, with a person choosing the way."], [190, "Played here by its own test program."], [300, "Runs in your browser."]] }
+  { "close": true, "steps": 570, "lines": [[14, "Built in one night by an AI agent, with a person choosing the way."], [190, "Played here by its own test program."], [300, "Play it: pabot.org/kipina"]] }
 ]
