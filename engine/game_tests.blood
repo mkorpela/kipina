@@ -42,7 +42,10 @@ priv fn index_of(g: Game, what: u8) -> u64 {
 
 test "finds that came later are numbered last, so that older saves keep their meaning" {
     let g = fresh()
-    let last = g.finds.len() - 3
+    // The nose came last of all.
+    let nose = g.finds.len() - 1
+    assert g.finds[nose].what == 'i'
+    let last = nose - 3
     assert g.finds[last].what == 'n' && g.finds[last + 1].what == '+' && g.finds[last + 2].what == 'n'
     // The one in the first room is the spare cell.
     assert g.finds[last + 1].col / SCREEN_W == 1 && g.finds[last + 1].row / SCREEN_H == 3
@@ -53,7 +56,7 @@ test "a new game wakes at the start, whole, with the ship stocked" {
     let g = fresh()
     assert g.hp == 4 && g.max_hp() == 4
     assert g.room == 0 && g.abilities == 0 && g.taken == 0
-    assert g.finds.len() == 31
+    assert g.finds.len() == 32
     assert g.pods.len() == 9
     let wardens: u64 = 0
     for f in g.foes { if f.kind == WARDEN { wardens += 1 } }
@@ -271,9 +274,11 @@ test "a save comes back the same and nonsense is refused" {
     let old = save
     old[0] = 9
     assert Game.load(old, 1) is .None
-    let odd = save
-    odd[2] = 0xffff_ffff
-    assert Game.load(odd, 1) is .None
+    // Every bit is a find by now, so having them all is no nonsense.
+    let full = save
+    full[2] = 0xffff_ffff
+    let .Some(all) = Game.load(full, 1) else { assert false; return }
+    assert all.abilities == CLAWS | PHASE | FLARE | EXPRESS | FRAGILE | AIRMAIL && all.max_hp() == 10
     let short: [u32; 3] = [1, 0, 0]
     assert Game.load(short, 1) is .None
     let cut: [u32; 8] = [2, 0, 0, 0, 0, 0, 0, 0]
@@ -654,22 +659,60 @@ test "the heat rises, burns, waits at the last foothold and is outrun once" {
 test "machines leave brass nuts, and Lokero sells each thing once" {
     let g = fresh()
     g.put(38, 65)
-    g.nuts = 200
+    g.nuts = 420
     assert !g.buy(0)
     let at = Mark { what: 'N', col: 0, row: 0 }
     for m in g.world.marks { if m.what == 'N' { at = m } }
     g.put(at.col, at.row)
     let hp = g.max_hp()
-    assert g.buy(0) && !g.buy(0) && g.nuts == 180
+    assert g.buy(0) && !g.buy(0) && g.nuts == 380
     assert g.buy(1) && g.buy(3) && !g.buy(9)
-    assert g.nuts == 70 && g.max_hp() == hp + 1 && g.hp == hp + 1
-    assert g.buy(2) && g.nuts == 20
+    assert g.nuts == 130 && g.max_hp() == hp + 1 && g.hp == hp + 1
+    assert g.buy(2) && g.nuts == 10
     let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
-    assert back.nuts == 20 && back.abilities == CHART | FAST | THRIFTY | SPARE
+    assert back.nuts == 10 && back.abilities == CHART | FAST | THRIFTY | SPARE
     assert back.max_hp() == hp + 1
-    g.nuts = 10
+    g.nuts = 39
     g.abilities = 0
-    assert !g.buy(0) && g.nuts == 10
+    assert !g.buy(0) && g.nuts == 39
+}
+
+test "the shelf costs more than is given once, and no more than a curious player earns" {
+    let g = fresh()
+    // The stacks, both guardians and the first harvest of the nut tree.
+    let once: u32 = 60 + 40
+    for m in g.finds { if m.what == 'n' { once += 25 } }
+    let machines: u32 = 0
+    for f in g.foes { if f.kind != STAMPER && f.kind != MOTH && f.kind != WARDEN && f.kind != STOKER { machines += nuts_in(f) } }
+    let all: u32 = 0
+    for thing in SHELF { all += thing.0 }
+    assert all > once && all <= once + machines * 5 / 2
+    // The machines on the way to the claws nearly pay for the map.
+    assert SHELF[0].0 <= 40
+}
+
+test "the nose is kept, although it takes the last bit there is" {
+    let g = fresh()
+    let nose = index_of(g, 'i')
+    assert nose == 31
+    g.put(g.finds[nose].col, g.finds[nose].row)
+    let _ = g.hold(0, 2, TOOK)
+    assert g.taken == 1u32 << 31
+    let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
+    assert back.taken == g.taken && back.abilities == 0
+}
+
+test "a machine in the hall of lost parcels leaves one nut" {
+    let g = enter_hall(3)
+    let _ = g.hold(SPARK, 1, SPUN)
+    let n = g.foes.len() - 1
+    assert room_at(g.foes[n].home_x, g.foes[n].home_y) == LOST_ROOM
+    g.foes[n].hp = 1
+    g.foes[n].state = WANDER
+    let had = g.nuts
+    g.aim = BELOW
+    g.hit_foe(n, 1, 9, false)
+    assert g.foes[n].hp == 0 && g.nuts == had + 1
 }
 
 test "the stamps lengthen the swipe and quicken mending by lamplight" {

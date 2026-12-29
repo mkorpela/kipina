@@ -468,7 +468,9 @@ K.App = class {
       this.art.get(gift.art);
       this.soon(20, () => this.tell([{ ...gift, head: gift.name, boom: gift.sound, gift: true }], () => {
         this.close();
-        if (f.what > 3) return;
+        // The nose is for the map, so there it goes to work at once.
+        if (f.what === 'i') { this.mapFrom = null; this.map(); }
+        if (!(f.what <= 3)) return;
         // Where to go with it, and what the ship thinks of that.
         this.note(this.goal(this.now), 460);
         this.speaker.say({ 1: 'climb', 2: 'post', 3: 'singing' }[f.what]);
@@ -819,7 +821,8 @@ K.App = class {
     // At a charging station the tube post goes to every other one that has been used.
     const posts = s.bright && s.resting && s.grounded && !s.fighting ? this.engine.stations.map((_, i) => i).filter((i) => s.stops & (1 << i) && i !== s.pod) : [];
     this.painter.mapPick = undefined;
-    this.painter.mapGoal = this.owed(s) ? [111, 14] : K.goalAt(s, this.engine);
+    // Only the nose knows where. The words are for everybody.
+    this.painter.mapGoal = !this.has(s, 'i') ? null : this.owed(s) ? [111, 14] : K.goalAt(s, this.engine);
     const box0 = $('tubes');
     box0.innerHTML = '';
     box0.hidden = !posts.length;
@@ -844,7 +847,7 @@ K.App = class {
     $('map-goal').append(...this.rich(this.goal(s)));
     const lamps = this.engine.lamps.filter((_, i) => s.lamps & (1 << i)).length;
     const gift = s.bright < 3 ? ` At ${(s.bright + 1) * 9} the ship gives something back.` : '';
-    $('map-count').textContent = `Lamps lit ${lamps} of ${this.engine.lamps.length}.${gift} Log pages ${this.pages(s)} of 8. ${this.painter.mapGoal ? 'The ring marks where to go next, a star something left behind.' : 'A star marks something left behind.'}`;
+    $('map-count').textContent = `Lamps lit ${lamps} of ${this.engine.lamps.length}.${gift} Log pages ${this.pages(s)} of 8. ${this.painter.mapGoal ? 'The ring is where your nose says to go next, a star something left behind.' : 'A star marks something left behind.'}`;
   }
 
   // What to call a charging station: its room, and which one if there are two.
@@ -879,7 +882,10 @@ K.App = class {
   shop(words) {
     const s = this.now;
     if (!words) {
-      words = s.done ? K.LOKERO.after : this.met === 0 ? K.LOKERO.first : this.met === 1 ? K.LOKERO.voice : pick(K.LOKERO.hello);
+      // Sooner or later it mentions the nose, for as long as that lies about.
+      const { first, voice, nose, hello, after } = K.LOKERO;
+      const lost = !this.has(s, 'i');
+      words = s.done ? after : this.met === 0 ? first : this.met === 1 ? voice : lost && this.met === 2 ? nose : pick(lost ? [...hello, nose] : hello);
       K.memory.set('met', ++this.met);
       this.sound.fxPlay('hello');
     }
@@ -889,15 +895,16 @@ K.App = class {
     list.innerHTML = '';
     K.SHELF.forEach((it, i) => {
       const own = s.abilities & it.bit;
+      const price = this.engine.price(i);
       const b = document.createElement('button');
-      b.className = own ? 'item sold' : 'item';
+      b.className = own ? 'item sold' : s.nuts < price ? 'item dear' : 'item';
       b.append(this.icon(it.icon));
       const t = document.createElement('span');
       const n = document.createElement('b');
       n.textContent = it.name;
       t.append(n, it.text);
       const c = document.createElement('i');
-      c.textContent = own ? 'Yours' : it.price;
+      c.textContent = own ? 'Yours' : price;
       b.append(t, c);
       b.onclick = () => this.buy(i);
       list.append(b);
@@ -966,6 +973,7 @@ K.App = class {
       d.append(this.icon(icon), t);
       own.append(d);
     };
+    if (this.has(s, 'i')) add('nose', K.GIFTS.i.name, K.GIFTS.i.text);
     for (const i of [4, 5, 6]) if (s.abilities & (1 << (i - 1))) add(`stamp${i}`, K.GIFTS[i].name, K.GIFTS[i].text);
     K.STICKERS.slice(0, 6).forEach((k, i) => { if (s.abilities & (1024 << i)) add(`sticker${i}`, k.name, k.text); });
     this.open('log');

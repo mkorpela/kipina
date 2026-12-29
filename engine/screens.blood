@@ -12,6 +12,7 @@
 ///   l  lamp    s  a seed    g  garden bed    Q  the parcel machine
 ///   E M  two loose papers    n  a stack of brass nuts
 ///   k j  nuts and a spare cell that came later, in rooms that a new move is worth going back to
+///   i  the brass nose, which smells out the next place on the map
 ///   c  crawler    f  wisp    t  sentry    r  tumbler    m  moth    d  doorman    h  great stamp    K  the Stoker    W  the Warden
 namespace kipina
 
@@ -273,7 +274,7 @@ const OBSERVATORY: str = """
     oo..........................oo
     oo..............====........oo
     oo............f.............oo
-    oo..........................oo
+    oo.........i................oo
     oo.........=====............oo
     ..............................
     ....................===.......

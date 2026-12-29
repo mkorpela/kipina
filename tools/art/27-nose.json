@@ -1,0 +1,26 @@
+{
+ "style": "Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, dramatic light, warm and readable for children. One single full-bleed illustration, no panel borders, no frame. No text, no letters, no numbers, no logos, no watermark, no speech bubbles, no captions.",
+ "jobs": [
+  {
+   "name": "get-nose",
+   "prompt": "The small fox robot of the reference image has just strapped a shiny brass fox nose over its own black nose: a pointed riveted brass snout tip with two round nostrils, a small round gauge on its bridge and a thin leather strap round the head. It leans forward with its eyes closed in bliss, sniffing deeply, one finger raised. A thin wavy trail of scent, drawn as a ribbon of small postage stamps and envelopes, curls in from the right and ends in one glowing red ring far away in the distance. Bold comic action background of radiating warm violet and gold speed lines.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "get-express"
+   ]
+  },
+  {
+   "name": "brass-nose",
+   "prompt": "One single game prop in the centre, seen in three-quarter side view, pointing right: a shiny brass fox nose to strap on: a short pointed riveted brass snout tip with a round black rubber nose button at the end, two small nostril holes, a little round red-ringed gauge on top and a short curl of brown leather strap with a buckle at the back. Funny and charming, simple big shapes. It fills most of the picture.\n\nStyle: match the reference images' modern European science-fiction comic album look exactly: confident black ink outlines of varying weight, flat cel colours with one shadow tone, warm brass with rivets, crisp clean silhouettes. These are shown very small in a corner of the screen, so: big simple shapes, thick outlines, few details, strong contrast. Seen perfectly straight from the front. Perfectly flat pure green #00FF00 background with no floor, no shadow and no glow on the background. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "1:1",
+   "size": "1K",
+   "refs": [
+    "props",
+    "props-3"
+   ],
+   "plain": true
+  }
+ ]
+}

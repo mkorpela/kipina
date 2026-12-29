@@ -504,7 +504,7 @@ K.Art = class {
         const x = f.col * 16 + 8;
         const y = f.row * 16 + 6 + bob;
         if (!this.sees(x, y)) return;
-        const gift = f.what > '0' && f.what < '7';
+        const gift = (f.what > '0' && f.what < '7') || f.what === 'i';
         this.glow(x, y, gift ? 58 : 32, `rgba(${look.light},.4)`);
         if (gift) {
           // Turning rays, so an ability is seen from across a room.

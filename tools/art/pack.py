@@ -44,6 +44,7 @@ SHEETS = {
     'meter-bulbs': (2, 1, 190, ['bulb1', 'bulb0']),
     'meter-ring': (1, 1, 170, ['ring']),
     'meter-boss': (1, 1, 330, ['gauge']),
+    'brass-nose': (1, 1, 330, ['nose']),
     'plants': (4, 4, 230, [f'plant{kind}{step}' for kind in range(4) for step in range(1, 5)]),
 }
 

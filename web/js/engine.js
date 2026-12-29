@@ -54,7 +54,7 @@ K.Engine = class {
     const m = new Uint8Array(e.memory.buffer, marks, n * 3);
     const all = Array.from({ length: n }, (_, i) => ({ what: String.fromCharCode(m[i * 3]), col: m[i * 3 + 1], row: m[i * 3 + 2] }));
     const of = (letters) => all.filter((a) => letters.includes(a.what));
-    this.finds = of('123456*+LEMns');
+    this.finds = of('123456*+LEMnsi');
     this.stations = of('S');
     this.lamps = of('l');
     this.beds = of('g');
@@ -120,6 +120,9 @@ K.Engine = class {
   send(to) { return !!this.e.kip_send(this.game, to); }
 
   buy(item) { return !!this.e.kip_buy(this.game, item); }
+
+  // What a thing on the shelf costs, in brass nuts.
+  price(item) { return this.e.kip_price(item); }
 
   // The hall of lost parcels has just been laid out anew: copy its tiles.
   hall() {

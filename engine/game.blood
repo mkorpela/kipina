@@ -94,8 +94,9 @@ const GUARDIAN_NUTS: u32 = 30
 /// How long a guardian shakes off sparks after a blow, so that no mix of stickers ends a fight at once.
 const GUARDIAN_HURT: u8 = 24
 
-/// The shelf at the post office: a price in brass nuts and the ability it gives.
-pub const SHELF: [(u32, u32); 4] = [(20, CHART), (40, FAST), (50, THRIFTY), (70, SPARE)]
+/// The shelf at the post office: a price in brass nuts and the ability it gives. Together they cost
+/// about what somebody who looks everywhere has earned by the end. See tools/play/purse.mjs.
+pub const SHELF: [(u32, u32); 4] = [(40, CHART), (90, FAST), (120, THRIFTY), (160, SPARE)]
 const STRIKE_FRAMES: u8 = 13
 /// The claws are out while the strike timer is above this.
 const STRIKE_ENDS: u8 = 5
@@ -215,7 +216,7 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
     let pods: Vec<Mark> = []
     for m in world.marks {
         match m.what {
-            '1' | '2' | '3' | '4' | '5' | '6' | '*' | '+' | 'L' | 'E' | 'M' | 'n' | 's' => finds.push(m),
+            '1' | '2' | '3' | '4' | '5' | '6' | '*' | '+' | 'L' | 'E' | 'M' | 'n' | 's' | 'i' => finds.push(m),
             'S' => pods.push(m),
             _ => {}
         }
@@ -600,7 +601,7 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
             g.events.push(Event { what: FREED, x: at_x, y: at_y, value: f.kind.to_u32() })
         } else {
             g.freeze = 6
-            g.nuts += nuts_in(f.kind)
+            g.nuts += nuts_in(f)
             g.events.push(Event { what: BEAT, x: at_x, y: at_y, value: f.kind.to_u32() })
         }
     }
@@ -775,14 +776,16 @@ priv fn Game.stamp_out(mut g: Game, press: Foe) {
         let (fw, fh) = f.size()
         if !overlap(press.x, press.y, wide, high, f.x, f.y, fw, fh) { continue }
         g.foes[i].hp = 0
-        g.nuts += nuts_in(f.kind)
+        g.nuts += nuts_in(f)
         g.events.push(Event { what: BEAT, x: f.x + fw * 0.5, y: f.y + fh * 0.5, value: f.kind.to_u32() })
     }
 }
 
-/// The brass nuts a machine leaves behind.
-priv fn nuts_in(kind: u8) -> u32 {
-    match kind { WISP => 2, CRAWLER => 3, SENTRY => 4, _ => 5 }
+/// The brass nuts a machine leaves behind. Those in the hall of lost parcels never run out, and the
+/// parcel is what they are beaten for, so they leave only one.
+pub fn nuts_in(f: Foe) -> u32 {
+    if room_at(f.home_x, f.home_y) == LOST_ROOM { return 1 }
+    match f.kind { WISP => 2, CRAWLER => 3, SENTRY => 4, _ => 5 }
 }
 
 /// The heat that chases the player up the chimney the first time.
@@ -1051,7 +1054,7 @@ pub fn Game.load(save: [u32], seed: u64) -> Option<Game> {
             for i in 0..g.pods.len() { if g.pods[i].col == col && g.pods[i].row == row { g.pod = i } }
         }
     } else {
-        if save[2] >> g.finds.len().to_u32() != 0 { return .None }
+        // There are 32 finds, so every bit stands for one.
         g.taken = save[2]
         g.pod = save[3].to_u64()
         g.abilities = save[8] & EARNED

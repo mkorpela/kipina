@@ -3,7 +3,7 @@
 namespace kipina
 
 const WAVES: u8 = 3
-const PARCEL_NUTS: u32 = 25
+const PARCEL_NUTS: u32 = 10
 /// An offer that is only a bag of nuts.
 pub const NUTS: u8 = 6
 const STICKER: [u32; 6] = [FAN, BOUNCY, SEEKING, COPY, BIG, RETURN]

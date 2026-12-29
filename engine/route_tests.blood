@@ -79,7 +79,7 @@ test "every screen is 30 by 17 and the ship has one of each key thing" {
         }
     }
     let w = World.new()
-    for what in b"P123456LEMNKW" {
+    for what in b"P123456LEMNKWi" {
         let total: u64 = 0
         for m in w.marks { if m.what == what { total += 1 } }
         assert total == 1
@@ -108,6 +108,8 @@ test "the claws open the way to the dash and no further" {
     assert s.found(find(w, '2'))
     // The garden and the hall of lost parcels open early.
     assert s.found(find(w, 'Q')) && s.found(find(w, 'N')) && s.count(w, 'g') == 4
+    // So does the way to the nose, which is worth most early on.
+    assert s.found(find(w, 'i')) && !explore(w, start_of(w), 0).found(find(w, 'i'))
     assert !s.found(find(w, '3'))
     assert !s.found(find(w, 'W'))
 }

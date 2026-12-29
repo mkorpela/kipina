@@ -184,8 +184,11 @@ async function rekey() {
   await page.evaluate(() => { K.app.goOn([2, 0, 3, 0, 1, 900, 0, 0, 0, 0, 0, 0, 0, 0, 1]); });
   await pause(page, 500);
   const y = (await state(page)).y;
-  await page.keyboard.down('g'); await pause(page, 180);
-  check((await state(page)).y < y - 12, 'keys: the new key jumps, also after a reload');
+  await page.keyboard.down('g');
+  // Watched for a while, since a busy machine shows few frames.
+  let jumped = false;
+  for (let i = 0; i < 60 && !jumped; i++) { await pause(page, 20); jumped = (await state(page)).y < y - 12; }
+  check(jumped, 'keys: the new key jumps, also after a reload');
   await page.keyboard.up('g'); await pause(page, 600);
   await press('p');
   check((await state(page)).screen === null, 'keys: a key taken from Pause no longer pauses');

@@ -236,6 +236,7 @@ button.big { font: 400 26px/1 Bangers, Impact, sans-serif; background: var(--lam
 .item i { font: 400 26px/1 Bangers, Impact, sans-serif; }
 .item.sold { background: #d9cfb8; box-shadow: none; }
 .item.sold i { font-size: 18px; }
+.item.dear i { opacity: .45; }
 .till { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-weight: 700; }
 .till b { font-size: 26px; vertical-align: -2px; }
 dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; align-items: center; }

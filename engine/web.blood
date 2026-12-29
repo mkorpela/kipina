@@ -40,6 +40,13 @@ pub fn kip_buy(game: u64, item: u32) -> u32 {
     if bought { 1 } else { 0 }
 }
 
+/// What the thing at this place on the shelf costs, in brass nuts.
+@export("kip_price")
+pub fn kip_price(item: u32) -> u32 {
+    if item.to_u64() >= SHELF.len() { return 0 }
+    SHELF[item.to_u64()].0
+}
+
 /// Go by tube post to another charging station. Answers 1 if it went.
 @export("kip_send")
 pub fn kip_send(game: u64, to: u32) -> u32 {
@@ -304,6 +311,7 @@ pub fn root(flag: u32) -> u32 {
         let _ = kip_save(game, mut save)
         let _ = kip_load(save, 1)
         let _ = kip_buy(game, 0)
+        let _ = kip_price(0)
         let _ = kip_send(game, 0)
         let _ = kip_hall(game, mut bytes)
         let _ = kip_free(game)

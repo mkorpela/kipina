@@ -40,6 +40,7 @@ K.GIFTS = {
   4: { art: 'get-express', sound: 'SHRIIP!', name: 'Express Stamp', text: 'Goes a long way. Your swipes reach further from now on.' },
   5: { art: 'get-fragile', sound: 'MMMM.', name: 'Fragile Stamp', text: 'Handle with care. Lamplight mends you twice as fast.' },
   6: { art: 'get-airmail', sound: 'FWIP!', name: 'Airmail Stamp', text: 'Never on the ground for long. You can dash again almost at once.' },
+  i: { art: 'get-nose', sound: 'SNIFF!', name: 'Brass Nose', text: 'Every letter knows where it wants to go, and now you can smell it too. From now on the map shows a red ring around the next place.' },
 };
 
 // The six parcel stickers from the hall of lost parcels, and a bag of nuts.
@@ -50,7 +51,7 @@ K.STICKERS = [
   { name: 'Carbon Copy', text: 'Every swipe happens twice.', color: '#ffa04d' },
   { name: 'Oversize', text: 'Huge sparks that hit twice as hard and go straight through.', color: '#ff6a55' },
   { name: 'Return to Sender', text: 'Orbs you swipe fly back as sparks.', color: '#6fb4ff' },
-  { name: 'Bag of nuts', text: 'Twenty-five brass nuts.', color: '#f0c860' },
+  { name: 'Bag of nuts', text: 'Ten brass nuts.', color: '#f0c860' },
 ];
 K.FIRST_STICKER = { art: 'get-sticker', sound: 'ZWIP!', text: 'From now on your swipes throw a spark. Every sticker adds its own trick to all the others.' };
 
@@ -107,15 +108,16 @@ K.LOKERO = {
   thanks: ['Stamped, sealed, yours.', 'No refunds. I have lost the form.', 'A pleasure. Do come again. Please.'],
   poor: 'That costs more nuts than you have. The rusty ones out there are full of them.',
   gone: 'Sold out! I have never said that before.',
+  nose: 'The courier before you had a brass nose that smelled where every letter wanted to go. It is still up in the Observatory. Nobody has collected it.',
   voice: 'That voice? That is the Warden. It used to read bedtime stories over those loudspeakers.',
   after: 'A letter going OUT? I have practised for a hundred years. ...Where does the stamp go?',
 };
-// In the order of SHELF in engine/game.blood.
+// In the order of SHELF in engine/game.blood, which knows the prices.
 K.SHELF = [
-  { icon: 'mapItem', name: 'Map of the ship', text: 'Shows every room, and what is still lying in it.', price: 20, bit: 256 },
-  { icon: 'oil', name: 'Quick oil', text: 'Run faster.', price: 40, bit: 64 },
-  { icon: 'coil2', name: 'Copper coil', text: 'Lighting a lamp takes less static.', price: 50, bit: 128 },
-  { icon: 'cell', name: 'Spare cell', text: 'One more bulb of health.', price: 70, bit: 512 },
+  { icon: 'mapItem', name: 'Map of the ship', text: 'Shows every room, and what is still lying in it.', bit: 256 },
+  { icon: 'oil', name: 'Quick oil', text: 'Run faster.', bit: 64 },
+  { icon: 'coil2', name: 'Copper coil', text: 'Lighting a lamp takes less static.', bit: 128 },
+  { icon: 'cell', name: 'Spare cell', text: 'One more bulb of health.', bit: 512 },
 ];
 
 K.PLANTS = [
@@ -156,7 +158,7 @@ K.FINDS = {
   1: { name: 'claws', high: 27, light: '255,150,70' }, 2: { name: 'dashgem', high: 28, light: '90,220,255' }, 3: { name: 'flare', high: 33, light: '255,190,70' },
   4: { name: 'stamp4', high: 25, light: '255,110,90' }, 5: { name: 'stamp5', high: 25, light: '255,215,110' }, 6: { name: 'stamp6', high: 25, light: '130,195,255' },
   '*': { name: 'page', high: 16, light: '255,240,200' }, '+': { name: 'cell', high: 17, light: '255,200,90' }, E: { name: 'chart', high: 17, light: '255,240,200' },
-  M: { name: 'crayon', high: 18, light: '215,170,255' }, n: { name: 'nuts', high: 17, light: '255,210,110' }, s: { name: 'seed', high: 23, light: '170,225,110' },
+  M: { name: 'crayon', high: 18, light: '215,170,255' }, i: { name: 'nose', high: 22, light: '255,150,120' }, n: { name: 'nuts', high: 17, light: '255,210,110' }, s: { name: 'seed', high: 23, light: '170,225,110' },
 };
 
 // What the Warden says over the loudspeakers, each once in a game.
@@ -189,7 +191,7 @@ K.goal = (s) => {
   return 'Find whoever is still awake. The Greenhouse is overgrown, but something in there still hums.';
 };
 K.GOAL_LOG = 'The log is whole again. Take it to the Warden on the bridge. There is one letter left to write.';
-// The same as a place, in map tiles.
+// The same as a place, in map tiles, for whoever has found the nose.
 K.goalAt = (s, engine) => {
   const find = (what) => { const f = engine.finds.find((m) => m.what === what); return [f.col, f.row]; };
   if (s.done) return null;

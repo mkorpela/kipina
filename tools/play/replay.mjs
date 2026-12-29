@@ -55,6 +55,11 @@ for (;;) {
     for (let i = 0; i < 4; i++) await page.locator('#shelf .item').nth(i).click();
     await shot('shop-after');
     await page.click('#shop-leave');
+  } else if (r.screen === 'map') {
+    // The nose opens the map by itself, to show what it is for.
+    await page.waitForTimeout(300);
+    await shot('map');
+    await page.keyboard.press('Escape');
   } else if (r.screen === 'boss') { await page.waitForTimeout(700); await shot('boss'); await page.click('#boss'); } else if (r.screen === 'end') { await page.waitForTimeout(200); await shot('end'); break; } else if (r.screen) { problems.push(`unexpected screen ${r.screen}`); break; } else if (r.i >= r.all) { await page.evaluate(() => { K.app.input.bits = () => 0; for (let k = 0; k < 400 && !K.app.screen; k++) K.app.step(); }); if (!await page.evaluate(() => K.app.screen)) { if (stage === 'ending') problems.push('the run ended without an ending'); break; } }
   await page.evaluate(() => { if (!K.app.screen) K.app.playing = false; });
 }
