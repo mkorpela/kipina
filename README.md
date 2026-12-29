@@ -2,7 +2,7 @@
 
 *A small fox. A dark ship. A very late letter.*
 
-**[Play it in the browser](https://pabot.org/kipina/)**
+**[Play it in the browser](https://pabot.org/kipina/)** · [Watch the trailer](https://youtu.be/idLqYKGnvZg) (45 seconds)
 
 [![The title, a small robot fox in a dark ship, and two moments from the game](web/preview.jpg)](https://pabot.org/kipina/)
 
