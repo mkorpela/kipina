@@ -660,6 +660,14 @@ test "a sentry can be made to light the lamp-eye" {
         if lit { break }
     }
     assert lit && g.world.lit
+    // Once solved it stays solved, through a rest and a save.
+    g.wake()
+    assert g.world.lit
+    let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
+    assert back.world.lit
+    back.put(34, 82)
+    let _ = back.hold(0, 700, CLICKED)
+    assert back.room == SORTING_ROOM && back.world.open_a > 0
 }
 
 test "the recorder plays five seconds back, and the echo holds a plate down" {

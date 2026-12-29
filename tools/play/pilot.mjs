@@ -470,10 +470,10 @@ const STAGES = {
   chase: { save: (at, has) => [2, 0, has(7), at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], run(p, { index }) { p.gather(index('6')); p.rest(p.e.stations.find((m) => p.inRoom(m, 13))); } },
   ending: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.rest(p.e.stations.find((m) => p.inRoom(m, 8))); p.boss(3); p.finish(); } },
   // The way from the furnace to the bridge without the chimney.
-  climb: { save: (at, has) => [2, 0, has(7), at(4), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.e.finds[i].what === 's' && p.inRoom(p.e.finds[i], 2))); p.rest(p.e.stations.find((m) => p.inRoom(m, 8))); } },
+  climb: { save: (at, has) => [2, 0, has(7), at(4), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 8) || (p.e.finds[i].what === 's' && p.inRoom(p.e.finds[i], 2)))); p.rest(p.e.stations.find((m) => p.inRoom(m, 8))); } },
   finds: { run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [0, 1, 2, 3].some((r) => p.inRoom(p.e.finds[i], r)))); } },
   finds2: { save: (at, has) => [2, 0, has(1), at(4), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [4, 5].some((r) => p.inRoom(p.e.finds[i], r)))); } },
-  finds3: { save: (at, has) => [2, 0, has(3), at(6), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [6, 7, 8].some((r) => p.inRoom(p.e.finds[i], r)))); } },
+  finds3: { save: (at, has) => [2, 0, has(3), at(6), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [6, 7].some((r) => p.inRoom(p.e.finds[i], r)))); } },
   finds4: { save: (at, has) => [2, 0, has(3), at(10), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 10))); } },
   outside: { save: (at, has) => [2, 0, has(7), at(13), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 13))); } },
   sorting: { save: (at, has) => [2, 0, has(1), at(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.sorting(); } },

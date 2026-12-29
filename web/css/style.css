@@ -102,6 +102,7 @@ button.big { font: 400 26px/1 Bangers, Impact, sans-serif; background: var(--lam
 #b-spark { right: 106px; bottom: 88px; width: 66px; height: 66px; font-size: 17px; opacity: .4; }
 #b-spark.ready { opacity: .95; background: #b8f3c4; }
 .tall #stick { left: 20px; bottom: calc(var(--safe-b) + 12vh); width: 168px; height: 168px; }
+@media (max-width: 380px) { .tall #stick { left: 8px; width: 146px; height: 146px; } }
 .tall #buttons { right: 14px; bottom: calc(var(--safe-b) + 12vh); }
 
 /* ── Screens ── */
@@ -241,7 +242,9 @@ input[type=checkbox] { width: 26px; height: 26px; margin: 0; accent-color: var(-
   .page#panel { max-height: calc(100dvh - 86px); }
   .page #panel-text { font-size: 15px; padding: .7em 1em; }
   .letter #panel-text { font-size: 15px; padding: 1em 1.4em; gap: .4em; }
-  #map-view { width: auto; height: min(46vh, 300px); max-width: 100%; }
+  #map-view { width: auto; height: min(38vh, 300px); max-width: 100%; }
+  #map .sheet:has(#tubes:not([hidden])) #map-view { width: auto; height: min(30vh, 300px); }
+  #map h2, #map-count { display: none; }
   #map .sheet, #options .sheet, #how .sheet { gap: 6px; padding-block: 8px; }
   #options .sheet { grid-template-columns: 1fr 1fr; column-gap: 24px; width: min(100%, 680px); }
   #options h2 { grid-column: 1 / -1; }

@@ -597,11 +597,10 @@ priv fn Game.meet_guardian(mut g: Game) {
     g.say(FIGHT, kind.to_u32())
 }
 
-/// Shutters close, the eye goes dark and the recorder falls silent when nobody is in the room.
+/// Shutters close and the recorder falls silent when nobody is in the room. The lamp-eye stays lit.
 priv fn Game.forget_puzzle(mut g: Game) {
     g.world.open_a = 0
     g.world.open_b = 0
-    g.world.lit = false
     g.echo = SILENT
     g.track.clear()
 }
@@ -654,6 +653,8 @@ priv fn Game.press_plates(mut g: Game) {
     g.world.open_b = if g.world.open_b > 0 { g.world.open_b - 1 } else { 0 }
     let b = g.body
     // A shutter never closes on anybody.
+    // With the lamp-eye lit the sorting hall has power again, and its shutters stay up.
+    if g.world.lit && g.room == SORTING_ROOM { g.world.open_a = SHUTTER_FRAMES }
     if g.world.open_a == 0 && g.world.touches(b.x, b.y, BODY_W, BODY_H, SHUTTER_A) { g.world.open_a = 1 }
     if g.world.open_b == 0 && g.world.touches(b.x, b.y, BODY_W, BODY_H, SHUTTER_B) { g.world.open_b = 1 }
     let pressed: Vec<u8> = []
@@ -938,6 +939,7 @@ pub fn Game.save(g: Game) -> [u32; 15] {
     if g.escaped { flags |= 16 }
     if g.garden_done { flags |= 32 }
     flags |= g.bright.to_u32() << 6
+    if g.world.lit { flags |= 256 }
     [SAVE_VERSION, g.abilities, g.taken, g.pod.to_u32(), g.seen, g.frames, g.deaths, flags, g.abilities & EARNED, g.nuts,
         g.lamps, g.seeds, pack_beds(g.beds), g.round, g.stops]
 }
@@ -996,6 +998,7 @@ pub fn Game.load(save: [u32], seed: u64) -> Option<Game> {
     g.world.warm = save[7] & 8 != 0
     g.escaped = save[7] & 16 != 0
     g.garden_done = save[7] & 32 != 0
+    g.world.lit = save[7] & 256 != 0
     g.wake()
     .Some(g)
 }
