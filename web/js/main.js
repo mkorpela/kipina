@@ -4,7 +4,7 @@
 const $ = (id) => document.getElementById(id);
 const pick = (list) => list[(Math.random() * list.length) | 0];
 
-K.options = { music: 0.75, effects: 0.8, shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, rumble: true, clock: false, xray: false, mute: false };
+K.options = { music: 0.75, effects: 0.8, shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, rumble: true, swap: false, clock: false, xray: false, mute: false };
 
 // What the player's browser remembers. Everything still works if it remembers nothing.
 K.memory = {
@@ -650,6 +650,7 @@ K.App = class {
     this.lastIn = { [this.now.room]: this.now.frames };
     this.caption(this.now.room);
     this.music(this.now);
+    if (K.STEAM[this.input.kind]) this.tip('steam', K.STEAM_TIP[this.input.kind === 'steamDesk' ? 0 : 1]);
     this.painter.frame(this.now, this.now, 1);
     if (document.hidden) this.open('pause');
   }
@@ -971,9 +972,9 @@ K.App = class {
   }
 
   controls() {
-    const d = this.input.device === 'pad' ? this.input.brand : this.input.device;
+    const d = this.input.kind;
     const n = K.NAMES[d];
-    $('how-head').textContent = { keys: 'Keyboard', touch: 'Touch', xbox: 'Controller', playstation: 'PlayStation controller', nintendo: 'Nintendo controller' }[d];
+    $('how-head').textContent = { keys: 'Keyboard', touch: 'Touch', xbox: 'Controller', playstation: 'PlayStation controller', nintendo: 'Nintendo controller' }[d] || 'Steam Deck';
     const rows = [['Walk', n.move], ['Jump', n.jump], ['Swipe', n.strike], ['Spark: light, start, water, talk', n.spark], ['Dash, once found', n.dash], ['Map', n.map], ['Pause', n.pause]];
     $('how-list').innerHTML = '';
     for (const [what, key] of rows) {
@@ -985,6 +986,10 @@ K.App = class {
       dd.append(k);
       $('how-list').append(dt, dd);
     }
+    $('how-steam').hidden = !K.STEAM[d];
+    $('how-steam').textContent = K.STEAM[d] || '';
+    $('pad-swap').hidden = this.input.device !== 'pad';
+    $('pad-swap').textContent = `Swap ${n.strike.split(' or ')[0]} and ${n.spark.split(' or ')[0]}${K.options.swap ? ' back' : ''}`;
     $('keys-change').hidden = d !== 'keys';
     $('keys-reset').hidden = true;
     $('how-words').hidden = false;
@@ -1143,6 +1148,7 @@ K.App = class {
     on('ease-yes', yes(() => this.courage(true)));
     on('ease-no', yes(() => this.close()));
     on('keys-change', yes(() => this.changeKeys()));
+    on('pad-swap', yes(() => { K.options.swap = !K.options.swap; K.memory.set('options', K.options); this.controls(); $('pad-swap').focus(); }));
     on('keys-reset', yes(() => { K.options.keys = {}; this.saveKeys(); this.changeKeys(); }));
     on('shop-leave', () => this.back());
     on('boss', () => this.bossDone?.());

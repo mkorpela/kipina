@@ -195,7 +195,111 @@ async function rekey() {
   await close();
 }
 
+// A Steam Deck, in every way it can reach the page. The orders of the buttons are those of Valve's own layouts,
+// of Chrome and of Firefox.
+const UA = (firefox) => (firefox ? 'Mozilla/5.0 (X11; Linux x86_64; rv:150.0) Gecko/20100101 Firefox/150.0' : 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36');
+const deck = async (firefox) => {
+  const it = await open({ width: 1280, height: 720, more: { userAgent: UA(firefox), screen: { width: 1280, height: 800 } } });
+  const { page } = it;
+  // What the engine is told in one frame after another, as the names of the moves.
+  it.moves = async (run) => {
+    await page.evaluate(() => { window.told = 0; const i = K.app.input; i.bitsOld ??= i.bits; i.bits = () => { const b = i.bitsOld(); window.told |= b; return b; }; });
+    await run(); await pause(page, 120);
+    return page.evaluate(() => Object.entries(K.BUTTON).filter(([, b]) => window.told & b).map(([n]) => n).join('+'));
+  };
+  it.play = () => page.evaluate(() => { K.app.story = null; K.app.goOn([2, 7, 0xffff, 2, 0xffff, 90000, 3, 0, 0, 57, 0x3ffff, 2, 0, 0, 0x3f]); K.app.tipUntil = 0; });
+  it.kind = () => page.evaluate(() => K.app.input.kind);
+  return it;
+};
+
+async function deckKeys(name, buttons, { move = 'ArrowRight', walk = 'RIGHT', no }) {
+  const { page, problems, close, moves, play, kind } = await deck();
+  const down = async (keys) => {
+    // Steam types both keys of one button in the same moment.
+    if (keys.length > 1 && keys.every((k) => /^(Enter|Space)$/.test(k))) { await page.evaluate((keys) => { for (const code of keys) (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { code, key: code === 'Space' ? ' ' : code, bubbles: true, cancelable: true })); }, keys); return; }
+    for (const k of keys) await (typeof k === 'number' ? page.evaluate((b) => dispatchEvent(Object.assign(new MouseEvent('mousedown', { button: b, cancelable: true, bubbles: true }))), k) : k === 'wheel' ? page.mouse.wheel(0, -100) : page.keyboard.down(k));
+  };
+  const up = async (keys) => { for (const k of keys) if (k !== 'wheel') await (typeof k === 'number' ? page.evaluate((b) => dispatchEvent(new MouseEvent('mouseup', { button: b, cancelable: true, bubbles: true })), k) : /^(Enter|Space)$/.test(k) ? page.evaluate((code) => document.body.dispatchEvent(new KeyboardEvent('keyup', { code, bubbles: true })), k) : page.keyboard.up(k)); };
+  const tap = async (keys) => { await down(keys); await pause(page, 60); await up(keys); await pause(page, 60); };
+  // One press of A is one step in the menus.
+  await tap(buttons.A);
+  check(await page.evaluate(() => K.app.screen) === 'choose', `${name}: A picks once`);
+  await tap(no);
+  check(await page.evaluate(() => K.app.screen) === 'title', `${name}: B goes back`);
+  await play();
+  check(await moves(() => tap([move])) === walk, `${name}: the stick or cross walks`);
+  for (const [button, want] of [['A', 'JUMP'], ['R2', 'STRIKE'], ['L2', 'SPARK'], ...Object.entries(buttons.more)]) {
+    await play();
+    const got = await moves(() => tap(buttons[button] || buttons.keys[button]));
+    check(got === want, `${name}: ${button} is ${got || 'nothing'}`);
+    check(!await page.evaluate(() => K.app.screen), `${name}: ${button} opens no screen`);
+  }
+  check(await kind() === name, `${name}: recognised as ${await kind()}`);
+  // Every button that the game names does what it says.
+  const names = await page.evaluate(() => K.NAMES[K.app.input.kind]);
+  for (const [what, want] of [['jump', 'JUMP'], ['strike', 'STRIKE'], ['dash', 'DASH'], ['spark', 'SPARK']]) {
+    for (const b of names[what].split(' or ')) { await play(); const got = await moves(() => tap(buttons[b] || buttons.keys[b])); check(got === want, `${name}: "${b}" for ${what} is ${got}`); }
+  }
+  // The shoulder buttons are Ctrl and Alt on the desktop. Walking goes on under them, and Alt with an arrow stays on the page.
+  if (name === 'steamDesk') { await play(); const got = await moves(async () => { await down(['Alt', 'ArrowLeft']); await pause(page, 80); await up(['ArrowLeft', 'Alt']); }); check(got === 'LEFT+DASH' && await page.evaluate(() => K.app.playing), `${name}: R1 while walking is ${got}`); }
+  await play(); await tap(buttons.keys[names.map]);
+  check(await page.evaluate(() => K.app.screen) === 'map', `${name}: ${names.map} opens the map`);
+  await play(); await tap(buttons.keys.Menu);
+  check(await page.evaluate(() => K.app.screen) === 'pause', `${name}: Menu pauses`);
+  await page.evaluate(() => K.app.controls());
+  check(await page.isVisible('#how-steam') && await page.textContent('#how-head') === 'Steam Deck', `${name}: Controls tells how to get the gamepad`);
+  if (out) await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 85 });
+  // Another letter means a real keyboard.
+  await play(); await page.keyboard.press('KeyX');
+  check(await kind() === 'keys', `${name}: a real keyboard is noticed`);
+  check(!problems.length, `${name}: no console errors ${problems.join(' | ')}`);
+  await close();
+}
+
+async function deckPad(name, firefox, id, mapping, count, axes, at) {
+  const { page, problems, close, moves, play, kind } = await deck(firefox);
+  await page.evaluate(({ id, mapping, count, axes }) => {
+    window.pad = { id, index: 0, connected: true, mapping, axes: [...axes], buttons: Array.from({ length: count }, () => ({ pressed: false, touched: false, value: 0 })), timestamp: 0 };
+    navigator.getGamepads = () => [window.pad, null, null, null];
+  }, { id, mapping, count, axes });
+  const set = (where, on) => page.evaluate(({ where, on, axes }) => {
+    if (typeof where === 'number') pad.buttons[where] = { pressed: on, touched: on, value: +on };
+    else pad.axes[where[0]] = on ? where[1] : axes[where[0]];
+  }, { where, on, axes });
+  await play(); await pause(page, 150);
+  check(await moves(async () => {}) === '', `${name}: nothing is pressed at rest`);
+  for (const [button, want] of Object.entries({ A: 'JUMP', X: 'STRIKE', B: 'DASH', Y: 'SPARK', L1: 'SPARK', R1: 'DASH', L2: 'SPARK', R2: 'DASH', up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT', stick: 'RIGHT' })) {
+    await play();
+    const got = await moves(async () => { await set(at[button], true); await pause(page, 60); await set(at[button], false); });
+    check(got === want, `${name}: ${button} is ${got || 'nothing'}`);
+  }
+  check(await kind() === 'deck', `${name}: recognised as ${await kind()}`);
+  for (const [button, want] of [['Menu', 'pause'], ['View', 'map']]) {
+    await play(); await set(at[button], true); await pause(page, 60); await set(at[button], false); await pause(page, 60);
+    check(await page.evaluate(() => K.app.screen) === want, `${name}: ${button} opens ${want}`);
+  }
+  await page.evaluate(() => K.app.controls());
+  check(await page.textContent('#pad-swap') === 'Swap X and Y' && !await page.isVisible('#how-steam'), `${name}: X and Y can be swapped`);
+  await page.click('#pad-swap'); await play();
+  const got = await moves(async () => { await set(at.X, true); await pause(page, 60); await set(at.X, false); });
+  check(got === 'SPARK', `${name}: and then X is ${got}`);
+  check(!problems.length, `${name}: no console errors ${problems.join(' | ')}`);
+  await close();
+}
+
+const PAD = { A: 0, B: 1, X: 2, Y: 3, L1: 4, R1: 5, L2: 6, R2: 7, View: 8, Menu: 9, up: 12, down: 13, left: 14, right: 15, stick: [0, 1] };
+const steamDeck = () => Promise.all([
+  deckKeys('steamDesk', { A: ['Enter'], R2: [0], L2: [2], more: { Y: 'JUMP', L1: 'DASH', R1: 'DASH', L4: 'DASH' }, keys: { Y: ['Space'], L1: ['Control'], R1: ['Alt'], L4: ['Shift'], View: ['Tab'], Menu: ['Escape'] } }, { no: ['Escape'] }),
+  deckKeys('steamWeb', { A: ['Enter', 'Space'], R2: [0], L2: [2], more: { B: 'DASH', Y: 'SPARK', L1: 'DASH', R1: 'SPARK' }, keys: { B: [3], Y: [4, 'KeyS'], L1: [3], R1: [4], L5: [1], Menu: ['Escape'] } }, { no: [3] }),
+  deckKeys('steamWasd', { A: ['Space'], R2: [0], L2: [2], more: { X: 'STRIKE', B: 'SPARK', Y: 'SPARK', R1: 'DASH', L1: 'DASH', L3: 'DASH' }, keys: { X: ['KeyR'], B: ['KeyE'], Y: ['KeyF'], R1: ['wheel'], L1: ['wheel'], L3: ['Shift'], View: ['Tab'], Menu: ['Escape'] } }, { move: 'KeyD', no: ['KeyE'] }),
+  deckPad('deck in Chrome', false, 'Microsoft X-Box 360 pad 0 (STANDARD GAMEPAD Vendor: 28de Product: 11ff)', 'standard', 17, [0, 0, 0, 0], PAD),
+  deckPad('deck in Firefox', true, '28de-11ff-Microsoft X-Box 360 pad 0', 'standard', 17, [0, 0, 0, 0], { ...PAD, X: 3, Y: 2 }),
+  deckPad('deck in an older Firefox', true, '28de-11ff-Microsoft X-Box 360 pad 0', '', 11, [0, 0, -1, 0, 0, -1, 0, 0], { ...PAD, L2: [2, 1], R2: [5, 1], View: 6, Menu: 7, up: [7, -1], down: [7, 1], left: [6, -1], right: [6, 1] }),
+  deckPad('deck without Steam in an older Firefox', true, '28de-1205-Steam Deck', '', 24, [0, 0, 0, 0, 0, 0, 0, 0, -1, -1], { ...PAD, A: 3, B: 4, X: 5, Y: 6, L1: 7, R1: 8, L2: [9, 1], R2: [8, 1], View: 11, Menu: 12, up: 16, down: 17, left: 18, right: 19 }),
+]);
+
 await Promise.all([
+  steamDeck(),
   rekey(),
   mixed(),
   phone('portrait', 390, 844), phone('small', 360, 640), phone('landscape', 844, 390), phone('tablet', 1024, 768),

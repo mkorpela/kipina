@@ -9,6 +9,8 @@ const run = async (name, size) => {
   // Pictures the page already has would hide the wait, so each panel here asks for a new address.
   await page.route('**/art/*slow*', async (route) => {
     await new Promise((ok) => setTimeout(ok, 350));
+    // On a busy computer that can be a frame or two. The page must have had time to show the wait.
+    await page.evaluate(() => new Promise((ok) => { let n = 0; const count = () => (++n > 9 ? ok() : requestAnimationFrame(count)); count(); })).catch(() => {});
     const url = route.request().url().replace(/\.slow\d+/, '');
     const answer = await route.fetch({ url });
     await route.fulfill({ response: answer }).catch(() => {});

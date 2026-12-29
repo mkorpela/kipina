@@ -221,6 +221,14 @@ K.LESSONS_TOUCH = { jump: 'Press {jump}', high: 'Hold {jump} for longer', swipe:
 
 // Smaller tips that appear once, close to where they help. Places are map tiles. The puzzle rooms have none:
 // there the machines show what they do.
+// For a Steam Deck that shows the browser a keyboard instead of its buttons.
+{
+  const real = 'the real buttons: X swipes, B dashes and Y sparks.';
+  const pick = `Steam is sending keys to the browser now. Press the Steam button, open the controller settings and choose a gamepad layout to get ${real}`;
+  K.STEAM = { steamDesk: `Steam is sending keys to the browser now. Hold the Menu button (three lines) for a moment to get ${real}`, steamWeb: pick, steamWasd: pick };
+  K.STEAM_TIP = ['Hold the Menu button (three lines) for a moment to play with the real buttons.', 'A gamepad layout in Steam works better. See Controls in the pause menu.'];
+}
+
 K.TIPS = [
   { id: 'station', text: 'Plugged in, rested and saved. If you fall, you wake up here.' },
   { id: 'drop', room: 2, from: [60, 40], to: [90, 50], text: 'Hold down and press {jump} to drop through a ledge.' },

@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core';
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '../../web');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.mp3': 'audio/mpeg', '.ttf': 'font/ttf' };
 
-export async function open({ width = 1280, height = 720, phone = false, scale = 1, strict = false } = {}) {
+export async function open({ width = 1280, height = 720, phone = false, scale = 1, strict = false, more = {} } = {}) {
   const server = createServer(async (req, res) => {
     const path = normalize(join(WEB, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html')));
     if (!path.startsWith(WEB)) { res.writeHead(403).end(); return; }
@@ -31,7 +31,7 @@ export async function open({ width = 1280, height = 720, phone = false, scale = 
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const browser = await chromium.launch({ executablePath: process.env.KIPINA_CHROME, args: [`--autoplay-policy=${strict ? 'document-user-activation-required' : 'no-user-gesture-required'}`] });
-  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: phone, isMobile: phone });
+  const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: phone, isMobile: phone, ...more });
   const page = await context.newPage();
   const problems = [];
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`); });

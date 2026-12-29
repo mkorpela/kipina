@@ -40,6 +40,12 @@ Charging stations save the game. **Brave** is the intended difficulty; **Gentle*
 slower dangers, and is a good start on a touch screen. You can switch between them in the middle of a
 game under Options, which also has music, effects, screen shake, vibration and a clock for the hurried.
 
+On a **Steam Deck**, Steam shows the browser a keyboard and a mouse unless told otherwise. The game can be
+played that way, and names the right buttons (R2 swipes, L2 sparks, L1 dashes). To get the gamepad itself,
+hold the Menu button (three lines) for a moment on the desktop, or choose a gamepad layout in the controller
+settings in gaming mode. If the browser still sees no gamepad, it may lack the permission. For Chrome from
+Flathub: `flatpak override --user --filesystem=/run/udev:ro com.google.Chrome`, then start it again.
+
 On a phone the game is best held sideways. **Full screen** on the title screen hides the browser's bars.
 iPhones do not allow that, so there the button tells how to put the game on the home screen instead.
 
@@ -96,7 +102,7 @@ node tools/play/tour.mjs                          # pictures of every room and s
 node tools/play/hunt.mjs                          # how fast the search is
 node tools/play/trailer.mjs                       # a trailer from recorded runs, needs ffmpeg
 node tools/play/preview.mjs                       # the picture shown when the link is shared
-node tools/play/devices.mjs                       # phones, tablets, three controllers, saving
+node tools/play/devices.mjs                       # phones, tablets, controllers, a Steam Deck, saving
 node tools/play/small.mjs                         # every screen on small phones, quick taps, near misses
 node tools/play/music.mjs                         # which track plays where, looping, the first touch
 node tools/play/corners.mjs                       # endings seen twice, lost pictures and other corners
