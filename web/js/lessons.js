@@ -75,7 +75,7 @@ K.Lessons = class {
       return { id: s.charge < cost ? 'run' : 'dazzle', ...lampOf(near) };
     }
     if (s.fighting || s.wave || s.heat) return null;
-    if (s.abilities & 1 && !this.knows('kick')) { if (s.sliding) return me('kick'); if (s.room === 1) return me('cling'); }
+    if (s.abilities & 1 && !this.knows('kick')) { if (s.sliding) return me('kick'); if (s.room === 1 || (s.room === 3 && s.x < 15 * 16)) return me('cling'); }
     if (s.abilities & 2 && !this.knows('dash')) return me('dash');
     if (s.abilities & 4 && !this.knows('flare')) return me(s.grounded ? 'flare' : 'again');
     return null;

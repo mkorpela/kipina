@@ -1,0 +1,20 @@
+{
+ "style": "Style: match the reference images' modern European science-fiction comic album look exactly: confident black ink outlines of varying weight, flat cel colours with one shadow tone, warm brass with rivets, crisp clean silhouettes. These are shown very small in a corner of the screen, so: big simple shapes, thick outlines, few details, strong contrast. Seen perfectly straight from the front. Perfectly flat pure green #00FF00 background with no floor, no shadow and no glow on the background. No text, no letters, no numbers, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "meter-bulbs",
+   "prompt": "Sheet of exactly 2 game props side by side in 2 equal columns, one centred in each half, exactly the same size, shape and height, generous margin. Left: a chubby round ship's light bulb hanging straight down from a short brass screw socket with a small brass loop on top, switched on: warm amber-yellow glass, a bright white-hot curly filament, one crisp white highlight. Right: the very same bulb switched off: cold dark blue-grey glass, a thin dull filament, one pale highlight, the same brass socket and loop but a little darker.",
+   "aspect": "4:3", "size": "1K", "refs": ["props", "props-3"]
+  },
+  {
+   "name": "meter-ring",
+   "prompt": "One single game prop in the centre: a perfectly round ship's porthole frame, a thick brass ring with six chunky rivets and an inner dark-steel lip. The hole in the middle is completely empty and shows the same flat pure green #00FF00 background through it. The ring fills most of the picture. No glass, no hinge, no bracket, nothing else.",
+   "aspect": "1:1", "size": "1K", "refs": ["props", "hatches"]
+  },
+  {
+   "name": "meter-boss",
+   "prompt": "One single game prop in the centre: a very long, thin, perfectly straight horizontal boiler gauge: an empty dark glass tube, the same thickness along its whole length, held at each end by a heavy riveted brass cap with a small valve wheel, left and right caps mirror each other. The glass tube between the caps is empty, dark blue-black, with one thin pale highlight line along the top. It spans almost the whole width of the picture.",
+   "aspect": "21:9", "size": "1K", "refs": ["props", "props-3"]
+  }
+ ]
+}

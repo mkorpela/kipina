@@ -135,7 +135,8 @@ test "the puzzle rooms keep what is behind their shutters" {
     w.lit = false
     let s = explore(w, start_of(w), CLAWS | PHASE | FLARE)
     assert !s.found(find(w, 'E')) && !s.found(find(w, 'M'))
-    assert s.count(w, 'n') == 0
+    // Only the two stacks outside those rooms.
+    assert s.count(w, 'n') == 2
 }
 
 @timeout(ms: 120000)
@@ -145,10 +146,52 @@ test "with everything, the whole ship is in reach" {
     assert s.found(find(w, 'W')) && s.found(find(w, 'L'))
     assert s.found(find(w, '4')) && s.found(find(w, '5')) && s.found(find(w, '6'))
     assert s.count(w, '*') == 8
-    assert s.count(w, '+') == 5
+    assert s.count(w, '+') == 6
     assert s.found(find(w, 'E')) && s.found(find(w, 'M'))
-    assert s.count(w, 'n') == 2
+    assert s.count(w, 'n') == 4
     assert s.count(w, 's') == 4 && s.count(w, 'g') == 4 && s.count(w, 'l') == 27
+}
+
+/// The rooms that were open, as bits. A doorway with a curtain in it is not a room yet.
+priv fn Search.rooms(s: Search) -> u32 {
+    let tiles: [u64; 17] = [0; 17]
+    for at in 0..s.been.len() {
+        if s.been[at] { tiles[room_at((at % MAP_W).to_f32() * TILE, (at / MAP_W).to_f32() * TILE)] += 1 }
+    }
+    let rooms: u32 = 0
+    for i in 0..tiles.len() { if tiles[i] >= 100 { rooms |= 1u32 << i.to_u32() } }
+    rooms
+}
+
+@timeout(ms: 120000)
+test "every new move opens new rooms, and something in the rooms that were open before" {
+    let stages: [(u32, bool); 4] = [(0, false), (CLAWS, false), (CLAWS | PHASE, false), (CLAWS | PHASE | FLARE, true)]
+    let before = explore(ship(false), start_of(ship(false)), 0)
+    for i in 1..stages.len() {
+        let (abilities, warm) = stages[i]
+        let w = ship(warm)
+        let now = explore(w, start_of(w), abilities)
+        let old = before.rooms()
+        assert now.rooms() & old == old
+        assert (now.rooms() ^ old).popcount() >= 2
+        let back: u64 = 0
+        for m in w.marks {
+            if m.what != '+' && m.what != 'n' && m.what != 's' && m.what != '*' && m.what != '4' { continue }
+            let (x, y) = m.middle()
+            if now.found(m) && !before.found(m) && old & (1u32 << room_at(x, y).to_u32()) != 0 { back += 1 }
+        }
+        assert back >= 1
+        before = now
+    }
+}
+
+test "the duct beside the claws needs them" {
+    let w = ship(false)
+    let claws = find(w, '1')
+    // The top of the duct in the ceiling of the Greenhouse, over the ledge next to them.
+    let at = (claws.row - 8) * MAP_W + claws.col + 6
+    assert !explore(w, start_of(w), 0).been[at]
+    assert explore(w, start_of(w), CLAWS).been[at]
 }
 
 /// From every tile a player can stand in, a recharge pod can be reached again.

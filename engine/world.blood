@@ -127,6 +127,8 @@ priv fn tile_of(letter: u8) -> u8 {
 pub fn World.new() -> World {
     let tiles: Vec<u8> = Vec.filled(MAP_W * MAP_H, HULL)
     let marks: Vec<Mark> = []
+    // Saves know the finds by their number, so the ones added later go last.
+    let later: Vec<Mark> = []
     for sy in 0..SCREENS_Y {
         for sx in 0..SCREENS_X {
             let lines = screen(sx, sy).lines()
@@ -137,11 +139,17 @@ pub fn World.new() -> World {
                     let row = sy * SCREEN_H + y
                     let tile = tile_of(letter)
                     tiles[row * MAP_W + col] = tile
-                    if tile == AIR && letter != '.' { marks.push(Mark { what: letter, col, row }) }
+                    if tile != AIR || letter == '.' { continue }
+                    match letter {
+                        'k' => later.push(Mark { what: 'n', col, row }),
+                        'j' => later.push(Mark { what: '+', col, row }),
+                        _ => marks.push(Mark { what: letter, col, row }),
+                    }
                 }
             }
         }
     }
+    for m in later { marks.push(m) }
     World { tiles, marks, shut: false, warm: false, open_a: 0, open_b: 0, lit: false, power: false }
 }
 

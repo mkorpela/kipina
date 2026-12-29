@@ -641,7 +641,7 @@ K.App = class {
     this.painter.ink = [];
     this.painter.lights = [];
     this.painter.newHall();
-    this.painter.hadNuts = false;
+    Object.assign(this.painter, { hadNuts: false, bulbs: undefined, wentOut: undefined, held: undefined });
     this.speaker.clear();
     $('tip').classList.remove('show');
     this.tipUntil = 0;

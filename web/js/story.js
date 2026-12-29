@@ -185,7 +185,7 @@ K.goal = (s) => {
   if (s.abilities & 4) return 'The top of the Spine is too smooth to climb, but you can jump twice now. Somebody is up there.';
   if (s.warm) return 'The boiler doors stand open. Something bright is hanging behind the furnace.';
   if (s.abilities & 2) return 'Static lets you through now. Under the west end of the Coolant Works the floor is only a grating, and it is warm down there.';
-  if (s.abilities & 1) return 'Metal walls can be climbed now. The far end of the Coolant Works goes up a long way.';
+  if (s.abilities & 1) return 'Metal walls can be climbed now. There is a duct in the ceiling next to where the claws lay, and the far end of the Coolant Works goes up a long way.';
   return 'Find whoever is still awake. The Greenhouse is overgrown, but something in there still hums.';
 };
 K.GOAL_LOG = 'The log is whole again. Take it to the Warden on the bridge. There is one letter left to write.';
@@ -249,10 +249,10 @@ K.BACKSTAGE = {
   played: 'A test player made of code. In one run it found everything on the ship, lit every lamp, beat both guardians and reached the ending, in nine and a half minutes of play. It knows where things are and thinks as long as it likes between steps, so expect to need longer. In the two big fights it reacts slowly and cannot see what comes. No person has played this version from start to end yet, so whether it is fair, and fun, is for you to say.',
   wrong: 'Late in the night the test player, wearing every sticker, landed the last blow on a guardian and the rules stopped dead. Blood named the exact line, and a test now guards it. The first fire tail looked bad enough that a person asked for a fox tail instead. A review found touch buttons that vanished and music that stayed silent on phones. Phones and controllers have only been tested in a simulated browser.',
   list: [
-    ['Rules', '3,100 lines of Blood and a map drawn in 670 lines of text. Together they are a 99 KB WebAssembly file.'],
-    ['Tests', '71. The largest search in them goes through 14 million situations.'],
-    ['Page', '5,300 lines of plain JavaScript, with no libraries.'],
-    ['Pictures', '99 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
+    ['Rules', '3,100 lines of Blood and a map drawn in 670 lines of text. Together they are a 100 KB WebAssembly file.'],
+    ['Tests', '74. The largest search in them goes through 14 million situations.'],
+    ['Page', '5,500 lines of plain JavaScript, with no libraries.'],
+    ['Pictures', '102 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
     ['Music', '33 pieces ordered from lyria-4. 19 are in the game.'],
     ['Sound effects', 'No recordings. Each one is a few lines of code.'],
     ['Price', 'About 45 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],

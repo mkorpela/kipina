@@ -71,6 +71,24 @@ K.Art = class {
       w.globalCompositeOperation = 'source-in';
       w.fillStyle = '#fff';
       w.fillRect(0, 0, src.width, src.height);
+      // The tail without any static in it, for the meter.
+      const tail = this.art.images.tail;
+      this.cold = document.createElement('canvas');
+      this.cold.width = tail.width;
+      this.cold.height = tail.height;
+      const c = this.cold.getContext('2d');
+      c.drawImage(tail, 0, 0);
+      c.globalCompositeOperation = 'saturation';
+      c.fillStyle = '#808080';
+      c.fillRect(0, 0, tail.width, tail.height);
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = '#5f7488';
+      c.fillRect(0, 0, tail.width, tail.height);
+      c.globalCompositeOperation = 'destination-in';
+      c.drawImage(tail, 0, 0);
+      this.over = document.createElement('canvas');
+      this.over.width = tail.width;
+      this.over.height = tail.height;
     }
 
     resize(wide, high) {
@@ -882,77 +900,80 @@ K.Art = class {
     meters(s) {
       const g = this.g;
       const u = this.scale * this.small;
+      // The meters fade while Kipinä is behind them.
+      const behind = (s.x + 5 - this.cam.x) / this.small < Math.max(118, 46 + s.maxHp * 11) && (s.y + 6 - this.cam.y) / this.small < 52 && !s.dead;
+      this.faded = (this.faded ?? 1) + ((behind ? 0.28 : 1) - (this.faded ?? 1)) * 0.14;
       g.save();
+      g.globalAlpha = this.faded;
       g.scale(u, u);
       g.lineJoin = 'round';
-      // Portrait.
-      const cx = 19;
-      const cy = 19;
+      const im = this.art.images.sprites;
+      const piece = (name, x, y, k, o) => { const a = K.ATLAS[name]; K.sprite(g, im, name, x, y, k, 1, a[4] + a[2] / 2, a[5] + a[3] / 2, o); };
+
+      // How much static there is: Kipinä's own tail, sticking out of the porthole.
+      this.tailMeter(s, 33, 33.5);
+
+      // A string of bulbs, one for each point of health.
+      const n = s.maxHp;
+      // On a small phone the string has to end before the buttons in the corner.
+      const gap = Math.min(11, (this.canvas.width / u - (this.small > 1 ? 82 : 60)) / n);
+      const cord = (x) => 4 + Math.sin(((x - 34) / (n * gap + 6)) * Math.PI) * 2.2;
+      const far = 43 + (n - 0.4) * gap;
+      for (const [color, wide] of [[K.INK, 2.3], ['#5d6b57', 0.8]]) {
+        g.beginPath();
+        g.moveTo(30, 9);
+        // The cord sags a little under every bulb.
+        for (let i = 0; i <= n; i++) {
+          const x = i < n ? 43 + i * gap : far;
+          g.quadraticCurveTo(x - gap / 2, cord(x - gap / 2) - 2.4, x, cord(x) - (i < n ? 0 : 1.6));
+        }
+        g.strokeStyle = color;
+        g.lineWidth = wide;
+        g.lineCap = 'round';
+        g.stroke();
+      }
+      g.lineCap = 'butt';
+      piece('ring', far + 0.6, cord(far) - 1.6, 0.03);
+      if (this.bulbs === undefined || s.hp > this.bulbs) this.bulbs = s.hp;
+      if (s.hp < this.bulbs) { this.wentOut = [this.bulbs, this.time]; this.bulbs = s.hp; }
+      for (let i = 0; i < n; i++) {
+        const x = 43 + i * gap;
+        // The last one flickers. One that has just gone out swings and blinks a little first.
+        const since = this.wentOut && i >= s.hp && i < this.wentOut[0] ? this.time - this.wentOut[1] : 99;
+        const lit = i < s.hp ? !(s.hp === 1 && this.time % 34 < 9) : since < 24 && since % 8 < 4;
+        const turn = since < 60 ? Math.sin(since * 0.35) * 0.35 * (1 - since / 60) : Math.sin(this.time * 0.03 + i * 1.7) * 0.035;
+        const a = K.ATLAS.bulb1;
+        if (lit) {
+          const y = cord(x) + 11;
+          const glow = g.createRadialGradient(x, y, 1, x, y, 9);
+          glow.addColorStop(0, 'rgba(255,205,96,.5)');
+          glow.addColorStop(1, 'rgba(255,180,60,0)');
+          g.fillStyle = glow;
+          g.fillRect(x - 9, y - 9, 18, 18);
+        }
+        K.sprite(g, im, lit ? 'bulb1' : 'bulb0', x, cord(x) - 1.6, 0.122, 1, a[4] + a[2] / 2, a[5] + 4, { turn });
+      }
+
+      // The fox behind its porthole.
+      const cx = 20.5;
+      const cy = 21;
       g.beginPath();
-      g.arc(cx, cy, 12.5, 0, 7);
-      g.fillStyle = s.hp === 1 && this.time % 40 < 20 ? '#b8321f' : '#1d3b4a';
+      g.arc(cx, cy, 13.6, 0, 7);
+      g.fillStyle = s.hp === 1 && this.time % 40 < 20 ? '#b8321f' : '#24485a';
       g.fill();
       g.save();
       g.clip();
       const face = s.dead ? 'hurt' : s.mercy > 40 ? 'hurt' : s.hp === s.maxHp && s.resting ? 'sit' : 'idle1';
       const head = { idle1: [160, 92], sit: [121, 102], hurt: [104, 80] }[face];
-      K.sprite(g, this.art.images.sprites, face, cx, cy + 1, 0.15, 1, head[0], head[1]);
+      K.sprite(g, im, face, cx, cy + 1, 0.155, 1, head[0], head[1]);
       g.restore();
-      g.strokeStyle = K.INK;
-      g.lineWidth = 2;
-      g.stroke();
-      g.beginPath();
-      g.arc(cx, cy, 12.5, 0, 7);
-      g.stroke();
+      piece('ring', cx, cy, 0.232);
 
-      // A string of bulbs, one for each point of health.
-      const n = s.maxHp;
-      const gap = 11.5;
-      const cord = (x) => 9 + Math.sin(((x - 34) / (n * gap)) * Math.PI) * 2.6;
-      g.beginPath();
-      for (let x = 31; x <= 36 + n * gap; x += 2) g.lineTo(x, cord(x));
-      g.strokeStyle = K.INK;
-      g.lineWidth = 2.4;
-      g.stroke();
-      g.strokeStyle = '#8d7a4e';
-      g.lineWidth = 0.9;
-      g.stroke();
-      for (let i = 0; i < n; i++) {
-        const x = 40 + i * gap;
-        const y = cord(x) + 7.6;
-        const lit = i < s.hp;
-        const last = lit && s.hp === 1 && this.time % 30 < 10;
-        g.strokeStyle = K.INK;
-        g.lineWidth = 2;
-        g.beginPath();
-        g.moveTo(x - 1.9, y - 4);
-        g.bezierCurveTo(x - 7.4, y + 1.4, x - 3.4, y + 6.4, x, y + 6.4);
-        g.bezierCurveTo(x + 3.4, y + 6.4, x + 7.4, y + 1.4, x + 1.9, y - 4);
-        g.closePath();
-        g.stroke();
-        g.fillStyle = lit && !last ? '#ffbf3d' : '#27323f';
-        g.fill();
-        if (lit && !last) {
-          g.fillStyle = '#fff3c4';
-          g.beginPath();
-          g.ellipse(x - 1.2, y + 1.6, 1.4, 2.2, 0.4, 0, 7);
-          g.fill();
-        }
-        g.fillStyle = '#c9a24c';
-        g.beginPath();
-        g.rect(x - 2.2, y - 6.6, 4.4, 3.2);
-        g.lineWidth = 1.4;
-        g.stroke();
-        g.fill();
-      }
-      this.tailMeter(s, 33, 27);
       // Brass nuts, once there are any.
       if (s.nuts || this.hadNuts) {
         this.hadNuts = true;
-        const a = K.ATLAS.nut;
-        const k = (this.nutPop > this.time ? 0.088 : 0.075);
-        K.sprite(g, this.art.images.sprites, 'nut', 14, 43, k, 1, a[4] + a[2] / 2, a[5] + a[3] / 2);
-        this.text(String(s.nuts), 24 + String(s.nuts).length * 2.2, 43.6, 10, '#ffe08a');
+        piece('nut', 97, 34, this.nutPop > this.time ? 0.1 : 0.085);
+        this.text(String(s.nuts), 103.5 + String(s.nuts).length * 2.6, 34.6, 11, '#ffe08a');
       }
       if (K.options.clock) {
         const t = s.frames / 60;
@@ -966,73 +987,127 @@ K.Art = class {
         if (!w) return;
         const [name, most] = s.fighting === 2 ? ['THE STOKER', 22] : ['THE WARDEN', 34];
         this.shown = this.shown === undefined ? w.hp : this.shown + (w.hp - this.shown) * 0.12;
-        const wide = 200;
+        // A boiler gauge: two brass ends and a glass tube, which is drawn as long as it needs to be.
         const ww = this.canvas.width / u;
         const hh = this.canvas.height / u;
+        const [sx, sy, sw, sh] = K.ATLAS.gauge;
+        const k = 0.17;
+        const end = 140;
+        const wide = Math.min(214, ww * 0.6);
+        const cap = end * k;
         g.save();
         g.scale(u, u);
-        g.translate(ww / 2 - wide / 2, hh - 14);
-        g.font = '10px Bangers, Impact, sans-serif';
-        g.textAlign = 'left';
-        g.textBaseline = 'alphabetic';
-        g.lineWidth = 3;
-        g.strokeStyle = K.INK;
-        g.strokeText(name, 1, -3);
-        g.fillStyle = '#fdfaf0';
-        g.fillText(name, 1, -3);
-        g.beginPath();
-        g.roundRect(0, 0, wide, 6, 2.5);
-        g.stroke();
-        g.fillStyle = '#251a22';
-        g.fill();
-        for (const [v, c] of [[this.shown, '#ffd9a0'], [w.hp, w.hp <= most / 2 ? '#ff5a2c' : '#d8322e']]) {
+        g.translate(ww / 2 - wide / 2, hh - 21);
+        const high = sh * k;
+        g.drawImage(this.art.images.sprites, sx + end, sy, sw - end * 2, sh, cap - 0.5, 0, wide - cap * 2 + 1, high);
+        const angry = w.hp <= most / 2;
+        const glowing = (stops) => { const f = g.createLinearGradient(0, high * 0.26, 0, high * 0.74); stops.forEach((c, i) => f.addColorStop(i / (stops.length - 1), c)); return f; };
+        for (const [v, fill] of [[this.shown, glowing(['#fff6e0', '#ffe2ae', '#e9b878'])], [w.hp, glowing(angry ? ['#ffd27a', '#ff8a2e', '#f2541f', '#a82a12'] : ['#ff9a72', '#e8432f', '#c42a28', '#7c1620'])]]) {
+          if (v <= 0) continue;
+          const long = ((wide - cap * 2 + 5) * v) / most;
+          const from = cap - 2.5;
+          // What is in the tube slops about a little at its free end.
+          const slop = Math.sin(this.time * 0.09) * 0.8;
           g.beginPath();
-          g.roundRect(0, 0, Math.max(3, (wide * v) / most), 6, 2.5);
-          g.fillStyle = c;
+          g.moveTo(from, high * 0.26);
+          g.lineTo(from + long + slop, high * 0.26);
+          g.quadraticCurveTo(from + long + 1.6, high * 0.5, from + long - slop, high * 0.74);
+          g.lineTo(from, high * 0.74);
+          g.closePath();
+          g.fillStyle = fill;
+          g.fill();
+          g.strokeStyle = K.INK;
+          g.lineWidth = 0.8;
+          g.stroke();
+        }
+        const inside = ((wide - cap * 2 + 5) * w.hp) / most;
+        g.fillStyle = 'rgba(255,240,200,.7)';
+        for (let i = 0; i < 9; i++) {
+          const drift = (i * 0.137 + this.time * (0.0016 + (i % 3) * 0.0007)) % 1;
+          g.beginPath();
+          g.arc(cap + drift * Math.max(0, inside - 6), high * (0.62 - 0.2 * ((i * 0.37 + drift) % 1)), 0.5 + (i % 3) * 0.25, 0, 7);
           g.fill();
         }
+        g.fillStyle = 'rgba(255,255,255,.3)';
+        g.fillRect(cap, high * 0.31, wide - cap * 2, high * 0.05);
+        g.drawImage(this.art.images.sprites, sx, sy, end, sh, 0, 0, cap, high);
+        g.drawImage(this.art.images.sprites, sx + sw - end, sy, end, sh, wide - cap, 0, cap, high);
+        this.text(name, wide / 2, -1, 11, '#fdfaf0');
         g.restore();
       } else this.shown = undefined;
     }
 
     // Static, as a fox tail that fills up from the root. Marks show what a lamp costs.
+    // The tail with its root at (x, y). As much of it is in colour as there is static in it; the rest is cold.
     tailMeter(s, x, y) {
       const g = this.g;
-      const tail = new Path2D();
-      tail.moveTo(x, y + 1.6);
-      tail.bezierCurveTo(x + 7, y - 3.4, x + 18, y - 6.6, x + 32, y - 4.6);
-      tail.bezierCurveTo(x + 40, y - 3.4, x + 45, y + 0.4, x + 48, y - 1.8);
-      tail.bezierCurveTo(x + 46, y + 5.4, x + 38, y + 8.4, x + 28, y + 7.8);
-      tail.bezierCurveTo(x + 16, y + 7.6, x + 7, y + 5.6, x, y + 1.6);
-      tail.closePath();
-      g.strokeStyle = K.INK;
-      g.lineWidth = 2.6;
-      g.stroke(tail);
-      g.fillStyle = '#27323f';
-      g.fill(tail);
+      const long = 56;
+      const { width: w, height: h } = this.cold;
+      const k = long / w;
       this.held = this.held === undefined ? s.charge : this.held + (s.charge - this.held) * 0.2;
-      const to = x + 48 * (this.held / 9);
-      g.save();
-      g.clip(tail);
-      g.fillStyle = '#e8742c';
-      g.fillRect(x, y - 9, to - x, 20);
-      g.fillStyle = '#fdf6e3';
-      g.beginPath();
-      g.moveTo(Math.min(to, x + 36), y - 9);
-      for (let i = 0; i < 7; i++) g.lineTo(Math.min(to, x + 36 + (i % 2 ? 3 : 0)), y - 7 + i * 3);
-      g.lineTo(to, y + 11);
-      g.lineTo(to, y - 9);
-      g.fill();
-      if (this.held > 0.2 && this.held < 8.9) { g.fillStyle = '#8af0ff'; g.fillRect(to - 1.6, y - 9, 1.6, 20); }
       const cost = s.abilities & 128 ? 2 : 3;
-      g.fillStyle = 'rgba(10,12,21,.6)';
-      for (let v = cost; v < 9; v += cost) g.fillRect(x + (48 * v) / 9 - 0.5, y - 9, 1, 20);
-      g.restore();
-      if (s.charge === 9) {
-        g.strokeStyle = `rgba(138,240,255,${0.5 + 0.4 * Math.sin(this.time * 0.15)})`;
-        g.lineWidth = 1.1;
-        g.stroke(tail);
+      // The static sits between a little way out of the porthole and the tip.
+      const from = 0.1;
+      const at = (v) => (from + (1 - from) * (v / 9)) * long;
+      const to = at(this.held);
+      g.save();
+      g.translate(x, y);
+      g.rotate(-0.07 + Math.sin(this.time * 0.04) * 0.012);
+      // The edge of the colour is ragged, like the fur.
+      const edge = (px, out = 0) => {
+        const steps = 8;
+        for (let i = 0; i <= steps; i++) g.lineTo(px + out + (i % 2 ? 1.7 : -0.6), -h * k * 0.5 + (h * k * i) / steps);
+      };
+      g.drawImage(this.cold, 0, -h * k * 0.5, long, h * k);
+      if (this.held > 0.05) {
+        g.save();
+        g.beginPath();
+        g.moveTo(-1, -h * k * 0.5);
+        edge(to);
+        g.lineTo(-1, h * k * 0.5);
+        g.clip();
+        g.drawImage(this.art.images.tail, 0, -h * k * 0.5, long, h * k);
+        g.restore();
       }
+      // Marks where each spark is ready, and the crackling front of the static. Both stay inside the tail.
+      const over = this.over.getContext('2d');
+      const z = this.over.width / long;
+      over.setTransform(1, 0, 0, 1, 0, 0);
+      over.globalCompositeOperation = 'source-over';
+      over.clearRect(0, 0, this.over.width, this.over.height);
+      over.setTransform(z, 0, 0, z, 0, (h * k * z) / 2);
+      const line = (px, color, wide) => {
+        over.beginPath();
+        for (let i = 0; i <= 8; i++) over.lineTo(px + (i % 2 ? 1.7 : -0.6), -h * k * 0.5 + (h * k * i) / 8);
+        over.strokeStyle = color;
+        over.lineWidth = wide;
+        over.stroke();
+      };
+      for (let v = cost; v < 9; v += cost) line(at(v), 'rgba(10,12,21,.75)', 1.2);
+      if (this.held > 0.2 && this.held < 8.9) { line(to, 'rgba(138,240,255,.5)', 3); line(to, '#e6fdff', 1.1); }
+      over.setTransform(1, 0, 0, 1, 0, 0);
+      over.globalCompositeOperation = 'destination-in';
+      over.drawImage(this.art.images.tail, 0, 0, this.over.width, this.over.height);
+      g.drawImage(this.over, 0, -h * k * 0.5, long, h * k);
+      // Full: sparks play about the tip.
+      if (s.charge === 9) {
+        const beat = Math.floor(this.time / 5);
+        const dice = (i) => { const v = Math.sin(beat * 12.9898 + i * 78.233) * 43758.5453; return v - Math.floor(v); };
+        for (let i = 0; i < 3; i++) {
+          const px = long * (0.45 + dice(i) * 0.5);
+          const py = (dice(i + 9) - 0.5) * h * k * 0.8;
+          g.beginPath();
+          g.moveTo(px, py);
+          for (let j = 1; j < 4; j++) g.lineTo(px + j * 2.2, py + (dice(i * 5 + j) - 0.5) * 5);
+          g.strokeStyle = K.INK;
+          g.lineWidth = 2;
+          g.stroke();
+          g.strokeStyle = '#a6f6ff';
+          g.lineWidth = 0.9;
+          g.stroke();
+        }
+      }
+      g.restore();
     }
 
     // The ship as a comic page: visited rooms are panels, the rest is still blank.

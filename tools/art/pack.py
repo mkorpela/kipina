@@ -41,6 +41,9 @@ SHEETS = {
     'hatches': (2, 2, 280, ['hatchA', 'hatchB', 'hatchGate', 'hatchFurnace']),
     'props-9': (3, 2, 230, ['button0', 'button1', 'seed', 'flapBox', 'strip', 'plaque']),
     'foe-doorman': (3, 2, 300, ['door1', None, 'doorWind', 'doorSlam', 'doorOpen', 'doorTurn']),
+    'meter-bulbs': (2, 1, 190, ['bulb1', 'bulb0']),
+    'meter-ring': (1, 1, 170, ['ring']),
+    'meter-boss': (1, 1, 330, ['gauge']),
     'plants': (4, 4, 230, [f'plant{kind}{step}' for kind in range(4) for step in range(1, 5)]),
 }
 
@@ -61,6 +64,8 @@ def key_out(im):
 
 # Lamps drawn with a soft halo, which keeps some of the green behind it.
 LAMPLIT = {'station1', 'wheel1'}
+# Shown so small that they need a thicker outline, and no halo.
+METERS = {'bulb1', 'bulb0', 'ring', 'gauge'}
 
 
 def amber(im):
@@ -80,6 +85,18 @@ def shrink(pm, size):
     alpha = np.clip(p[..., 3:4], 0, 255)
     rgb = np.where(alpha > 1, p[..., :3] * 255 / np.maximum(alpha, 1), 0)
     return Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha]).round().astype(np.uint8), 'RGBA')
+
+
+def inked(im, by):
+    """The same picture with a line of ink of this many pixels round it."""
+    pad = round(by) + 3
+    big = Image.new('RGBA', (im.width + pad * 2, im.height + pad * 2), (0, 0, 0, 0))
+    big.paste(im, (pad, pad))
+    far = ndimage.distance_transform_edt(np.asarray(big)[..., 3] < 128)
+    ink = Image.new('RGBA', big.size, (10, 12, 21, 0))
+    ink.putalpha(Image.fromarray((np.clip(by + 1 - far, 0, 1) * 255).astype(np.uint8)))
+    ink.alpha_composite(big)
+    return ink, pad
 
 
 def sprites():
@@ -113,6 +130,11 @@ def sprites():
             small = shrink(pm[y0:y1, x0:x1] * here[y0:y1, x0:x1, None], size)
             if name in LAMPLIT: small = amber(small)
             at = (round((x0 - (i % cols) * cw) * k), round((y0 - (i // cols) * ch) * k))
+            if name in METERS:
+                hard = np.asarray(small).copy()
+                hard[hard[..., 3] < 235, 3] = 0
+                small, pad = inked(Image.fromarray(hard, 'RGBA'), 4)
+                at = (at[0] - pad, at[1] - pad)
             pieces.append((name, small, at, (round(cw * k), high)))
     pieces.sort(key=lambda p: -p[1].height)
     W, x, y, row = 2048, 0, 0, 0

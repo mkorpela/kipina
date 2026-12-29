@@ -40,11 +40,20 @@ priv fn index_of(g: Game, what: u8) -> u64 {
     999
 }
 
+test "finds that came later are numbered last, so that older saves keep their meaning" {
+    let g = fresh()
+    let last = g.finds.len() - 3
+    assert g.finds[last].what == 'n' && g.finds[last + 1].what == '+' && g.finds[last + 2].what == 'n'
+    // The one in the first room is the spare cell.
+    assert g.finds[last + 1].col / SCREEN_W == 1 && g.finds[last + 1].row / SCREEN_H == 3
+    for i in 1..last { assert g.finds[i - 1].row / SCREEN_H <= g.finds[i].row / SCREEN_H }
+}
+
 test "a new game wakes at the start, whole, with the ship stocked" {
     let g = fresh()
     assert g.hp == 4 && g.max_hp() == 4
     assert g.room == 0 && g.abilities == 0 && g.taken == 0
-    assert g.finds.len() == 28
+    assert g.finds.len() == 31
     assert g.pods.len() == 9
     let wardens: u64 = 0
     for f in g.foes { if f.kind == WARDEN { wardens += 1 } }
