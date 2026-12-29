@@ -69,6 +69,22 @@ if (!only || 'machines'.includes(only)) {
   });
   await shot('r-machines');
 }
+// The carrier in each pose, its mites and its shell, by day and by night.
+if (!only || 'carrier'.includes(only)) {
+  await page.evaluate(() => {
+    const a = K.app;
+    a.playing = false;
+    const r = K.RECTS[7];
+    const foe = (kind, x, state, clock, night, more = {}) => ({ id: 0, kind, x, y: r.y + 240 - K.FOES[kind].h, vx: 0, vy: 0, face: -1, hp: 5, state, clock, hurt: 0, night, ...more });
+    const row = (x, night) => [foe(9, x, 0, 5, night), foe(9, x + 34, 1, 20, night), foe(9, x + 68, 5, 9, night, { y: r.y + 196 }), foe(9, x + 102, 0, 5, night, { hp: 1 }), foe(10, x + 128, 0, 5, night), foe(10, x + 128, 7, 5, night, { y: r.y + 200 }), foe(10, x + 142, 5, 5, night, { y: r.y + 214 })];
+    const s = { ...a.now, room: 7, x: r.x + 230, y: r.y + 226, grounded: 1, vx: 0, vy: 0, face: 1, bright: 3, camX: r.x + 40, camY: r.y + 47, lamps: 0x7ffffff, foes: [...row(r.x + 48, false), ...row(r.x + 258, true)].map((f, id) => ({ ...f, id })) };
+    a.painter.leaveHusk(r.x + 205, r.y + 230, false);
+    a.painter.leaveHusk(r.x + 416, r.y + 230, true);
+    for (let i = 0; i < 60; i++) a.painter.step(s);
+    a.painter.frame(s, s, 1);
+  });
+  await shot('r-carrier');
+}
 // What the rules see.
 await page.evaluate(() => {
   const a = K.app;

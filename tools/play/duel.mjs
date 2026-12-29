@@ -20,6 +20,8 @@ export const DUELS = {
   sentry: { kind: 2, letter: 't', moves: 1, cells: 1, at: [106, 14] },
   tumbler: { kind: 5, letter: 'r', moves: 3, cells: 2, at: [105, 14] },
   doorman: { kind: 7, letter: 'd', moves: 3, cells: 2, at: [103, 14] },
+  // Inside it there are three mites, or five on the night shift, and they have to go too.
+  carrier: { kind: 9, letter: 'p', moves: 3, cells: 2, at: [105, 14], inside: [3, 5] },
   stamp: { kind: 8, letter: 'h', moves: 3, cells: 2, at: [104, 10], cross: 110 },
   stoker: { kind: 6, letter: 'K', moves: 3, cells: 3, from: [157, 82], at: [167, 82], limit: 180 },
   warden: { kind: 3, letter: 'W', moves: 7, cells: 5, at: [111, 14], limit: 180 },
@@ -56,7 +58,22 @@ export async function arena() {
     const look = () => { e.e.kip_read(e.game, e.sheet, 512); f = new Float32Array(memory(), e.sheet, 512); };
     const foe = K.HEAD_LEN;
     const goal = d.cross ? d.cross * 16 : 0;
-    const over = () => (goal ? f[at.x] > goal : d.letter === 'K' ? f[at.warm] : d.letter === 'W' ? f[at.freed] : f[foe + 6] <= 0);
+    // What is left to beat, the ones still inside too, and how far away the nearest is.
+    let left = 0;
+    let near = 0;
+    const count = () => {
+      left = 0;
+      near = 1e9;
+      for (let i = 0; i < f[at.foeCount]; i++) {
+        const o = foe + i * K.FOE_LEN;
+        if (f[o + 6] <= 0) continue;
+        left += f[o + 6];
+        near = Math.min(near, Math.hypot(f[o + 1] + 10 - f[at.x], (f[o + 2] - f[at.y]) * 0.6));
+      }
+      if (d.inside) left += Math.max(0, d.inside[night ? 1 : 0] - (f[at.foeCount] - 1));
+      if (near === 1e9) near = 0;
+    };
+    const over = () => { if (goal) return f[at.x] > goal; if (d.letter === 'K') return f[at.warm]; if (d.letter === 'W') return f[at.freed]; count(); return left <= 0; };
     const acts = [0, 0, B.JUMP, B.STRIKE, B.STRIKE, B.JUMP | B.STRIKE, d.moves & 2 ? B.DASH : 0, B.DOWN | B.STRIKE, B.UP | B.STRIKE];
     const any = () => [0, B.LEFT, B.RIGHT][rnd(3)] | acts[rnd(acts.length)];
     const plan = (start) => { const out = [...start]; while (out.length < LONG) { const m = any(); for (let i = rnd(3); i >= 0 && out.length < LONG; i--) out.push(m); } return out; };
@@ -72,7 +89,8 @@ export async function arena() {
     while (frames < most) {
       const here = e.copy();
       const hp = f[at.hp];
-      const foeHp = f[foe + 6];
+      count();
+      const foeHp = left;
       const fixed = best.slice(0, p.lag);
       let top = -Infinity;
       for (let k = 0; k <= p.plans; k++) {
@@ -87,8 +105,9 @@ export async function arena() {
           if (f[at.dead]) { score -= 900; break; }
           if (over()) { score += 200; break; }
         }
-        const away = goal ? Math.max(0, goal - f[at.x]) : Math.hypot(f[foe + 1] + 10 - f[at.x], (f[foe + 2] - f[at.y]) * 0.6);
-        score += (f[at.hp] - hp) * 60 + (goal ? 0 : (foeHp - Math.max(0, f[foe + 6])) * 9) - away * (goal ? 0.12 : 0.03);
+        count();
+        const away = goal ? Math.max(0, goal - f[at.x]) : near;
+        score += (f[at.hp] - hp) * 60 + (goal ? 0 : (foeHp - left) * 9) - away * (goal ? 0.12 : 0.03);
         if (score > top) { top = score; best = way; }
       }
       e.paste(here);

@@ -14,6 +14,7 @@
 ///   k j  nuts and a spare cell that came later, in rooms that a new move is worth going back to
 ///   i  the brass nose, which smells out the next place on the map
 ///   c  crawler    f  wisp    t  sentry    r  tumbler    m  moth    d  doorman    h  great stamp    K  the Stoker    W  the Warden
+///   p  carrier, full of mites
 namespace kipina
 
 pub const SCREEN_W: u64 = 30
@@ -154,7 +155,7 @@ const COOLANT_EAST: str = """
     ###........................###
     .........===.......===.....BBB
     ...........................BBB
-    ...S................c....l.BBB
+    ...S................p....l.BBB
     #######^^^^^^^^^^^############
     ##############################
     """
@@ -422,7 +423,7 @@ const BOILERS_MID: str = """
     ....h.........====.....====...
     ..............................
     ..............................
-    .....l....r...........r.......
+    .....l....p...........r.......
     ################^^^^##########
     ##############################
     """

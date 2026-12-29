@@ -1362,3 +1362,97 @@ test "the gentle way gives more warning and tires the guardians sooner" {
         for f in brave.foes { if f.kind == kind { assert f.hp == a.hp } }
     }
 }
+
+/// Mites that are still about.
+priv fn mites(g: Game) -> u64 {
+    let n: u64 = 0
+    for f in g.foes { if f.kind == MITE && f.hp > 0 { n += 1 } }
+    n
+}
+
+test "a carrier bursts into mites, and the blow that opens it spares them" {
+    let cases: [(bool, bool, u64); 4] = [(false, false, 3), (false, true, 5), (true, false, 2), (true, true, 4)]
+    for (gentle, night, inside) in cases {
+        let g = Game.new(gentle, 5)
+        g.duel('p', night, 97, 14, 105, 14)
+        let nuts = g.nuts
+        g.swing = 40
+        let blows: u32 = 0
+        while g.foes[0].hp > 0 {
+            blows += 1
+            assert blows < 20
+            g.hit_foe(0, 40 + blows, 1, false)
+            // Only the night shift opens early.
+            if g.foes[0].hp > 0 { assert mites(g) == if night && g.foes[0].hp <= g.world.skill(g.foes[0]).hp / 2 { 2 } else { 0 } }
+        }
+        assert mites(g) == inside
+        for f in g.foes { if f.kind == MITE { assert f.swing >= g.swing && f.state == STUNNED } }
+        // They pay for themselves, one nut each.
+        for i in 1..g.foes.len() { g.hit_foe(i, 90, 1, false) }
+        assert mites(g) == 0
+        assert g.nuts == nuts + 4 + (if night { 2 } else { 0 }) + inside.to_u32()
+    }
+}
+
+test "mites are harmless until they land, then run at the player and hop" {
+    let g = Game.new(false, 5)
+    g.duel('p', false, 104, 14, 105, 14)
+    g.hit_foe(0, 9, 9, false)
+    assert mites(g) == 3
+    let hp = g.hp
+    let landed: u32 = 0
+    for _ in 0..90 {
+        g.tick(0)
+        let flying = true
+        for f in g.foes { if f.kind == MITE && f.state != STUNNED { flying = false } }
+        if flying { assert g.hp == hp } else { landed += 1 }
+    }
+    assert landed > 20
+    let hops: u32 = 0
+    for _ in 0..600 {
+        g.hp = 4
+        g.tick(0)
+        for f in g.foes { if f.kind == MITE && f.state == LEAP && f.clock == 1 { hops += 1 } }
+    }
+    assert hops > 3
+}
+
+test "a carrier leaps at the player, and neither it nor a mite ever ends up on spikes or in a hole" {
+    // Next to the spikes of the coolant works, with somebody over them.
+    for night in [false, true] {
+        for seed in 1..6u64 {
+            let g = Game.new(false, seed)
+            g.duel('p', night, 125, 63, 139, 65)
+            g.hit_foe(0, 1, 1, false)
+            let leaps: u32 = 0
+            for i in 0..1500u32 {
+                g.hp = 4
+                g.mercy = 10
+                if i == 700 { while g.foes[0].hp > 0 { g.hit_foe(0, 100 + i + g.foes[0].hp.to_u32(), 1, false) } }
+                g.body.x = 131.0 * TILE + (i % 400).to_f32() * 0.5
+                g.body.y = 64.0 * TILE
+                g.tick(0)
+                if g.foes[0].state == LEAP && g.foes[0].clock == 1 { leaps += 1 }
+                for f in g.foes {
+                    if f.hp == 0 { continue }
+                    let (wide, high) = f.size()
+                    assert f.y + high <= 66.0 * TILE + 0.1
+                    assert !g.world.blocked(f.x, f.y, wide, high, false)
+                }
+            }
+            assert leaps > 1
+        }
+    }
+}
+
+test "resting mends a carrier and takes its mites away" {
+    let g = fresh()
+    let many = g.foes.len()
+    let at: u64 = 0
+    for i in 0..many { if g.foes[i].kind == CARRIER { at = i } }
+    assert g.foes[at].kind == CARRIER
+    g.hit_foe(at, 5, 9, false)
+    assert g.foes.len() == many + 3 && g.foes[at].hp == 0
+    g.restock(999)
+    assert g.foes.len() == many && g.foes[at].hp > 0 && mites(g) == 0
+}

@@ -149,8 +149,15 @@ K.App = class {
         break;
       }
       case E.BEAT:
+        if (e.value === 10) { // only a little one
+          play('hit');
+          fx.shards(e.x, e.y, 6, ['#5f9a97', '#c4683a', '#ff8a5c'], 2.4);
+          fx.word(pick(['PLINK!', 'TING!', 'PIP!']), e.x, e.y - 14, 12);
+          fx.bump(2);
+          break;
+        }
         play('beat');
-        fx.shards(e.x, e.y, 14, [['#5f9a97', '#c4683a', '#d9d2c4'], ['#8af0ff', '#54606b', '#ffffff'], ['#c08a35', '#4c6470', '#e9c46a'], null, null, ['#6a5a58', '#c4683a', '#8f98a3'], null, ['#c9a24c', '#2f6f6c', '#8f98a3']][e.value] || ['#fff'], 3.2);
+        fx.shards(e.x, e.y, 14, [['#5f9a97', '#c4683a', '#d9d2c4'], ['#8af0ff', '#54606b', '#ffffff'], ['#c08a35', '#4c6470', '#e9c46a'], null, null, ['#6a5a58', '#c4683a', '#8f98a3'], null, ['#c9a24c', '#2f6f6c', '#8f98a3'], null, ['#b5653a', '#4f8d93', '#e0a06a']][e.value] || ['#fff'], 3.2);
         fx.burst(e.x, e.y, 12, 2.6, ['#ffd257', '#ff8a3a', '#fff3c4'], 2.6);
         fx.ring(e.x, e.y, 34, '#fff3c4');
         fx.word(pick(['KA-BLAM!', 'KRUNCH!', 'POOF!', 'KA-CHUNK!', 'SPROING!']), e.x, e.y - 22, 18, '#fdfaf0', '#ff6a35');
@@ -231,7 +238,20 @@ K.App = class {
           this.soon(20, () => this.meetGuardian(e.value === 6));
         }
         break;
+      case E.SPILLED:
+        play('drop');
+        fx.word(e.value > 1 ? 'POP! POP! POP!' : 'POP! POP!', e.x, e.y - 48, 17, '#fdfaf0', '#c4683a');
+        fx.shards(e.x, e.y - 12, 8, ['#b5653a', '#e0a06a', '#8f98a3'], 3.4);
+        if (e.value > 1) p.leaveHusk(e.x, e.y, e.value & 1);
+        break;
       case E.SLAMMED:
+        if (e.value === 2) { // a carrier comes down
+          play('land');
+          fx.puff(e.x, e.y, 10, 24, '#c9c0b0');
+          fx.word('WHUMP!', e.x, e.y - 34, 15);
+          fx.bump(3);
+          break;
+        }
         play('slam');
         fx.bump(e.value ? 7 : 9);
         fx.word(e.value ? 'KRANG!' : pick(['THOOM!', 'WHUMP!']), e.x, e.y - 34, 24, '#fdfaf0', '#d8322e');

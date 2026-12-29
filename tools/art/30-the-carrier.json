@@ -1,0 +1,43 @@
+{
+ "style": "Style: match the reference image's modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "foe-carrier",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate drawings, arranged in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, all at exactly the same scale, strict side view facing RIGHT. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose smoke or sparks. Creature: THE CARRIER, a fat, round-bellied walking copper stockpot of a robot, as tall as it is wide, made of riveted tarnished copper and dark teal enamel plates, on six short stubby jointed legs like the rust-mite robot in the FIRST reference image. A heavy domed lid with a valve wheel on top is its hat. One round cracked red eye-lamp in front, sleepy and motherly. Three small round glass portholes run along the middle of its belly, and a tiny glowing red eye peers out of each one: it is full of tiny robots. Poses: 1 walking, front legs forward; 2 walking, front legs back; 3 winding up before a jump: squatting low, legs bent, belly squashed wide, lid lifted a little by the pressure, eye glaring bright; 4 in mid-air, belly first, legs spread, lid flapping; 5 badly dented and about to burst: seams split open, rivets popping, several tiny claws and red eyes poking out of the gaps, its own eye wide with alarm; 6 only the EMPTY broken pot after it has burst: two halves of the round belly lying open like a cracked egg, lid on the ground beside them, no legs moving, no eye, nothing inside.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-crawler"
+   ]
+  },
+  {
+   "name": "foe-mite",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 4 separate drawings, arranged in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, all at exactly the same scale, strict side view facing RIGHT. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose smoke or sparks. Creature: a TINY baby version of the rust-mite robot in the FIRST reference image: a round little beetle-like body of just two bright copper plates, a head almost as big as its body with one very big round glowing red eye-lamp, four tiny stubby legs, cheeky and quick, simple shapes with thick outlines that stay readable when drawn very small. Poses: 1 scurrying, front legs forward; 2 scurrying, front legs back; 3 leaping through the air, all legs spread wide, eye bright; 4 tumbling upside down in the air, legs waving, eye startled.",
+   "aspect": "3:2",
+   "size": "1K",
+   "refs": [
+    "foe-crawler"
+   ]
+  },
+  {
+   "name": "night-carrier",
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines and the same facing direction, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. Change only the machine itself: it now belongs to the stern NIGHT SHIFT. No moon, no crescent, no star. No text, no letters, no numbers, no logos, no watermark. Style: modern European science-fiction comic, confident black ink outlines, flat cel colours with one shadow tone. Its plates are repainted in deep crimson-red enamel with chipped edges and polished brass trim, clearly redder and brighter than before so that it stands out from the ordinary one at a glance, and its lamp-eye glows hot yellow-white. This is a fat walking pot full of tiny robots: its belly and its domed lid are crimson enamel with brass bands, the eyes that peer out of its portholes glow hot yellow, and a small round brass alarm bell sits on the lid beside the valve wheel. The empty broken pot in the last drawing is crimson too.",
+   "plain": true,
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-carrier"
+   ]
+  },
+  {
+   "name": "night-mite",
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines and the same facing direction, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. Change only the machine itself: it now belongs to the stern NIGHT SHIFT. No moon, no crescent, no star. No text, no letters, no numbers, no logos, no watermark. Style: modern European science-fiction comic, confident black ink outlines, flat cel colours with one shadow tone. Its plates are repainted in deep crimson-red enamel with chipped edges and polished brass trim, clearly redder and brighter than before so that it stands out from the ordinary one at a glance, and its lamp-eye glows hot yellow-white. This is a tiny round baby robot: its two back plates are plain bright crimson with one brass stripe, and nothing else is added, so that it stays readable when drawn very small.",
+   "plain": true,
+   "aspect": "3:2",
+   "size": "1K",
+   "refs": [
+    "foe-mite"
+   ]
+  }
+ ]
+}

@@ -14,6 +14,9 @@ pub const STOKER: u8 = 6
 pub const DOORMAN: u8 = 7
 /// A great rubber stamp on an arm. It cannot be broken, but it stamps other machines too.
 pub const STAMPER: u8 = 8
+/// A pot on legs, full of mites. They pour out when it breaks.
+pub const CARRIER: u8 = 9
+pub const MITE: u8 = 10
 
 /// What a foe is doing. The drawing picks its pose from this.
 pub const WANDER: u8 = 0
@@ -47,7 +50,7 @@ pub struct Foe {
     clock: u32
     /// Frames before it may attack again.
     rest: u8
-    /// How far to either side of home it wanders. Only moths keep to this.
+    /// How far to either side of home a moth wanders. For a mite, how brisk it is.
     roam: f32
     /// Walls it will still bounce off before a roll ends.
     left: u8
@@ -88,6 +91,8 @@ pub fn Foe.size(f: Foe) -> (f32, f32) {
         STOKER => (34.0, 36.0),
         DOORMAN => (18.0, 24.0),
         STAMPER => (26.0, 14.0),
+        CARRIER => (22.0, 20.0),
+        MITE => (11.0, 8.0),
         _ => (40.0, 46.0),
     }
 }
@@ -103,6 +108,7 @@ pub fn Foe.from_mark(m: Mark) -> Option<Foe> {
         'K' => STOKER,
         'd' => DOORMAN,
         'h' => STAMPER,
+        'p' => CARRIER,
         'W' => WARDEN,
         _ => return .None,
     }
@@ -179,6 +185,8 @@ pub fn Foe.step(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, mu
         TUMBLER => f.tumble(w, px, py, mut shots),
         DOORMAN => f.attend(w, px, py),
         STAMPER => f.stamp(w, px, py, mut events),
+        CARRIER => f.carry(w, px, py, mut events),
+        MITE => f.scurry(w, px, py),
         STOKER => f.stoke(w, px, py, mut shots, mut events, mut rng),
         _ => f.guard(w, px, py, mut shots, mut events, mut rng),
     }
@@ -446,6 +454,134 @@ priv fn Foe.glide(mut f: Foe) {
     f.x += f.vx
     f.y += f.vy
 }
+
+// ── The carrier and its mites ──────────────────────────────────────────────
+
+const HOP_FALL: f32 = 0.25
+/// Upward speed of a carrier's leap and of a mite's hop, and the frames each takes on level floor.
+const CARRIER_JUMP: f32 = 4.0
+const CARRIER_AIR: u32 = 32
+const MITE_JUMP: f32 = 2.75
+const MITE_AIR: u32 = 22
+
+/// Is there anything but spikes to land on below this point?
+priv fn World.floor_below(w: World, x: f32, y: f32) -> bool {
+    let col = cell(x)
+    for row in cell(y)..cell(y) + 14 {
+        let tile = w.tile(col, row)
+        if tile == LEDGE || w.stops(tile, false) { return true }
+        if tile == SPIKES { return false }
+    }
+    false
+}
+
+/// The most of `speed` that keeps a flight of so many frames over floor all the way.
+pub fn Foe.over_floor(f: Foe, w: World, speed: f32, frames: u32) -> f32 {
+    let (wide, high) = f.size()
+    let way = sign(speed)
+    let front = f.x + if way > 0.0 { wide } else { 0.0 }
+    let far = distance(speed) * frames.to_f32()
+    let safe: f32 = 0.0
+    while safe < far {
+        if !w.floor_below(front + way * (safe + 4.0), f.y + high - 1.0) { break }
+        safe += 4.0
+    }
+    way * std.num.min(safe, far) / frames.to_f32()
+}
+
+/// One frame through the air. Answers whether it has come down on something.
+priv fn Foe.fall(mut f: Foe, w: World) -> bool {
+    let (wide, high) = f.size()
+    if w.blocked(f.x + f.vx, f.y, wide, high, false) { f.vx = 0.0 } else { f.x += f.vx }
+    f.vy = std.num.min(f.vy + HOP_FALL, 6.0)
+    let feet = f.y + high
+    let row = cell(feet + f.vy - 0.01)
+    if w.blocked(f.x, f.y + f.vy, wide, high, false) {
+        let down = f.vy > 0.0
+        if down { f.y = row.to_f32() * TILE - high }
+        f.vy = 0.0
+        return down
+    }
+    if f.vy > 0.0 && row > cell(feet - 0.01) && w.tile(cell(f.x + wide * 0.5), row) == LEDGE {
+        f.y = row.to_f32() * TILE - high
+        f.vy = 0.0
+        return true
+    }
+    f.y += f.vy
+    false
+}
+
+/// Plod about, squat, and leap at the player belly first. It stands open for a moment afterwards.
+priv fn Foe.carry(mut f: Foe, w: World, px: f32, py: f32, mut events: Vec<Event>) {
+    let (wide, high) = f.size()
+    let skill = w.skill(f)
+    let mid = f.x + wide * 0.5
+    match f.state {
+        WIND_UP => {
+            f.face = sign(px - mid)
+            if f.clock > skill.warn {
+                f.enter(LEAP)
+                f.vy = -CARRIER_JUMP
+                f.vx = f.over_floor(w, std.num.clamp((px - mid) / CARRIER_AIR.to_f32(), -skill.speed, skill.speed), CARRIER_AIR)
+            }
+        }
+        LEAP => {
+            if f.clock > CARRIER_AIR { f.vx = 0.0 }
+            if f.fall(w) {
+                f.enter(RECOVER)
+                f.vx = 0.0
+                events.push(Event { what: SLAMMED, x: mid, y: f.y + high, value: 2 })
+            }
+        }
+        RECOVER => if f.clock > skill.span {
+            f.enter(WANDER)
+            f.rest = skill.rest.to_u8()
+        }
+        _ => {
+            if f.at_edge(w) { f.face = -f.face }
+            f.vx = f.face * 0.35
+            if !w.blocked(f.x + f.vx, f.y, wide, high, false) { f.x += f.vx }
+            if f.rest == 0 && distance(px - mid) < 105.0 && distance(py - f.y - high * 0.5) < 44.0 { f.enter(WIND_UP) }
+        }
+    }
+}
+
+/// Tumble out, harmless until it lands. Then run at the player, stop short and hop.
+priv fn Foe.scurry(mut f: Foe, w: World, px: f32, py: f32) {
+    let (wide, high) = f.size()
+    let skill = w.skill(f)
+    let mid = f.x + wide * 0.5
+    let away = distance(px - mid)
+    match f.state {
+        STUNNED | LEAP => {
+            if f.clock > (if f.state == LEAP { MITE_AIR } else { SPILL_AIR }) { f.vx = 0.0 }
+            if f.fall(w) {
+                f.enter(WANDER)
+                f.rest = skill.rest.to_u8()
+            }
+        }
+        WIND_UP => {
+            f.face = sign(px - mid)
+            if f.clock > skill.warn {
+                f.enter(LEAP)
+                f.vy = -MITE_JUMP
+                f.vx = f.over_floor(w, f.face * skill.speed, MITE_AIR)
+            }
+        }
+        _ => {
+            let near = away < 150.0 && distance(py - f.y - high * 0.5) < 50.0
+            if near && away > 6.0 { f.face = sign(px - mid) }
+            let edge = f.at_edge(w) || room_at(mid + f.face * 14.0, f.y) != room_at(f.home_x, f.home_y)
+            if edge && !near { f.face = -f.face }
+            f.vx = if edge { 0.0 } else { f.face * f.roam * if near { 1.0 } else { 0.5 } }
+            if !w.blocked(f.x + f.vx, f.y, wide, high, false) { f.x += f.vx }
+            if near && away < 46.0 && f.rest == 0 { f.enter(WIND_UP) }
+        }
+    }
+}
+
+/// Frames a mite flies out of a broken carrier before it drops straight down.
+pub const SPILL_AIR: u32 = 30
 
 /// A hot coal, thrown from its middle. It falls, unlike an orb.
 priv fn coal(x: f32, y: f32, vx: f32, vy: f32) -> Shot {

@@ -44,7 +44,7 @@ pub struct World {
     tiles: Vec<u8>
     marks: Vec<Mark>
     /// How hard the machines are, by kind. Only tools/play/tune.mjs ever changes them.
-    skills: [Skill; 18]
+    skills: [Skill; 22]
     /// The gentle way to play.
     gentle: bool
     /// The gates of the room being fought in are shut.

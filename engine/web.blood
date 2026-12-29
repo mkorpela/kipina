@@ -45,7 +45,7 @@ pub fn kip_buy(game: u64, item: u32) -> u32 {
 @export("kip_skill")
 pub fn kip_skill(game: u64, which: u32, hp: u32, warn: u32, speed: f32, rest: u32, span: u32) {
     let .Some(g) = std.hot.try_box_take<Game>(game) else { return }
-    if which < 18 { g.world.skills[which.to_u64()] = Skill { hp: hp.to_u8(), warn, speed, rest, span } }
+    if which < 22 { g.world.skills[which.to_u64()] = Skill { hp: hp.to_u8(), warn, speed, rest, span } }
     let _ = std.hot.try_box_put<Game>(game, move g)
 }
 

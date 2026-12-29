@@ -41,6 +41,8 @@ SHEETS = {
     'hatches': (2, 2, 280, ['hatchA', 'hatchB', 'hatchGate', 'hatchFurnace']),
     'props-9': (3, 2, 230, ['button0', 'button1', 'seed', 'flapBox', 'strip', 'plaque']),
     'foe-doorman': (3, 2, 300, ['door1', None, 'doorWind', 'doorSlam', 'doorOpen', 'doorTurn']),
+    'foe-carrier': (3, 2, 240, ['carry1', 'carry2', 'carryWind', 'carryLeap', 'carryOpen', 'carryHusk']),
+    'foe-mite': (2, 2, 130, ['mite1', 'mite2', 'miteHop', 'miteTumble']),
     # The night shift stands exactly as its daytime self does. Its names end in X.
     'night-crawler': (2, 2, 220, ['crawl1X', 'crawl2X', 'coilX', 'chargeX']),
     'night-wisp': (2, 2, 256, ['wisp1X', 'wisp2X', 'angryX', 'diveX']),
@@ -48,6 +50,8 @@ SHEETS = {
     'night-roller': (2, 2, 220, ['roll0X', 'dizzyX', 'ball1X', 'ball2X']),
     'night-doorman': (3, 2, 300, ['door1X', None, 'doorWindX', 'doorSlamX', 'doorOpenX', 'doorTurnX']),
     'night-stamper': (2, 2, 230, ['stamperX', 'stampedX', None, None]),
+    'night-carrier': (3, 2, 240, ['carry1X', 'carry2X', 'carryWindX', 'carryLeapX', 'carryOpenX', 'carryHuskX']),
+    'night-mite': (2, 2, 130, ['mite1X', 'mite2X', 'miteHopX', 'miteTumbleX']),
     'props-10': (3, 2, 256, ['valve0', 'valve1', 'clock0', 'clock1', 'diver', 'card']),
     'meter-bulbs': (2, 1, 190, ['bulb1', 'bulb0']),
     'meter-ring': (1, 1, 170, ['ring']),

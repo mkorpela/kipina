@@ -6,9 +6,9 @@ e.game = e.e.kip_new(0, 7);
 for (let i = 0; i < 60; i++) e.tick(0);
 const s = e.read();
 
-// What machines leave, by kind, as nuts_in says, and two more from the night shift. The great stamp
-// cannot be broken.
-const LEAVES = { 0: 3, 1: 2, 2: 4, 5: 5, 7: 5 };
+// What machines leave, by kind, as nuts_in says, and two more from the night shift. A carrier has its
+// mites in it. The great stamp cannot be broken.
+const LEAVES = { 0: 3, 1: 2, 2: 4, 5: 5, 7: 5, 9: 7 };
 const [STACK, GUARDIAN, FIRST_TREE] = [25, 30, 40];
 // A round in the hall: one nut a machine, for the machines of its three waves.
 const round = (n) => [1, 2, 3].reduce((sum, wave) => sum + 1 + wave + Math.floor(Math.min(n, 4) / 2), 0);

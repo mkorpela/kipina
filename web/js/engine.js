@@ -9,6 +9,7 @@ K.EV = {
   ENTERED: 22, BOUNCED: 23, WARNED: 24, DAWN: 25, FLUFFED: 26, BATTED: 27, SIZZLED: 28, RUMBLED: 29, ESCAPED: 30, CLICKED: 31, LISTENED: 32,
   ECHOED: 33, LIT: 34, FIZZLED: 35, WENT_OUT: 36, PLANTED: 37, WATERED: 38, GREW: 39, PICKED: 40, GARDEN: 41, SPUN: 42, DROPPED_IN: 43,
   OFFERED: 44, CHOSE: 45, VISITED: 46, ZAPPED: 47, POPPED: 48, BLOCKED: 49, STAMPED: 50, BRIGHTER: 51, POWERED: 52, DAZZLED: 53,
+  SPILLED: 61,
 };
 K.TILE = { AIR: 0, HULL: 1, SLICK: 2, LEDGE: 3, SPIKES: 4, STATIC: 5, GATE: 6, DRAFT: 7, DOOR: 8, PLATE_A: 9, PLATE_B: 10, SHUTTER_A: 11, SHUTTER_B: 12, EYE: 13, SHUTTER_EYE: 14, FLAP: 15, BULKHEAD: 16 };
 K.MAP_W = 180;
@@ -27,6 +28,7 @@ K.HEAD = ['x', 'y', 'vx', 'vy', 'face', 'grounded', 'sliding', 'dash', 'strike',
   'openA', 'openB', 'lit', 'echo', 'echoAt', 'echoX', 'echoY', 'echoHow', 'taken2', 'lamps1', 'lamps2', 'near', 'nearNth', 'nearX', 'nearY', 'seeds',
   'bed0', 'bed1', 'bed2', 'bed3', 'wave', 'round', 'layout', 'offer0', 'offer1', 'offer2', 'bright', 'stops', 'power', 'most'];
 K.HEAD_LEN = 72;
+K.FOE_LEN = 11;
 K.SAVE_LEN = 15;
 
 K.Engine = class {
@@ -143,7 +145,7 @@ K.Engine = class {
     s.offers = [s.offer0, s.offer1, s.offer2];
     let at = K.HEAD_LEN;
     s.foes = [];
-    for (let i = 0; i < s.foeCount; i++, at += 11) {
+    for (let i = 0; i < s.foeCount; i++, at += K.FOE_LEN) {
       s.foes.push({ id: i, kind: f[at], x: f[at + 1], y: f[at + 2], vx: f[at + 3], vy: f[at + 4], face: f[at + 5], hp: f[at + 6], state: f[at + 7], clock: f[at + 8], hurt: f[at + 9], night: !!f[at + 10] });
     }
     s.shots = [];

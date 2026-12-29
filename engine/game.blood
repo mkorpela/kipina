@@ -70,6 +70,8 @@ pub const STAMPED: u8 = 50
 pub const BRIGHTER: u8 = 51
 /// The first lamp is lit and the bulkheads open.
 pub const POWERED: u8 = 52
+/// Mites come out of a carrier: 1 for the night shift, and 2 more when it breaks.
+pub const SPILLED: u8 = 61
 /// Lamplight dazzles the Warden.
 pub const DAZZLED: u8 = 53
 
@@ -303,7 +305,7 @@ pub fn Game.say(mut g: Game, what: u8, value: u32) {
 pub fn Game.middle(g: Game) -> (f32, f32) { (g.body.x + BODY_W * 0.5, g.body.y + BODY_H * 0.5) }
 
 /// Put every foe back in its place. Foes in room `except` are left as they are.
-priv fn Game.restock(mut g: Game, except: u64) {
+pub fn Game.restock(mut g: Game, except: u64) {
     let kept: Vec<Foe> = []
     for f in g.foes { if room_at(f.home_x, f.home_y) == except { kept.push(f) } }
     let nth: u32 = 0
@@ -653,6 +655,34 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
         }
     }
     g.foes[i] = f
+    if f.kind == CARRIER {
+        // The night shift lets two out early.
+        if f.hp == 0 { g.spill(f, if g.sturdy { 2 } else { 3 }) } else if f.night && before > half && f.hp <= half { g.spill(f, 2) }
+    }
+}
+
+/// Mites tumble out of a carrier. The blow that opened it does not reach them.
+priv fn Game.spill(mut g: Game, from: Foe, many: u64) {
+    let (wide, high) = from.size()
+    for i in 0..many {
+        let m = from
+        let way = i.to_f32() - (many - 1).to_f32() * 0.5
+        m.kind = MITE
+        m.hp = g.world.skill(m).hp
+        m.hurt = 0
+        m.rest = 0
+        m.swing = g.swing
+        m.roam = 0.95 + 0.2 * i.to_f32()
+        m.enter(STUNNED)
+        let (small, low) = m.size()
+        m.x = from.x + (wide - small) * 0.5
+        m.y = from.y + (high - low) * 0.5
+        m.face = if way < 0.0 { -1.0 } else { 1.0 }
+        m.vx = m.over_floor(g.world, way * 1.5, SPILL_AIR)
+        m.vy = if i % 2 == 0 { -3.2 } else { -4.0 }
+        g.foes.push(m)
+    }
+    g.events.push(Event { what: SPILLED, x: from.x + wide * 0.5, y: from.y + high, value: if from.night { 1 } else { 0 } + if from.hp == 0 { 2 } else { 0 } })
 }
 
 /// Every lamp in a room goes out.
@@ -831,9 +861,10 @@ priv fn Game.stamp_out(mut g: Game, press: Foe) {
 /// The brass nuts a machine leaves behind. Those in the hall of lost parcels never run out, and the
 /// parcel is what they are beaten for, so they leave only one.
 pub fn nuts_in(f: Foe) -> u32 {
-    if room_at(f.home_x, f.home_y) == LOST_ROOM { return 1 }
+    if room_at(f.home_x, f.home_y) == LOST_ROOM { return if f.kind == MITE { 0 } else { 1 } }
+    if f.kind == MITE { return 1 }
     let more: u32 = if f.night { 2 } else { 0 }
-    more + match f.kind { WISP => 2, CRAWLER => 3, SENTRY => 4, _ => 5 }
+    more + match f.kind { WISP => 2, CRAWLER => 3, SENTRY | CARRIER => 4, _ => 5 }
 }
 
 /// The heat that chases the player up the chimney the first time.
@@ -895,7 +926,7 @@ priv fn Game.settle_contact(mut g: Game) {
     let x = g.body.x + 1.0
     let y = g.body.y + 2.0
     for f in g.foes {
-        if f.hp == 0 || f.kind == MOTH || f.state == KNEEL || f.state == WATCH || (f.kind == STAMPER && f.state != RUSH) { continue }
+        if f.hp == 0 || f.kind == MOTH || f.state == KNEEL || f.state == WATCH || (f.kind == STAMPER && f.state != RUSH) || (f.kind == MITE && f.state == STUNNED) { continue }
         if f.breath() is .Some(fire) {
             if overlap(x, y, BODY_W - 2.0, BODY_H - 3.0, fire.0, fire.1, fire.2, fire.3) {
                 g.take_hit(f.x + 17.0)

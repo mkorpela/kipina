@@ -41,6 +41,7 @@ K.Art = class {
       this.engine = engine;
       this.art = art;
       this.ink = [];      // stamp marks on the floor
+      this.husks = [];    // what is left of carriers
       this.lights = [];   // where the northern-lights tail has been
       this.rooms = new Map();
       this.fx = new K.Effects();
@@ -163,6 +164,11 @@ K.Art = class {
     // The marks of the great stamp, and the northern lights that follow a tail once every lamp is lit.
     stepInk(s) {
       this.ink = this.ink.filter((m) => ++m.age < 520);
+      this.husks = this.husks.filter((h) => ++h.age < 420);
+      for (const h of this.husks) {
+        const under = this.engine.tile(Math.floor(h.x / 16), Math.floor((h.y + h.fall) / 16));
+        if (h.down || under === K.TILE.AIR) { if (!h.down) { h.y += h.fall; h.fall = Math.min(h.fall + 0.3, 6); } } else { h.down = true; h.y = Math.floor((h.y + h.fall) / 16) * 16; }
+      }
       if (s.bright < 3) return;
       this.lights.push([s.x + 5 - s.face * 9 - s.vx * 1.5, s.y + 6 - s.vy, this.time]);
       if (this.lights.length > 44) this.lights.shift();
@@ -188,6 +194,17 @@ K.Art = class {
         g.fillStyle = '#c23b28';
         g.fillText(m.text, -6, 0.5);
         g.restore();
+      }
+    }
+
+    // The empty pot rocks for a moment and stays for a while.
+    leaveHusk(x, y, night) { this.husks.push({ x, y: y - 2, fall: 0, down: false, age: 0, name: night ? 'carryHuskX' : 'carryHusk' }); }
+
+    drawHusks() {
+      for (const h of this.husks) {
+        if (!this.sees(h.x, h.y)) continue;
+        const [ax, ay] = K.foot(h.name);
+        K.sprite(this.g, this.art.images.sprites, h.name, h.x, h.y + 1, K.FOES[9].scale, 1, ax, ay, { turn: Math.sin(h.age * 0.45) * 0.16 * Math.max(0, 1 - h.age / 50), alpha: Math.min(1, (420 - h.age) / 90) });
       }
     }
 
@@ -291,6 +308,7 @@ K.Art = class {
       this.drawFinds(s);
       this.drawEcho(s);
       this.drawInk(s);
+      this.drawHusks();
       this.drawFoes(was, s, blend);
       this.drawFox(s, px, py, blend);
       this.drawShots(was, s, blend);
@@ -344,7 +362,7 @@ K.Art = class {
         g.fillStyle = color;
         lines.forEach((l, i) => g.fillText(l, x, y - 2 - (lines.length - 1 - i) * size));
       };
-      const SIZE = [[20, 13], [14, 16], [16, 18], [40, 46], [26, 16], [17, 16], [34, 36], [18, 24], [26, 14]];
+      const SIZE = [[20, 13], [14, 16], [16, 18], [40, 46], [26, 16], [17, 16], [34, 36], [18, 24], [26, 14], [22, 20], [11, 8]];
       const DOES = ['wanders', 'winds up', 'rushes', 'recovers', 'crouches', 'leaps', 'fires', 'stunned', 'kneels', 'watches'];
       for (const f of s.foes) if (f.hp > 0 && this.sees(f.x, f.y)) box(f.x, f.y, ...SIZE[f.kind], '#ff8a5c', `${DOES[f.state]} ${f.clock}`, `strength ${f.hp}`);
       for (const o of s.shots) box(o.x, o.y, 8, 8, o.kind > 1 ? '#8dff9a' : '#ff5a6e');
@@ -534,6 +552,8 @@ K.Art = class {
       if (f.kind === 5) return f.state === 7 ? 'dizzy' : f.state === 2 || Math.abs(f.vx) > 1.2 ? 'ball1' : 'roll0';
       if (f.kind === 7) return { 1: 'doorWind', 2: 'doorSlam', 3: 'doorOpen' }[f.state] || (f.near && f.behind ? 'doorTurn' : 'door1');
       if (f.kind === 8) return f.state === 3 && f.clock < 26 ? 'stamped' : 'stamper';
+      if (f.kind === 9) return f.state === 5 ? 'carryLeap' : f.state === 1 || (f.state === 3 && f.clock < 14) ? 'carryWind' : f.hp <= (f.night ? 3 : 1) ? 'carryOpen' : (this.time >> 4) % 2 ? 'carry1' : 'carry2';
+      if (f.kind === 10) return f.state === 7 ? 'miteTumble' : f.state === 5 ? 'miteHop' : (this.time >> 2) % 2 ? 'mite1' : 'mite2';
       if (f.kind === 6) return { 1: 'stokeWind', 2: 'stokeBall', 4: 'stokeIn', 5: 'stokeOut', 6: 'stokeWind', 7: 'stokeIn', 8: 'stokeSit' }[f.state] || 'stoker';
       return { 9: 'guard', 0: 'guard', 4: 'crouch', 5: 'midair', 3: 'slam', 1: 'crouch', 2: 'rush', 6: 'guard', 7: 'kneel', 8: 'kneel' }[f.state];
     }
@@ -557,7 +577,7 @@ K.Art = class {
         const name = f.night ? `${pose}X` : pose;
         const [ax, ay] = kind.at[name];
         let x = fx + kind.w / 2 + (f.hurt ? still : 0);
-        const ball = pose === 'ball1' || pose === 'stokeBall';
+        const ball = pose === 'ball1' || pose === 'stokeBall' || pose === 'miteTumble';
         const y = fy + (kind.mid || ball ? kind.h / 2 : kind.h);
         let turn = 0;
         let tall = 1;
@@ -574,7 +594,7 @@ K.Art = class {
           if (f.state === 1) x += this.time % 4 < 2 ? 0.9 : -0.9;
           if (f.state === 3 && f.clock < 10) { tall = 0.82 + f.clock * 0.018; wide = 1.09 - f.clock * 0.009; }
           this.stampArm(f, x, y);
-        } else if (f.kind !== 1 && f.kind !== 4) {
+        } else if (f.kind !== 1 && f.kind !== 4 && !(f.kind > 8 && (f.state === 5 || f.state === 7))) {
           g.fillStyle = 'rgba(5,6,16,.4)';
           g.beginPath();
           g.ellipse(x, y, kind.w * 0.75, 2.2, 0, 0, 7);
@@ -585,6 +605,12 @@ K.Art = class {
           if (f.state === 1) x += this.time % 4 < 2 ? 0.6 : -0.6;
           if (f.state === 2) x += f.face * 2;
         }
+        if (f.kind === 9) {
+          if (f.state === 1) { const k = Math.min(1, f.clock / 20); x += this.time % 4 < 2 ? 0.7 * k : -0.7 * k; tall = 1 - 0.1 * k; wide = 1 + 0.08 * k; }
+          if (f.state === 3 && f.clock < 10) { tall = 0.8 + f.clock * 0.02; wide = 1.14 - f.clock * 0.014; }
+          if (f.state === 0) turn = Math.sin(this.time * 0.1 + f.id) * 0.035;
+        }
+        if (f.kind === 10 && f.state === 1) { x += this.time % 4 < 2 ? 0.5 : -0.5; tall = 1.15; wide = 0.94; }
         if (f.kind === 5 && f.state === 1) { x += this.time % 4 < 2 ? 0.8 : -0.8; tall = 0.92; }
         if (ball) turn = (this.time * (f.kind === 6 ? 0.3 : 0.36)) % (Math.PI * 2);
         if (f.kind === 6) {
@@ -602,7 +628,7 @@ K.Art = class {
         if (f.kind === 3) this.wardenLight(f, name, x, y, kind, ax, ay, tall);
         if (f.hurt > (f.kind === 3 || f.kind === 6 ? 20 : 8)) K.sprite(g, this.white, name, x, y, kind.scale, f.face, ax, ay, { ...o, alpha: 0.75 });
         if (f.kind < 3 && f.state === 1) this.alarm(x, fy - 10, f.clock);
-        if ((f.kind === 5 || f.kind === 7 || f.kind === 8) && f.state === 1) this.alarm(x, fy + (f.kind === 8 ? 26 : -10), f.clock);
+        if ((f.kind === 5 || f.kind > 6) && f.state === 1) this.alarm(x, fy + (f.kind === 8 ? 26 : -10), f.clock);
         if (f.kind === 7 && f.state === 3) this.dizzy(x, fy - 7);
         if (f.kind === 3 && f.state === 7) this.dizzy(x + f.face * 10, fy - 4);
         if ((f.kind === 5 || f.kind === 6) && f.state === 7) this.dizzy(x, fy - 5);

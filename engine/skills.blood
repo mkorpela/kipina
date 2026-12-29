@@ -15,7 +15,7 @@ pub struct Skill {
 }
 
 /// For every kind of machine its ordinary self, then the night shift.
-pub const SKILLS: [Skill; 18] = [
+pub const SKILLS: [Skill; 22] = [
     // the crawler
     Skill { hp: 3, warn: 26, speed: 2.1, rest: 70, span: 42 },
     Skill { hp: 5, warn: 18, speed: 2.76, rest: 40, span: 46 },
@@ -43,6 +43,12 @@ pub const SKILLS: [Skill; 18] = [
     // the great stamp
     Skill { hp: 1, warn: 14, speed: 0.97, rest: 19, span: 34 },
     Skill { hp: 1, warn: 16, speed: 0.92, rest: 33, span: 53 },
+    // the carrier
+    Skill { hp: 4, warn: 30, speed: 2.2, rest: 60, span: 40 },
+    Skill { hp: 7, warn: 19, speed: 2.42, rest: 36, span: 42 },
+    // the mites inside it
+    Skill { hp: 1, warn: 16, speed: 1.9, rest: 50, span: 0 },
+    Skill { hp: 1, warn: 13, speed: 2.3, rest: 36, span: 0 },
 ]
 
 /// The numbers a machine goes by.
