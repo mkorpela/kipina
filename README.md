@@ -71,6 +71,22 @@ To see the search run, choose **How it was made** on the title screen: it looks 
 ship in your browser, live, and then walks it. The same page can turn on an X-ray view that shows the
 boxes and numbers the rules work with.
 
+### How hard it is
+
+Every machine goes by a row of numbers in `engine/skills.blood`: its health, how long it warns, how fast it
+strikes, how long it rests. `tools/play/tune.mjs` looks for those numbers by itself. Three made-up people, one
+new to games like this, one used to them and one sharp, fight each machine many times. They react 200 to 400
+milliseconds late, press the wrong thing now and then, and cannot see what comes. A table in the same file says
+how such fights should go at that point in the story: how many knocks they cost, how long they last, and how
+often a guardian is beaten on the first try. [CMA-ES](https://arxiv.org/abs/1604.00772), a search for things that
+can only be tried out, then moves the numbers towards that table. New numbers are kept only if they do clearly
+better in fights the search never used. This happens while the game is built, so it does not change as you play.
+
+`tools/play/purse.mjs` does the same sort of sum for the shop: what there is to earn, and how long each price takes.
+
+The made-up people know the rules by heart and only stand in for real ones. They show that one machine is harder
+than another, not that a fight is fun.
+
 ### What was checked, and what was not
 
 - A player made of code plays the real game from the first room to the ending in one run: it finds
@@ -100,6 +116,9 @@ node tools/play/replay.mjs out/runs/story.json    # and its run is shown on the 
 node tools/play/opening.mjs                       # pictures of each lesson in the first rooms
 node tools/play/tour.mjs                          # pictures of every room and screen
 node tools/play/hunt.mjs                          # how fast the search is
+node tools/play/tune.mjs check                    # is every machine about as hard as it should be?
+node tools/play/tune.mjs all write                # look for new numbers, about half an hour on 28 cores
+node tools/play/purse.mjs                         # what there is to earn, against the prices in the shop
 node tools/play/trailer.mjs                       # a trailer from recorded runs, needs ffmpeg
 node tools/play/preview.mjs                       # the picture shown when the link is shared
 node tools/play/devices.mjs                       # phones, tablets, controllers, a Steam Deck, saving

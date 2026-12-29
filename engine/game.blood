@@ -212,6 +212,7 @@ pub fn random(mut state: u64) -> u32 {
 
 pub fn Game.new(sturdy: bool, seed: u64) -> Game {
     let world = World.new()
+    world.gentle = sturdy
     let finds: Vec<Mark> = []
     let pods: Vec<Mark> = []
     for m in world.marks {
@@ -305,10 +306,14 @@ pub fn Game.middle(g: Game) -> (f32, f32) { (g.body.x + BODY_W * 0.5, g.body.y +
 priv fn Game.restock(mut g: Game, except: u64) {
     let kept: Vec<Foe> = []
     for f in g.foes { if room_at(f.home_x, f.home_y) == except { kept.push(f) } }
+    let nth: u32 = 0
     for m in g.world.marks {
         if Foe.from_mark(m) is .Some(fresh) {
             let f = fresh
+            f.hp = g.world.skill(f).hp
             let room = room_at(f.home_x, f.home_y)
+            nth += 1
+            if g.on_nights(room, nth) { g.world.call_up(mut f) }
             // Once the letter is read nothing on board is angry any more. The sorting hall still
             // needs its machines.
             if room == except || (g.done && f.hostile() && room != SORTING_ROOM) { continue }
@@ -322,6 +327,48 @@ priv fn Game.restock(mut g: Game, except: u64) {
     }
     g.foes = kept
     if g.done { g.let_moths_in(except) }
+}
+
+/// Does the `nth` machine of the ship belong to the night shift, in this room and at this point of
+/// the story? They start on the deeper decks, and spread once the boilers are warm again.
+priv fn Game.on_nights(g: Game, room: u64, nth: u32) -> bool {
+    if g.sturdy { return false }
+    let every = nth % 2 == 1
+    match room {
+        ARCHIVE_ROOM | BOILER_ROOM => every || g.world.warm,
+        COOLANT_ROOM | CRYO_ROOM | OBSERVATORY_ROOM => every && g.world.warm,
+        STAIR_ROOM => true,
+        _ => false,
+    }
+}
+
+/// Put a machine on the night shift.
+pub fn World.call_up(w: World, mut f: Foe) {
+    if f.kind == WARDEN || f.kind == STOKER || f.kind == MOTH { return }
+    f.night = true
+    f.hp = w.skill(f).hp
+}
+
+/// Kipinä and one machine, and nothing else on the ship. For tools/play/tune.mjs and the tests.
+pub fn Game.duel(mut g: Game, letter: u8, night: bool, col: u32, row: u32, at_col: u32, at_row: u32) {
+    g.foes.clear()
+    g.shots.clear()
+    g.world.power = true
+    g.freed = letter != 'W'
+    g.world.warm = letter != 'K'
+    g.fighting = false
+    // Nobody leaves. A guardian shuts the gates by itself.
+    g.world.shut = letter != 'W' && letter != 'K'
+    g.body = Body.new(col.to_f32() * TILE + 3.0, (row + 1).to_f32() * TILE - BODY_H)
+    g.safe_x = g.body.x
+    g.safe_y = g.body.y
+    g.room = room_at(g.body.x, g.body.y)
+    if Foe.from_mark(Mark { what: letter, col: at_col.to_u64(), row: at_row.to_u64() }) is .Some(fresh) {
+        let f = fresh
+        f.hp = g.world.skill(f).hp
+        if night { g.world.call_up(mut f) }
+        g.foes.push(f)
+    }
 }
 
 /// A moth for every lamp that is lit.
@@ -578,7 +625,7 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
         f.vx = if g.aim == AHEAD { g.body.face * 2.6 } else { 0.0 }
         f.vy = if g.aim == ABOVE { -2.4 } else if g.aim == BELOW { 2.4 } else { -0.6 }
     }
-    let half = if f.kind == WARDEN { WARDEN_HP / 2 } else { STOKER_HP / 2 }
+    let half = g.world.skill(f).hp / 2
     if guardian && before > half && f.hp <= half {
         g.events.push(Event { what: ENRAGED, x: at_x, y: at_y, value: 0 })
         if f.kind == WARDEN { g.darken(ARENA_ROOM) }
@@ -785,7 +832,8 @@ priv fn Game.stamp_out(mut g: Game, press: Foe) {
 /// parcel is what they are beaten for, so they leave only one.
 pub fn nuts_in(f: Foe) -> u32 {
     if room_at(f.home_x, f.home_y) == LOST_ROOM { return 1 }
-    match f.kind { WISP => 2, CRAWLER => 3, SENTRY => 4, _ => 5 }
+    let more: u32 = if f.night { 2 } else { 0 }
+    more + match f.kind { WISP => 2, CRAWLER => 3, SENTRY => 4, _ => 5 }
 }
 
 /// The heat that chases the player up the chimney the first time.

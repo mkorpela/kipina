@@ -1,0 +1,59 @@
+/// How hard each machine is. tools/play/tune.mjs looks for these numbers and writes this file.
+namespace kipina
+
+@derive(Copy)
+pub struct Skill {
+    hp: u8
+    /// Frames of warning before it attacks.
+    warn: u32
+    /// How fast its attack comes. For the great stamp, how fast its fall quickens.
+    speed: f32
+    /// Frames before it may attack again.
+    rest: u32
+    /// How long the attack lasts, or for how long afterwards it stands open.
+    span: u32
+}
+
+/// For every kind of machine its ordinary self, then the night shift.
+pub const SKILLS: [Skill; 18] = [
+    // the crawler
+    Skill { hp: 3, warn: 26, speed: 2.1, rest: 70, span: 42 },
+    Skill { hp: 5, warn: 18, speed: 2.76, rest: 40, span: 46 },
+    // the wisp
+    Skill { hp: 2, warn: 24, speed: 1.25, rest: 90, span: 26 },
+    Skill { hp: 4, warn: 30, speed: 1.35, rest: 117, span: 21 },
+    // the sentry
+    Skill { hp: 3, warn: 34, speed: 2.0, rest: 50, span: 18 },
+    Skill { hp: 4, warn: 25, speed: 2.12, rest: 20, span: 18 },
+    // the Warden
+    Skill { hp: 48, warn: 34, speed: 4.63, rest: 42, span: 61 },
+    Skill { hp: 34, warn: 36, speed: 4.0, rest: 44, span: 54 },
+    // the moth
+    Skill { hp: 1, warn: 0, speed: 0.6, rest: 0, span: 0 },
+    Skill { hp: 1, warn: 0, speed: 0.6, rest: 0, span: 0 },
+    // the tumbler
+    Skill { hp: 3, warn: 24, speed: 2.5, rest: 50, span: 130 },
+    Skill { hp: 4, warn: 24, speed: 2.7, rest: 50, span: 130 },
+    // the Stoker
+    Skill { hp: 26, warn: 41, speed: 3.63, rest: 48, span: 66 },
+    Skill { hp: 22, warn: 36, speed: 3.3, rest: 50, span: 70 },
+    // the doorman
+    Skill { hp: 4, warn: 24, speed: 3.2, rest: 40, span: 50 },
+    Skill { hp: 5, warn: 18, speed: 3.4, rest: 18, span: 32 },
+    // the great stamp
+    Skill { hp: 1, warn: 14, speed: 0.97, rest: 19, span: 34 },
+    Skill { hp: 1, warn: 16, speed: 0.92, rest: 33, span: 53 },
+]
+
+/// The numbers a machine goes by.
+@inline
+pub fn World.skill(w: World, f: Foe) -> Skill { w.skill_of(f.kind, f.night) }
+
+/// The gentle way to play gives more warning, and its guardians tire sooner.
+pub fn World.skill_of(w: World, kind: u8, night: bool) -> Skill {
+    let s = w.skills[kind.to_u64() * 2 + if night { 1 } else { 0 }]
+    if !w.gentle { return s }
+    s.warn = s.warn * 4 / 3
+    if kind == WARDEN || kind == STOKER { s.hp = s.hp * 2 / 3 }
+    s
+}

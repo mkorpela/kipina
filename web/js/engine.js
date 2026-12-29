@@ -25,7 +25,7 @@ K.HEAD = ['x', 'y', 'vx', 'vy', 'face', 'grounded', 'sliding', 'dash', 'strike',
   'abilities', 'taken', 'room', 'seen', 'camX', 'camY', 'frames', 'deaths', 'dead', 'spiked', 'fighting', 'freed', 'done', 'freeze',
   'resting', 'foeCount', 'shotCount', 'eventCount', 'sturdy', 'dashReady', 'flareReady', 'pod', 'heat', 'warm', 'escaped', 'nuts',
   'openA', 'openB', 'lit', 'echo', 'echoAt', 'echoX', 'echoY', 'echoHow', 'taken2', 'lamps1', 'lamps2', 'near', 'nearNth', 'nearX', 'nearY', 'seeds',
-  'bed0', 'bed1', 'bed2', 'bed3', 'wave', 'round', 'layout', 'offer0', 'offer1', 'offer2', 'bright', 'stops', 'power'];
+  'bed0', 'bed1', 'bed2', 'bed3', 'wave', 'round', 'layout', 'offer0', 'offer1', 'offer2', 'bright', 'stops', 'power', 'most'];
 K.HEAD_LEN = 72;
 K.SAVE_LEN = 15;
 
@@ -143,8 +143,8 @@ K.Engine = class {
     s.offers = [s.offer0, s.offer1, s.offer2];
     let at = K.HEAD_LEN;
     s.foes = [];
-    for (let i = 0; i < s.foeCount; i++, at += 10) {
-      s.foes.push({ id: i, kind: f[at], x: f[at + 1], y: f[at + 2], vx: f[at + 3], vy: f[at + 4], face: f[at + 5], hp: f[at + 6], state: f[at + 7], clock: f[at + 8], hurt: f[at + 9] });
+    for (let i = 0; i < s.foeCount; i++, at += 11) {
+      s.foes.push({ id: i, kind: f[at], x: f[at + 1], y: f[at + 2], vx: f[at + 3], vy: f[at + 4], face: f[at + 5], hp: f[at + 6], state: f[at + 7], clock: f[at + 8], hurt: f[at + 9], night: !!f[at + 10] });
     }
     s.shots = [];
     for (let i = 0; i < s.shotCount; i++, at += 5) s.shots.push({ x: f[at], y: f[at + 1], vx: f[at + 2], vy: f[at + 3], kind: f[at + 4] });

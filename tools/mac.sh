@@ -9,7 +9,7 @@
 #   KIPINA_MAC=user@host sh tools/mac.sh same            does the page there have the same files as here?
 set -e
 HOST=${KIPINA_MAC:?set KIPINA_MAC to user@host}
-DIR=kipina-work/src
+DIR=${KIPINA_DIR:-kipina-work/src}
 cd "$(dirname "$0")/.."
 list='find web -type f ! -name "._*" -exec cksum {} +'
 same() {

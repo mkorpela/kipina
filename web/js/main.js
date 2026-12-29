@@ -405,6 +405,7 @@ K.App = class {
     if (room === 13 && s.abilities & 4 && !s.freed && !this.hatchTold) { this.hatchTold = true; this.soon(40, () => this.note(this.goal(this.now), 480)); }
     if (room === 13) this.soon(150, () => say('knock'));
     if (room === 2 && s.abilities & 4) say('dent');
+    if (!s.sturdy && [6, 8, 10].includes(room)) say('night');
     if (room === 10 && s.warm) return;
     say({ 3: 'roses', 5: 'quiet', 8: 'back', 10: 'heating' }[room]);
   }

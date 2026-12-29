@@ -528,7 +528,7 @@ K.Art = class {
 
     foePose(f) {
       if (f.kind === 0) return f.state === 1 ? 'coil' : f.state === 2 ? 'charge' : (this.time >> 3) % 2 ? 'crawl1' : 'crawl2';
-      if (f.kind === 1) return f.hurt ? 'angry' : f.state === 2 ? (Math.hypot(f.vx, f.vy) > 0.9 ? 'dive' : 'angry') : (this.time >> 5) % 2 ? 'wisp1' : 'wisp2';
+      if (f.kind === 1) return f.hurt || f.state === 1 ? 'angry' : f.state === 5 ? 'dive' : f.state === 2 ? (Math.hypot(f.vx, f.vy) > 0.9 ? 'dive' : 'angry') : (this.time >> 5) % 2 ? 'wisp1' : 'wisp2';
       if (f.kind === 2) return f.state === 1 ? 'aim' : f.state === 3 ? 'recoil' : f.near ? 'awake' : 'asleep';
       if (f.kind === 4) return f.hurt ? 'mothOh' : ['moth1', 'moth2', 'moth3', 'moth2'][(this.time >> 2) % 4];
       if (f.kind === 5) return f.state === 7 ? 'dizzy' : f.state === 2 || Math.abs(f.vx) > 1.2 ? 'ball1' : 'roll0';
@@ -553,10 +553,11 @@ K.Art = class {
         if (fx > cam.x + 460 || fx < cam.x - 90 || fy > cam.y + 280 || fy < cam.y - 90) continue;
         f.near = Math.abs(f.x - s.x) < 190 && Math.abs(f.y - s.y) < 130;
         f.behind = (s.x + 5 - f.x - kind.w / 2) * f.face < 0 && Math.abs(f.x - s.x) < 110 && Math.abs(f.y - s.y) < 26;
-        const name = this.foePose(f);
+        const pose = this.foePose(f);
+        const name = f.night ? `${pose}X` : pose;
         const [ax, ay] = kind.at[name];
         let x = fx + kind.w / 2 + (f.hurt ? still : 0);
-        const ball = name === 'ball1' || name === 'stokeBall';
+        const ball = pose === 'ball1' || pose === 'stokeBall';
         const y = fy + (kind.mid || ball ? kind.h / 2 : kind.h);
         let turn = 0;
         let tall = 1;
@@ -594,12 +595,13 @@ K.Art = class {
           this.glow(x + f.face * 4, fy + 22, f.state === 8 ? 24 : 34, 'rgba(255,130,50,.4)');
         }
         if (f.kind === 4) this.glow(x, y, 26, 'rgba(190,150,255,.28)');
-        if (f.kind === 1) this.glow(x, y, 34, f.state === 2 ? 'rgba(255,90,130,.34)' : 'rgba(90,230,255,.3)');
+        if (f.kind === 1 && f.state === 1) x += this.time % 4 < 2 ? 0.7 : -0.7;
+        if (f.kind === 1) this.glow(x, y, 34, f.state || f.night ? 'rgba(255,90,130,.34)' : 'rgba(90,230,255,.3)');
         const o = { tall, wide, turn };
         K.sprite(g, sprites, name, x, y, kind.scale, f.face, ax, ay, o);
         if (f.kind === 3) this.wardenLight(f, name, x, y, kind, ax, ay, tall);
         if (f.hurt > (f.kind === 3 || f.kind === 6 ? 20 : 8)) K.sprite(g, this.white, name, x, y, kind.scale, f.face, ax, ay, { ...o, alpha: 0.75 });
-        if ((f.kind === 0 || f.kind === 2) && f.state === 1) this.alarm(x, fy - 10, f.clock);
+        if (f.kind < 3 && f.state === 1) this.alarm(x, fy - 10, f.clock);
         if ((f.kind === 5 || f.kind === 7 || f.kind === 8) && f.state === 1) this.alarm(x, fy + (f.kind === 8 ? 26 : -10), f.clock);
         if (f.kind === 7 && f.state === 3) this.dizzy(x, fy - 7);
         if (f.kind === 3 && f.state === 7) this.dizzy(x + f.face * 10, fy - 4);
@@ -985,7 +987,7 @@ K.Art = class {
       if (s.fighting) {
         const w = s.foes.find((f) => f.kind === (s.fighting === 2 ? 6 : 3));
         if (!w) return;
-        const [name, most] = s.fighting === 2 ? ['THE STOKER', 22] : ['THE WARDEN', 34];
+        const [name, most] = [s.fighting === 2 ? 'THE STOKER' : 'THE WARDEN', s.most];
         this.shown = this.shown === undefined ? w.hp : this.shown + (w.hp - this.shown) * 0.12;
         // A boiler gauge: two brass ends and a glass tube, which is drawn as long as it needs to be.
         const ww = this.canvas.width / u;

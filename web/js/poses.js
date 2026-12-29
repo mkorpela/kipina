@@ -45,3 +45,5 @@ for (const f of K.FOES) {
 // The Stoker leans about, so these are set by eye.
 K.FOES[6].at.stokeWind[0] = 190;
 K.FOES[6].at.stokeOut[0] = 196;
+// The night shift stands just like its daytime self.
+for (const f of K.FOES) for (const n of Object.keys(f.at)) if (K.ATLAS[`${n}X`]) f.at[`${n}X`] = f.at[n];

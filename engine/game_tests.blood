@@ -416,7 +416,7 @@ test "at half its strength the Warden puts the lamps out, and lighting one dazzl
     g.lamps = 0xffff_ffff
     let _ = g.hold(RIGHT, 60, FIGHT)
     let i = warden_of(g)
-    g.foes[i].hp = WARDEN_HP / 2 + 1
+    g.foes[i].hp = SKILLS[WARDEN.to_u64() * 2].hp / 2 + 1
     g.foes[i].enter(STUNNED)
     g.shots.clear()
     g.mercy = 200
@@ -461,7 +461,7 @@ test "dying in the fight opens the gate and heals the Warden" {
     assert died == 1
     let _ = g.hold(0, 100, WOKE)
     assert !g.fighting && !g.world.shut
-    assert g.foes[warden_of(g)].hp == WARDEN_HP
+    assert g.foes[warden_of(g)].hp == SKILLS[WARDEN.to_u64() * 2].hp
     assert g.foes[warden_of(g)].state == WATCH
 }
 
@@ -573,7 +573,8 @@ test "the Stoker uses every attack and never leaves the furnace" {
     for i in 0..9000u32 {
         g.hp = 4
         g.mercy = 10
-        g.tick(if (i / 90) % 2 == 0 { RIGHT } else { LEFT })
+        // Not in step with its attacks.
+        g.tick(if (i / 90 + i / 217) % 2 == 0 { RIGHT } else { LEFT })
         let f = g.foes[stoker_of(g)]
         if f.clock == 0 {
             if f.state == RUSH { rolls += 1 }
@@ -584,7 +585,10 @@ test "the Stoker uses every attack and never leaves the furnace" {
         assert f.x >= 152.0 * TILE && f.x + 34.0 <= 174.0 * TILE
         assert g.shots.len() < 40
     }
-    assert rolls > 3 && breaths > 3 && volleys > 3 && dizzy > 3
+    assert rolls > 3
+    assert breaths > 3
+    assert volleys > 3
+    assert dizzy > 3
 }
 
 test "the Stoker's fire burns in front of it and nowhere else" {
@@ -1264,4 +1268,97 @@ test "the first lamp opens the bulkheads, and until then nothing can switch Kipi
     assert Game.load(save, 1) is .Some(again) && again.world.power
     let clean = Game.new(false, 7).save()
     assert Game.load(clean, 1) is .Some(first) && !first.world.power
+}
+
+// ── The night shift ────────────────────────────────────────────────────────
+
+priv fn Game.nights(g: Game, room: u64) -> u32 {
+    let n: u32 = 0
+    for f in g.foes { if f.night && (room == 999 || room_at(f.home_x, f.home_y) == room) { n += 1 } }
+    n
+}
+
+test "the night shift starts on the deeper decks and spreads once the boilers are warm" {
+    let g = fresh()
+    let first = g.nights(999)
+    assert g.nights(BOILER_ROOM) > 0 && g.nights(ARCHIVE_ROOM) > 0 && g.nights(STAIR_ROOM) == 2
+    assert g.nights(COOLANT_ROOM) == 0 && g.nights(CRYO_ROOM) == 0
+    g.world.warm = true
+    g.wake()
+    assert g.nights(999) > first
+    assert g.nights(COOLANT_ROOM) > 0 && g.nights(CRYO_ROOM) > 0 && g.nights(OBSERVATORY_ROOM) > 0
+    // Never where somebody learns to walk, gardens or solves a puzzle.
+    for room in [0u64, 1, 2, 3, SORTING_ROOM] { assert g.nights(room) == 0 }
+    let gentle = Game.new(true, 7)
+    gentle.world.warm = true
+    gentle.wake()
+    assert gentle.nights(999) == 0
+}
+
+/// How many times the only machine starts an attack before it lets somebody out of reach be.
+priv fn Game.attacks(mut g: Game, state: u8, frames: u32) -> u32 {
+    let n: u32 = 0
+    let was: u8 = 99
+    for _ in 0..frames {
+        g.mercy = 9
+        g.tick(0)
+        let now = g.foes[0].state
+        if now == state && was != state { n += 1 }
+        was = now
+    }
+    n
+}
+
+priv fn duel(letter: u8, night: bool, away: u32) -> Game {
+    let g = fresh()
+    g.duel(letter, night, 100, 14, 100 + away, if letter == 'h' { 10 } else { 14 })
+    g
+}
+
+test "each machine of the night shift knows one more trick" {
+    // The crawler charges twice, and the doorman slams twice.
+    let (day, night) = (duel('c', false, 4), duel('c', true, 4))
+    assert day.attacks(RUSH, 110) == 1 && night.attacks(RUSH, 110) == 2
+    let (one, two) = (duel('d', false, 2), duel('d', true, 2))
+    assert one.attacks(RUSH, 90) == 1 && two.attacks(RUSH, 90) == 2
+    // The sentry fires three orbs, and the tumbler throws coals.
+    let fires: [(u8, bool, u64, u64); 4] = [('t', false, 1, 1), ('t', true, 3, 3), ('r', false, 0, 0), ('r', true, 1, 9)]
+    for (letter, night, least, most) in fires {
+        let g = duel(letter, night, 7)
+        let seen: u64 = 0
+        for _ in 0..120 {
+            g.mercy = 9
+            g.tick(0)
+            seen = std.num.max(seen, g.shots.len())
+            if seen > 0 { break }
+        }
+        assert seen >= least && seen <= most
+    }
+    // The wisp darts, and the stamp slides after whoever is below.
+    let slow = duel('f', false, 5)
+    let quick = duel('f', true, 5)
+    assert slow.attacks(LEAP, 200) == 0 && quick.attacks(LEAP, 200) >= 1
+    let still = duel('h', false, 4)
+    let slides = duel('h', true, 4)
+    let from = slides.foes[0].x
+    for _ in 0..40 {
+        still.tick(0)
+        slides.tick(0)
+    }
+    assert still.foes[0].x == from && slides.foes[0].x < from - 20.0
+}
+
+test "one of the night shift takes and leaves more than its daytime self" {
+    let (day, night) = (duel('c', false, 2), duel('c', true, 2))
+    assert night.foes[0].hp >= day.foes[0].hp && nuts_in(night.foes[0]) == nuts_in(day.foes[0]) + 2
+}
+
+test "the gentle way gives more warning and tires the guardians sooner" {
+    let (brave, gentle) = (fresh(), Game.new(true, 7))
+    for kind in [WARDEN, STOKER] {
+        let (a, b) = (brave.world.skill_of(kind, false), gentle.world.skill_of(kind, false))
+        assert b.hp < a.hp && b.warn > a.warn && b.speed == a.speed
+        for f in gentle.foes { if f.kind == kind { assert f.hp == b.hp } }
+        for f in brave.foes { if f.kind == kind { assert f.hp == a.hp } }
+    }
 }

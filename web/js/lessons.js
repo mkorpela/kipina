@@ -70,7 +70,7 @@ K.Lessons = class {
       const w = s.foes.find((f) => f.kind === 3);
       const arena = K.RECTS[9];
       const dark = engine.lamps.filter((m, i) => !(s.lamps & (1 << i)) && m.col * 16 > arena.x && m.col * 16 < arena.x + arena.w && m.row * 16 < arena.h);
-      if (!w || w.hp > 17 || !dark.length) return null;
+      if (!w || w.hp > s.most / 2 || !dark.length) return null;
       const near = dark.reduce((a, b) => (Math.abs(b.col * 16 - s.x) < Math.abs(a.col * 16 - s.x) ? b : a));
       return { id: s.charge < cost ? 'run' : 'dazzle', ...lampOf(near) };
     }

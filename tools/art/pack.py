@@ -41,6 +41,14 @@ SHEETS = {
     'hatches': (2, 2, 280, ['hatchA', 'hatchB', 'hatchGate', 'hatchFurnace']),
     'props-9': (3, 2, 230, ['button0', 'button1', 'seed', 'flapBox', 'strip', 'plaque']),
     'foe-doorman': (3, 2, 300, ['door1', None, 'doorWind', 'doorSlam', 'doorOpen', 'doorTurn']),
+    # The night shift stands exactly as its daytime self does. Its names end in X.
+    'night-crawler': (2, 2, 220, ['crawl1X', 'crawl2X', 'coilX', 'chargeX']),
+    'night-wisp': (2, 2, 256, ['wisp1X', 'wisp2X', 'angryX', 'diveX']),
+    'night-sentry': (2, 2, 256, ['asleepX', 'awakeX', 'aimX', 'recoilX']),
+    'night-roller': (2, 2, 220, ['roll0X', 'dizzyX', 'ball1X', 'ball2X']),
+    'night-doorman': (3, 2, 300, ['door1X', None, 'doorWindX', 'doorSlamX', 'doorOpenX', 'doorTurnX']),
+    'night-stamper': (2, 2, 230, ['stamperX', 'stampedX', None, None]),
+    'props-10': (3, 2, 256, ['valve0', 'valve1', 'clock0', 'clock1', 'diver', 'card']),
     'meter-bulbs': (2, 1, 190, ['bulb1', 'bulb0']),
     'meter-ring': (1, 1, 170, ['ring']),
     'meter-boss': (1, 1, 330, ['gauge']),
@@ -138,7 +146,7 @@ def sprites():
                 at = (at[0] - pad, at[1] - pad)
             pieces.append((name, small, at, (round(cw * k), high)))
     pieces.sort(key=lambda p: -p[1].height)
-    W, x, y, row = 2048, 0, 0, 0
+    W, x, y, row = 2560, 0, 0, 0
     spots = []
     for name, im, box, size in pieces:
         if x + im.width + 4 > W:
@@ -182,8 +190,13 @@ def tail():
     print('tail', ink.size)
 
 
+# The big sound word goes in the top right corner, so what matters has to be on the left.
+MIRRORED = {'get-diver'}
+
+
 def small(name, wide, quality=80, soften=0):
     im = Image.open(os.path.join(RAW, name + '.jpg')).convert('RGB')
+    if name in MIRRORED: im = im.transpose(Image.FLIP_LEFT_RIGHT)
     if im.width > wide:
         im = im.resize((wide, round(im.height * wide / im.width)), Image.LANCZOS)
     if soften:

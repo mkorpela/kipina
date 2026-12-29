@@ -4,6 +4,8 @@ namespace kipina
 
 const WAVES: u8 = 3
 const PARCEL_NUTS: u32 = 10
+/// From this round on, some of the machines are from the night shift.
+const NIGHT_ROUND: u32 = 3
 /// An offer that is only a bag of nuts.
 pub const NUTS: u8 = 6
 const STICKER: [u32; 6] = [FAN, BOUNCY, SEEKING, COPY, BIG, RETURN]
@@ -80,6 +82,7 @@ priv fn Game.drop_in(mut g: Game) {
             let .Some(f) = Foe.from_mark(Mark { what, col, row }) else { continue }
             let (wide, high) = f.size()
             if g.world.blocked(f.x, f.y, wide, high, false) { continue }
+            if !g.sturdy && g.round >= NIGHT_ROUND && random(mut g.rng) % 3 == 0 { g.world.call_up(mut f) }
             g.foes.push(f)
             g.events.push(Event { what: DROPPED_IN, x: f.x + wide * 0.5, y: f.y + high * 0.5, value: f.kind.to_u32() })
             break

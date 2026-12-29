@@ -6,7 +6,8 @@ e.game = e.e.kip_new(0, 7);
 for (let i = 0; i < 60; i++) e.tick(0);
 const s = e.read();
 
-// What machines leave, by kind, as nuts_in says. The great stamp cannot be broken.
+// What machines leave, by kind, as nuts_in says, and two more from the night shift. The great stamp
+// cannot be broken.
 const LEAVES = { 0: 3, 1: 2, 2: 4, 5: 5, 7: 5 };
 const [STACK, GUARDIAN, FIRST_TREE] = [25, 30, 40];
 // A round in the hall: one nut a machine, for the machines of its three waves.
@@ -22,7 +23,7 @@ for (const [name, moves, warm] of STAGES) {
   const near = (x, y, d = 3) => { const [c, r] = [Math.floor(x / 16), Math.floor(y / 16)]; for (let a = -d; a <= d; a++) for (let b = -d; b <= d; b++) if (been.has((r + a) * K.MAP_W + c + b)) return true; return false; };
   const machines = s.foes.filter((f) => LEAVES[f.kind] && near(f.x, f.y));
   const stacks = e.finds.filter((m, i) => m.what === 'n' && near(m.col * 16 + 8, m.row * 16 + 8, 1) && !seen.has(i) && seen.add(i));
-  rows.push({ name, sweep: machines.reduce((n, f) => n + LEAVES[f.kind], 0), once: stacks.length * STACK });
+  rows.push({ name, sweep: machines.reduce((n, f) => n + LEAVES[f.kind] + (f.night ? 2 : 0), 0), once: stacks.length * STACK });
 }
 
 function reach(moves, warm) {

@@ -1,0 +1,65 @@
+{
+ "style": "",
+ "jobs": [
+  {
+   "name": "night-crawler",
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines and the same facing direction, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. Change only the machine itself: it now belongs to the stern NIGHT SHIFT. No moon, no crescent, no star. No text, no letters, no numbers, no logos, no watermark. Style: modern European science-fiction comic, confident black ink outlines, flat cel colours with one shadow tone. Its plates are repainted in deep crimson-red enamel with chipped edges and polished brass trim, clearly redder and brighter than before so that it stands out from the ordinary one at a glance, and its lamp-eye glows hot yellow-white. It also has a row of short brass spikes along its back and a small round brass clock face without numbers riveted to its side.",
+   "plain": true,
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-crawler"
+   ]
+  },
+  {
+   "name": "night-wisp",
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines and the same facing direction, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. Change only the machine itself: it now belongs to the stern NIGHT SHIFT. No moon, no crescent, no star. No text, no letters, no numbers, no logos, no watermark. Style: modern European science-fiction comic, confident black ink outlines, flat cel colours with one shadow tone. Its plates are repainted in deep crimson-red enamel with chipped edges and polished brass trim, clearly redder and brighter than before so that it stands out from the ordinary one at a glance, and its lamp-eye glows hot yellow-white. This is a small floating jellyfish-like machine: its glass dome turns from blue to hot crimson-pink, its metal rim and tentacles become dark red and brass, and one small round brass alarm bell sits on top of the dome.",
+   "plain": true,
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-wisp"
+   ]
+  },
+  {
+   "name": "night-sentry",
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines and the same facing direction, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. Change only the machine itself: it now belongs to the stern NIGHT SHIFT. No moon, no crescent, no star. No text, no letters, no numbers, no logos, no watermark. Style: modern European science-fiction comic, confident black ink outlines, flat cel colours with one shadow tone. Its plates are repainted in deep crimson-red enamel with chipped edges and polished brass trim, clearly redder and brighter than before so that it stands out from the ordinary one at a glance, and its lamp-eye glows hot yellow-white. It gets two extra small barrels, one on each side of its big one, and one small round brass alarm bell on its cap.",
+   "plain": true,
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-sentry"
+   ]
+  },
+  {
+   "name": "night-roller",
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines and the same facing direction, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. Change only the machine itself: it now belongs to the stern NIGHT SHIFT. No moon, no crescent, no star. No text, no letters, no numbers, no logos, no watermark. Style: modern European science-fiction comic, confident black ink outlines, flat cel colours with one shadow tone. Its plates are repainted in deep crimson-red enamel with chipped edges and polished brass trim, clearly redder and brighter than before so that it stands out from the ordinary one at a glance, and its lamp-eye glows hot yellow-white. Glowing orange embers show in the gaps between its plates, and its plates have short blunt brass studs.",
+   "plain": true,
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-roller"
+   ]
+  },
+  {
+   "name": "night-doorman",
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines and the same facing direction, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. Change only the machine itself: it now belongs to the stern NIGHT SHIFT. No moon, no crescent, no star. No text, no letters, no numbers, no logos, no watermark. Style: modern European science-fiction comic, confident black ink outlines, flat cel colours with one shadow tone. Its plates are repainted in deep crimson-red enamel with chipped edges and polished brass trim, clearly redder and brighter than before so that it stands out from the ordinary one at a glance, and its lamp-eye glows hot yellow-white. Its uniform is crimson with brass buttons, the iron door it carries is crimson too with a small round brass clock face without numbers under the porthole, and it has a stern brass moustache.",
+   "plain": true,
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-doorman"
+   ]
+  },
+  {
+   "name": "night-stamper",
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines and the same facing direction, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. Change only the machine itself: it now belongs to the stern NIGHT SHIFT. No moon, no crescent, no star. No text, no letters, no numbers, no logos, no watermark. Style: modern European science-fiction comic, confident black ink outlines, flat cel colours with one shadow tone. Its plates are repainted in deep crimson-red enamel with chipped edges and polished brass trim, clearly redder and brighter than before so that it stands out from the ordinary one at a glance, and its lamp-eye glows hot yellow-white. Only the first drawing, the big stamp head at the top left, and the second one, the squashed stamp head at the top right, matter: their dark iron becomes crimson enamel with brass corners, a small round brass clock face without numbers in the middle of the front, and angry eyebrow-like rivets. Leave the other two drawings as they are.",
+   "plain": true,
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "props-7"
+   ]
+  }
+ ]
+}

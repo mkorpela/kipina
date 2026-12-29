@@ -525,6 +525,7 @@ const STAGES = {
       p.rest(p.e.stations.find((m) => p.inRoom(m, 13)));
       p.gather(all(13));
       p.gather(all(2, 8));
+      p.rest(p.e.stations.find((m) => p.inRoom(m, 2)));
       p.muistola();
       for (let k = 0; k < 6; k++) { p.rest(); p.hall(); }
       p.rest();

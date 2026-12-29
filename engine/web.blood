@@ -40,6 +40,23 @@ pub fn kip_buy(game: u64, item: u32) -> u32 {
     if bought { 1 } else { 0 }
 }
 
+/// For tools/play/tune.mjs: change how hard a machine is, in this game only. `which` is its kind
+/// twice, and one more for the night shift.
+@export("kip_skill")
+pub fn kip_skill(game: u64, which: u32, hp: u32, warn: u32, speed: f32, rest: u32, span: u32) {
+    let .Some(g) = std.hot.try_box_take<Game>(game) else { return }
+    if which < 18 { g.world.skills[which.to_u64()] = Skill { hp: hp.to_u8(), warn, speed, rest, span } }
+    let _ = std.hot.try_box_put<Game>(game, move g)
+}
+
+/// For tools/play/tune.mjs: an otherwise empty ship with one machine, given by its letter.
+@export("kip_duel")
+pub fn kip_duel(game: u64, letter: u32, night: u32, col: u32, row: u32, at_col: u32, at_row: u32) {
+    let .Some(g) = std.hot.try_box_take<Game>(game) else { return }
+    g.duel(letter.to_u8(), night != 0, col, row, at_col, at_row)
+    let _ = std.hot.try_box_put<Game>(game, move g)
+}
+
 /// What the thing at this place on the shelf costs, in brass nuts.
 @export("kip_price")
 pub fn kip_price(item: u32) -> u32 {
@@ -70,7 +87,7 @@ priv fn Sheet.put(mut s: Sheet, mut out: [f32], v: f32) {
 priv fn Sheet.flag(mut s: Sheet, mut out: [f32], v: bool) { s.put(mut out, if v { 1.0 } else { 0.0 }) }
 
 pub const HEAD: u64 = 72
-pub const FOE_LEN: u64 = 10
+pub const FOE_LEN: u64 = 11
 pub const SHOT_LEN: u64 = 5
 pub const EVENT_LEN: u64 = 4
 
@@ -151,6 +168,8 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
     s.put(mut out, g.bright.to_f32())
     s.put(mut out, g.stops.to_f32())
     s.flag(mut out, g.world.power)
+    // How much the guardian of this room can take, for the gauge.
+    s.put(mut out, g.world.skill_of(if g.room == FURNACE_ROOM { STOKER } else { WARDEN }, false).hp.to_f32())
     s.at = HEAD
     for f in g.foes {
         s.put(mut out, f.kind.to_f32())
@@ -163,6 +182,7 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
         s.put(mut out, f.state.to_f32())
         s.put(mut out, f.clock.to_f32())
         s.put(mut out, f.hurt.to_f32())
+        s.flag(mut out, f.night)
     }
     for shot in g.shots {
         s.put(mut out, shot.x)
@@ -312,6 +332,8 @@ pub fn root(flag: u32) -> u32 {
         let _ = kip_load(save, 1)
         let _ = kip_buy(game, 0)
         let _ = kip_price(0)
+        kip_skill(game, 0, 1, 1, 1.0, 1, 1)
+        kip_duel(game, 0, 0, 0, 0, 0, 0)
         let _ = kip_send(game, 0)
         let _ = kip_hall(game, mut bytes)
         let _ = kip_free(game)
