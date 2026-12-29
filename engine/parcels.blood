@@ -8,6 +8,7 @@ const PARCEL_NUTS: u32 = 25
 pub const NUTS: u8 = 6
 const STICKER: [u32; 6] = [FAN, BOUNCY, SEEKING, COPY, BIG, RETURN]
 /// Where the parcels wait, in tiles of the hall.
+pub const PARCEL: u8 = '%'
 pub const OFFER_COLS: [u64; 3] = [11, 15, 19]
 const FLOOR: u64 = 14
 
@@ -93,21 +94,32 @@ pub fn Game.run_parcels(mut g: Game) {
         g.wave_rest = 0
         g.wave += 1
         if g.wave <= WAVES { g.drop_in() } else { g.offer() }
-        return
     }
+}
+
+/// Which of the three parcels the player stands at, once they are there to choose from.
+pub fn Game.parcel_in_reach(g: Game) -> Option<u64> {
+    if g.wave <= WAVES { return .None }
     let (x, y) = g.middle()
-    let r = ROOMS[LOST_ROOM]
     for i in 0..OFFER_COLS.len() {
-        let mx = (r.col * SCREEN_W + OFFER_COLS[i]).to_f32() * TILE + 8.0
-        if distance(x - mx) > 12.0 || distance(y - FLOOR.to_f32() * TILE - 8.0) > 14.0 { continue }
-        let what = g.offers[i]
-        if what == NUTS { g.nuts += PARCEL_NUTS } else { g.abilities |= STICKER[what.to_u64()] }
-        g.wave = 0
-        g.round += 1
-        g.world.shut = false
-        g.say(CHOSE, what.to_u32())
-        return
+        let (mx, my) = parcel_mark(i).middle()
+        if distance(x - mx) < 17.0 && distance(y - my) < 20.0 { return .Some(i) }
     }
+    .None
+}
+
+pub fn parcel_mark(i: u64) -> Mark {
+    Mark { what: PARCEL, col: ROOMS[LOST_ROOM].col * SCREEN_W + OFFER_COLS[i], row: FLOOR }
+}
+
+/// Keep this parcel. The other two go back on the shelf.
+pub fn Game.choose_parcel(mut g: Game, i: u64) {
+    let what = g.offers[i]
+    if what == NUTS { g.nuts += PARCEL_NUTS } else { g.abilities |= STICKER[what.to_u64()] }
+    g.wave = 0
+    g.round += 1
+    g.world.shut = false
+    g.say(CHOSE, what.to_u32())
 }
 
 /// Three parcels: stickers not owned yet, as far as they go, and bags of nuts.

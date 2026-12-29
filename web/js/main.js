@@ -420,7 +420,7 @@ K.App = class {
 
   music(s) {
     const t = s.fighting ? (s.fighting === 2 ? 'stoker' : 'warden')
-      : s.heat || (s.wave > 0 && s.wave < 4) ? 'chimney'
+      : s.heat ? 'chimney'
         : s.freed && s.room === 9 ? null : K.ROOMS[s.room].music;
     this.sound.play(t);
   }

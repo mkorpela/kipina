@@ -362,7 +362,9 @@ export class Pilot {
     const how = this.fight((t) => t.foes.filter(inside), (t) => t.wave === 4 || !t.wave, { weight: 30, plans: 60 });
     if (how !== 'won') throw new Error(`the hall: ${how}`);
     const had = this.s.round;
-    if (!this.goTo((t, i) => t[i.round] > had, [11, 15, 19].map((c) => ({ col: 30 + c, row: 14 })))) throw new Error('could not reach a parcel');
+    if (!this.goTo((t, i) => t[i.near] === 37 && t[i.grounded], [11, 15, 19].map((c) => ({ col: 30 + c, row: 14 })))) throw new Error('could not reach a parcel');
+    this.spark();
+    if (this.s.round !== had + 1) throw new Error('the parcel was not given');
     const names = this.K.STICKERS.slice(0, 6).filter((_, i) => this.s.abilities & (1024 << i)).map((k) => k.name);
     this.log(`won round ${this.s.round} in the hall with health ${this.s.hp}. Stickers: ${names.join(', ')}`);
   }

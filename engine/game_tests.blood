@@ -789,7 +789,7 @@ test "the hall of lost parcels is laid out differently, and can be won or lost" 
             let far = goal * TILE + 8.0 - g.body.x - 5.0
             let way = if far > 0.0 { RIGHT } else { LEFT }
             let stuck = g.body.vx < 0.1 && g.body.vx > -0.1
-            let press = if far < 10.0 && far > -10.0 { if g.frames % 20 < 2 { DOWN | JUMP } else { DOWN } }
+            let press = if far < 10.0 && far > -10.0 { if g.frames % 20 < 2 { DOWN | JUMP } else if g.frames % 20 == 12 { SPARK } else { DOWN } }
                 else if (stuck || !g.body.grounded) && g.frames % 40 < 32 { way | JUMP }
                 else { way }
             g.tick(if g.wave != 4 { 0 } else { press })
@@ -1029,4 +1029,21 @@ test "the tube post goes between charging stations that were used" {
     assert !g.send(0)
     let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
     assert back.stops == 3 && back.bright == 1
+}
+
+test "a parcel is only kept when the player says so" {
+    let g = enter_hall(9)
+    g.wave = 4
+    g.offers = [2, 4, 0]
+    g.body.x = 45.0 * TILE + 3.0
+    let _ = g.hold(0, 60, LANDED)
+    let (what, nth, _) = g.in_reach()
+    assert what == PARCEL && nth == 1
+    // Standing there and walking past choose nothing.
+    assert g.hold(LEFT, 60, CHOSE) == 0 && g.wave == 4 && g.round == 0
+    g.body.x = 45.0 * TILE + 3.0
+    g.body.vx = 0.0
+    let _ = g.hold(0, 20, LANDED)
+    assert g.hold(SPARK, 2, CHOSE) == 1
+    assert g.wave == 0 && g.round == 1 && g.abilities & STICKER[4] != 0 && g.abilities & STICKER[2] == 0
 }

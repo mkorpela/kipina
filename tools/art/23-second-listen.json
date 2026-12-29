@@ -48,6 +48,22 @@
   {
    "name": "parcels-b",
    "prompt": "Playful music for a mad game show in a lost-parcel office where the room reshuffles itself. Bouncy toy piano, slap bass, rattling cardboard-box drums, wind-up toys, bicycle bells, cheeky synth clarinet tune that keeps changing its mind. Quick, silly, competitive. 144 bpm, A major."
+  },
+  {
+   "name": "warden-c",
+   "prompt": "Fast, aggressive boss fight music. Driving distorted analogue synth bass riff, hard electronic drums, clanging metal percussion, a relentless sixteenth-note plucked kantele pattern and dissonant synth stabs. Dark, urgent, mechanical. 160 bpm, F sharp minor."
+  },
+  {
+   "name": "warden-d",
+   "prompt": "Intense industrial synth-rock duel. Pounding toms, gritty bass guitar, alarm-like synth lead, hammered strings racing up and down, sudden gear-like accents. Dangerous and proud, high energy from the first bar to the last. 150 bpm, E minor."
+  },
+  {
+   "name": "boilers-c",
+   "prompt": "Slow, heavy, stomping swamp blues for a hot engine room. Growling baritone saxophone and tuba riff, clanking pipes and buckets for drums, dirty harmonica, hissing steam. Sleepy, grumpy, funny. 78 bpm, C minor blues."
+  },
+  {
+   "name": "boilers-d",
+   "prompt": "Dark, dripping, lazy junkyard shuffle. Upright bass walking slowly, bass clarinet grumbling a short tune, metal barrels and chains as percussion, wheezing old organ. Hot, thick air, good-humoured menace. 84 bpm, G minor."
   }
  ]
 }

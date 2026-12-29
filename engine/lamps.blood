@@ -18,6 +18,7 @@ const LAMP_Y: f32 = 36.0
 /// What a spark would do here: the letter of the thing in reach and its place among its own kind,
 /// or 0 when there is nothing.
 pub fn Game.in_reach(g: Game) -> (u8, u64, Mark) {
+    if g.parcel_in_reach() is .Some(i) { return (PARCEL, i, parcel_mark(i)) }
     let (x, y) = g.middle()
     let best: (u8, u64, Mark) = (0, 0, Mark { what: 0, col: 0, row: 0 })
     let lamp: u64 = 0
@@ -66,6 +67,7 @@ pub fn Game.give_spark(mut g: Game) {
         'R' => g.listen(m),
         'Q' => g.spin(),
         'N' => g.say(VISITED, 0),
+        PARCEL => g.choose_parcel(nth),
         _ => {}
     }
 }

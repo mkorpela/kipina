@@ -21,7 +21,7 @@ const files = readdirSync(resolve(dir)).filter((f) => f.endsWith('.mp3') && (!on
 const ask = `You are a video game music supervisor. This is one looping background track. Listen to all of it and answer as JSON with these keys:
 "mood" (max 12 words), "instruments" (max 12 words), "tempo" (slow, medium or fast), "energy" (1 calm to 10 frantic), "voices" (none, or say what: singing, choir, speech, and at which times),
 "changes" (sudden changes, stops or silences, with times), "ending" (does it fade out, stop hard or run on), "flaws" (audible glitches, distortion, clipping, out-of-tune notes, with times, or none),
-"tiring" (1 pleasant for ten minutes on repeat to 10 annoying fast), "sounds_like" (a known piece of music, film or game theme whose melody this clearly copies, or none), "fits" (which kind of game area would suit it, max 10 words).`;
+"tiring" (1 pleasant for ten minutes on repeat to 10 annoying fast), "same_tune" (a known tune whose actual melody this follows note for note closely enough that a listener would name it, or none; do not list pieces that merely share a style), "same_style" (well-known soundtracks in a similar style, or none), "fits" (which kind of game area would suit it, max 10 words).`;
 const out = {};
 await Promise.all([0, 1, 2, 3, 4, 5].map(async () => {
   while (files.length) {

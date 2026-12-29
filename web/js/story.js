@@ -19,8 +19,8 @@ K.ROOMS = [
   { name: 'The Chimney', line: 'Hot air rises. So should you.', wall: 'boilers', bg: 'chimney', music: 'boilers', haze: '#4a2c30', edge: '#e0905a', mote: 'ember' },
   { name: 'Outside', line: 'Mind the step. There is no step.', wall: 'outside', bg: 'outside', music: 'outside', haze: '#141c34', edge: '#8fa4d8', mote: 'star' },
   { name: 'The Sorting Hall', line: 'Nine million letters, all of them nearly delivered.', wall: 'crash', bg: 'sorting', music: 'puzzle', haze: '#28444a', edge: '#d8b878', mote: 'paper' },
-  { name: 'Muistola', line: 'It plays back whatever you leave in it.', wall: 'archive', bg: 'memory', music: 'puzzle', haze: '#2a2850', edge: '#9fd6ff', mote: 'spore' },
-  { name: 'Lost Parcels', line: 'If found, please shuffle.', wall: 'bridge', bg: 'lost', music: 'puzzle', haze: '#3c2438', edge: '#e0a0b0', mote: 'paper' },
+  { name: 'Muistola', line: 'It plays back whatever you leave in it.', wall: 'archive', bg: 'memory', music: 'memory', haze: '#2a2850', edge: '#9fd6ff', mote: 'spore' },
+  { name: 'Lost Parcels', line: 'If found, please shuffle.', wall: 'bridge', bg: 'lost', music: 'parcels', haze: '#3c2438', edge: '#e0a0b0', mote: 'paper' },
 ];
 
 K.INTRO = [

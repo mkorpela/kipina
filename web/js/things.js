@@ -465,7 +465,7 @@
       this.place('nuts', x + 25, y - 18.5, { high: 11 });
       // Awning.
       for (let i = 0; i < 8; i++) {
-        g.fillStyle = i % 2 ? '#fdf6e3' : '#e8571f';
+        g.fillStyle = i % 2 ? '#fdf6e3' : '#2f8a80';
         g.beginPath();
         g.moveTo(x - 32 + i * 8, y - 71);
         g.lineTo(x - 24 + i * 8, y - 71);
@@ -475,7 +475,7 @@
         g.fill();
         g.stroke();
       }
-      this.text('POSTI', x, y - 77, 13, '#ffd23f');
+      this.text('LOKERO', x, y - 77, 13, '#ffd23f');
     },
 
     drawTapes(s) {
@@ -635,7 +635,7 @@
       const g = this.g;
       const k = Math.sqrt(this.small);
       const what = String.fromCharCode(s.near);
-      const lift = { l: 58, N: 98, R: 64, Q: 66, g: 66 }[what] || 50;
+      const lift = { l: 58, N: 98, R: 64, Q: 66, g: 66, '%': 58 }[what] || 50;
       const x = s.nearX;
       const y = s.nearY + 8 - lift + Math.sin(this.time * 0.1) * 1.2;
       const size = 10 * k;
