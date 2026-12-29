@@ -90,4 +90,9 @@ Sound effects are not recordings: the page plays them from a few lines of code e
 
 ## Licence
 
-Not chosen yet. Until a licence file is added, all rights are reserved.
+- **Code, words, rooms and rules:** the [MIT licence](LICENSE).
+- **Art and music** (`web/art`, `web/music` and `web/icon.png`): [Creative Commons Attribution 4.0](LICENSE-ART.txt).
+  To give credit, write "Kipinä by Mikko Korpela, CC BY 4.0" and link here. They were made with AI models, so in
+  some countries they may have little or no copyright to license; use them under these terms wherever they do.
+- **Not ours:** the fonts keep their [Open Font](web/fonts/Bangers-OFL.txt) [licences](web/fonts/ComicNeue-OFL.txt),
+  and the parts of Blood inside `web/js/wasm.js` keep [Blood's MIT licence](web/js/Blood-LICENSE.txt).
