@@ -39,7 +39,7 @@ K.App = class {
     this.fit();
     addEventListener('resize', () => this.fit());
     document.addEventListener('visibilitychange', () => this.away(document.hidden));
-    for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => this.sound.wake(), true);
+    for (const type of ['pointerdown', 'keydown', 'touchend', 'click']) addEventListener(type, (e) => this.sound.wake(e), true);
     requestAnimationFrame((t) => this.loop(t));
   }
 
@@ -308,7 +308,8 @@ K.App = class {
         const plant = K.PLANTS[e.value];
         const first = !this.was.beds[e.value].picked;
         fx.burst(e.x, e.y - 24, 18, 2, ['#ffd257', '#fff3c4', '#9cc04e'], 2.2, 0.02, 40);
-        if (first) this.note(plant.gift, 300); else this.toast('A handful of brass nuts');
+        // If a sticker came with it, that has just been named.
+        if (first && s.events.some((o) => o.what === E.CHOSE)) { /* said already */ } else if (first) this.note(plant.gift, 300); else this.toast('A handful of brass nuts');
         this.keep();
         break;
       }
@@ -437,6 +438,9 @@ K.App = class {
     const [art, name, tune, who, words] = stoker ? ['boss-stoker', 'The Stoker', 'stoker', 'stoker', K.STOKER.meet] : ['boss', 'The Warden', 'warden', 'warden', K.WARDEN.meet];
     this.art.get(art).then(() => {
       if (!this.playing) return;
+      // Paused while the picture was on its way: wait for the game to go on.
+      if (this.screen) { this.soon(1, () => this.meetGuardian(stoker)); return; }
+      if (!this.now.fighting) return;
       $('boss-art').src = `art/${art}.webp`;
       $('boss-name').textContent = name;
       this.open('boss');
@@ -446,6 +450,7 @@ K.App = class {
         clearTimeout(this.bossTimer);
         if (this.screen !== 'boss') return;
         this.close();
+        if (document.hidden) { this.open('pause'); return; }
         this.painter.fx.say(words, who, 90);
       };
       this.bossTimer = setTimeout(done, 2100);
@@ -871,7 +876,7 @@ K.App = class {
         b.textContent = 'Press a key';
         b.classList.add('wait');
         this.input.grab = (e) => {
-          if (!e.code) return;
+          if (!e.code || /^(Control|Alt|Meta|OS)/.test(e.code)) return;
           this.input.grab = null;
           if (e.code !== 'Escape') {
             const mine = { ...K.options.keys };
@@ -1029,7 +1034,7 @@ K.App = class {
     const px = Math.min(Math.round(css * (window.devicePixelRatio || 1)), coarse ? 1280 : 1920);
     this.painter.resize(px, Math.round((px * 9) / 16));
     if (this.playing) this.painter.frame(this.now, this.now, 1);
-    if (this.screen === 'map') this.map();
+    if (this.screen === 'map') this.painter.drawMap($('map-view'), this.now);
   }
 
   away(hidden) {

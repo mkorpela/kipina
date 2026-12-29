@@ -53,6 +53,7 @@ You need Blood 0.0.26, and Clang with `wasm-ld` for `wasm32`.
 
 ```sh
 sh tools/build.sh             # engine/*.blood -> web/js/wasm.js
+sh tools/fresh.sh             # is that file built from the engine as it is now?
 blood test --release engine   # rules, routes and saves
 blood lint
 ```
@@ -64,6 +65,8 @@ sh tools/play/all.sh                              # the coded player goes throug
 node tools/play/replay.mjs out/runs/story.json    # and its run is shown on the real page
 node tools/play/tour.mjs                          # pictures of every room and screen
 node tools/play/devices.mjs                       # phones, tablets, three controllers, saving
+node tools/play/music.mjs                         # which track plays where, looping, the first touch
+node tools/play/monkey.mjs                        # random buttons from many saves
 ```
 
 `KIPINA_CHROME` can point at the browser to use. `tools/mac.sh` runs the heavy steps on another machine.

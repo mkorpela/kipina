@@ -1,8 +1,9 @@
 // Mashes random buttons on the real page from many saves, and opens and closes screens at bad moments.
-//   node tools/play/monkey.mjs [seconds]
+//   node tools/play/monkey.mjs [seconds] [first seed]
 // Looks for exceptions, a game that stops answering, numbers that are not numbers, and growing memory.
 import { open } from './browser.mjs';
 const seconds = +(process.argv[2] || 40);
+const first = +(process.argv[3] || 0);
 const ALL = 0xffffff;
 const saves = [
   ['new', null], ['mid', [2, 0, ALL, 4, 0xffff, 9000, 3, 0, 0, 80, 0x155, 4, 0, 1, 0b1111111]], ['all', [2, 0, 0xfffffff, 8, 0x1ffff, 90000, 9, 8 | 16 | 32 | 192 | 256, 65472, 300, 0x7ffffff, 4, 0, 3, 0xffff]],
@@ -48,7 +49,7 @@ await Promise.all(saves.map(async ([name, save], n) => {
       if (performance.now() > next) { next += 40; await new Promise((ok) => setTimeout(ok, 0)); }
     }
     return { steps, rooms: rooms.size, screens, odd, heap: [before, heap()].map((h) => Math.round(h)), decks: a.sound.decks.length, kept: a.painter.rooms.size, bits: a.painter.fx.bits?.length, deaths: a.now.deaths };
-  }, [save, seconds, n + 1]).catch((e) => ({ error: String(e) }));
+  }, [save, seconds, first + n + 1]).catch((e) => ({ error: String(e) }));
   const bad = r.error || r.odd || problems.length;
   if (bad) failed++;
   console.log(`${bad ? 'FAIL' : 'ok  '} ${name.padEnd(7)} ${JSON.stringify(r)} ${[...new Set(problems)].slice(0, 4).join(' | ')}`);

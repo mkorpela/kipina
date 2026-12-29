@@ -113,6 +113,8 @@ async function keyboard() {
   const from = await state(page);
   await page.keyboard.down('ArrowRight'); await page.waitForTimeout(500); await page.keyboard.up('ArrowRight');
   check((await state(page)).x > from.x + 40, 'keyboard: arrows walk');
+  await page.keyboard.down('ArrowRight'); await page.keyboard.down('Control'); await page.keyboard.up('ArrowRight'); await page.keyboard.up('Control'); await page.waitForTimeout(300);
+  check(Math.abs((await state(page)).vx) < 0.1, 'keyboard: letting go counts while Ctrl is held');
   // Frames per second of the real clock, measured over two seconds.
   const before = await page.evaluate(() => K.app.now.frames); await page.waitForTimeout(2000);
   const rate = (await page.evaluate(() => K.app.now.frames) - before) / 2;
@@ -128,6 +130,32 @@ async function keyboard() {
   await page.evaluate(() => { K.app.title(); }); await page.click('#go-on'); await page.waitForTimeout(200);
   check(await page.evaluate(() => K.app.screen) === 'title', 'saving: a broken save is refused and the title stays');
   check(!problems.length, `keyboard: no console errors ${problems.join(' | ')}`);
+  await close();
+}
+
+// A phone that was used with a keyboard or a controller gets its touch controls back at a touch,
+// and a pause made just before a guardian's picture arrives stays a pause.
+async function mixed() {
+  const { page, problems, close } = await open({ width: 844, height: 390, phone: true });
+  await page.evaluate(() => { K.app.goOn([2, 0, 7, 8, 0x1ffff, 900, 0, 24, 0, 0, 0, 0, 0, 0, 0xffff]); });
+  await page.keyboard.press('ArrowRight'); await page.waitForTimeout(100);
+  check(!(await page.isVisible('#stick')), 'mixed: a keyboard hides the touch controls');
+  await page.touchscreen.tap(400, 150); await page.waitForTimeout(100);
+  check(await page.isVisible('#stick') && await page.isVisible('#t-pause'), 'mixed: a touch brings them back');
+  await page.keyboard.press('KeyM'); await page.waitForTimeout(100);
+  await page.tap('#map .back'); await page.waitForTimeout(100);
+  check((await state(page)).screen === null, 'mixed: the first touch on a button counts');
+  const splash = await page.evaluate(async () => {
+    const a = K.app; const get = a.art.get.bind(a.art); let arrive;
+    a.now = { ...a.now, fighting: 1 }; a.step = () => { for (const l of a.later) l.wait--; const due = a.later.filter((l) => l.wait <= 0); a.later = a.later.filter((l) => l.wait > 0); for (const l of due) l.run(); };
+    a.art.get = () => new Promise((ok) => { arrive = ok; });
+    a.meetGuardian(false); a.menu('pause'); arrive(); a.art.get = get;
+    await new Promise((ok) => setTimeout(ok, 200)); const during = a.screen;
+    a.menu('no'); await new Promise((ok) => setTimeout(ok, 400));
+    return [during, a.screen];
+  });
+  check(splash.join() === 'pause,boss', `mixed: a late guardian picture waits for the pause to end (${splash})`);
+  check(!problems.length, `mixed: no console errors ${problems.join(' | ')}`);
   await close();
 }
 
@@ -161,6 +189,7 @@ async function rekey() {
 
 await Promise.all([
   rekey(),
+  mixed(),
   phone('portrait', 390, 844), phone('small', 360, 640), phone('landscape', 844, 390), phone('tablet', 1024, 768),
   controller('Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', 'xbox', 'A'),
   controller('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'playstation', '✕'),

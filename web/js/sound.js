@@ -9,10 +9,12 @@ K.Sound = class {
     this.throttle = {};
     this.spots = {};   // where each track was left, to go on from there
     this.low = 1;      // music steps back while a menu is open
+    this.idle = [];    // music players nobody is using
+    this.held = false; // the page is hidden
   }
 
   // Browsers only allow sound after a click or key press, so this runs from the first one.
-  wake() {
+  wake(e) {
     if (!this.ctx) {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
@@ -45,6 +47,23 @@ K.Sound = class {
       if (this.now) { const t = this.now; this.now = null; this.play(t); }
     }
     if (this.ctx.state === 'suspended') this.ctx.resume();
+    // Phones let a player start by itself only once a touch has allowed that very player, so the
+    // first real touch allows a few, and every track uses one of those.
+    if (navigator.userActivation ? !navigator.userActivation.isActive : e?.pointerType === 'touch') return;
+    while (!this.allowed && this.idle.length < 4) this.idle.push(this.newPlayer());
+    if (!this.allowed) for (const p of this.idle) p.el.load();
+    this.allowed = true;
+    if (!this.held) for (const d of this.decks) if (d.goal && d.el.paused) d.el.play().catch(() => {});
+  }
+
+  newPlayer() {
+    const el = new Audio();
+    el.preload = 'auto';
+    // Straight from a folder the browser will not let Web Audio touch the file, so there the
+    // element's own volume does the work.
+    let source = null;
+    if (location.protocol.startsWith('http')) try { source = this.ctx.createMediaElementSource(el); } catch { /* the element plays by itself */ }
+    return { el, source };
   }
 
   level() {
@@ -63,8 +82,11 @@ K.Sound = class {
     if (this.now === name) return;
     this.now = name;
     if (!this.ctx) return;
-    for (const d of this.decks) { if (d.goal) this.spots[d.name] = d.el.currentTime; d.fadeTo(0, fade); }
-    if (name) this.decks.push(new K.Deck(this, name, fade, /^(title|warden|stoker|dawn)$/.test(name) ? 0 : this.spots[name]));
+    // A track that is still fading out just comes back.
+    const back = this.decks.find((d) => d.name === name && !d.goal && !d.passed && !d.over);
+    for (const d of this.decks) if (d !== back) { if (d.goal) this.spots[d.name] = d.el.currentTime; d.fadeTo(0, fade); }
+    if (back) back.fadeTo(1, fade);
+    else if (name) this.decks.push(new K.Deck(this, name, fade, /^(title|warden|stoker|dawn)$/.test(name) ? 0 : this.spots[name]));
   }
 
   // Call every frame.
@@ -75,6 +97,7 @@ K.Sound = class {
   }
 
   hold(on) {
+    this.held = on;
     if (!this.ctx) return;
     if (on) this.ctx.suspend(); else this.ctx.resume();
     for (const d of this.decks) if (on) d.el.pause(); else d.el.play().catch(() => {});
@@ -137,21 +160,18 @@ K.Deck = class {
   constructor(sound, name, fade, from = 0) {
     this.sound = sound;
     this.name = name;
-    this.el = new Audio(`music/${name}.mp3`);
-    this.el.preload = 'auto';
+    this.player = sound.idle.pop() || sound.newPlayer();
+    this.el = this.player.el;
+    this.el.src = `music/${name}.mp3`;
     if (from > 6) this.el.currentTime = from;
     this.gain = 0;
     this.goal = 1;
     this.rate = 1 / fade;
     this.last = sound.ctx.currentTime;
-    // Straight from a folder the browser will not let Web Audio touch the file, so there the
-    // element's own volume does the work.
-    if (location.protocol.startsWith('http')) {
-      try {
-        this.node = sound.ctx.createGain();
-        this.node.gain.value = 0;
-        sound.ctx.createMediaElementSource(this.el).connect(this.node).connect(sound.tunes);
-      } catch { this.node = null; }
+    if (this.player.source) {
+      this.node = sound.ctx.createGain();
+      this.node.gain.value = 0;
+      this.player.source.connect(this.node).connect(sound.tunes);
     }
     this.apply();
     this.el.play().catch(() => {});
@@ -176,7 +196,18 @@ K.Deck = class {
       this.fadeTo(0, 3);
       this.sound.decks.push(new K.Deck(this.sound, this.name, 2.2));
     }
-    if ((this.goal === 0 && this.gain === 0) || this.el.ended) { this.el.pause(); this.el.removeAttribute('src'); this.node?.disconnect(); this.over = true; }
+    if ((this.goal === 0 && this.gain === 0) || this.el.ended) { this.stop(); }
+  }
+
+  // Give the player back for the next track.
+  stop() {
+    this.over = true;
+    this.el.pause();
+    this.el.removeAttribute('src');
+    this.el.load();
+    this.player.source?.disconnect();
+    this.node?.disconnect();
+    this.sound.idle.push(this.player);
   }
 };
 

@@ -27,6 +27,8 @@ const COMERS: [u8; 7] = ['c', 'f', 'c', 'f', 't', 'r', 'f']
 
 /// Start a round.
 pub fn Game.spin(mut g: Game) {
+    // The machines beaten in the last round are swept out.
+    g.foes.retain { f => f.hp > 0 || room_at(f.home_x, f.home_y) != LOST_ROOM }
     g.lay_out()
     g.world.shut = true
     g.wave = 1

@@ -20,7 +20,9 @@ K.Input = class {
     addEventListener('keyup', (e) => this.key(e, false));
     addEventListener('blur', () => { this.keys.clear(); this.touch = this.taps = 0; });
     addEventListener('gamepadconnected', (e) => this.use('pad', e.gamepad));
-    addEventListener('gamepaddisconnected', () => { this.pad = 0; if (this.device === 'pad') this.use('keys'); });
+    addEventListener('gamepaddisconnected', () => { this.pad = 0; if (this.device === 'pad') this.use(matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys'); });
+    // A finger anywhere brings the touch controls back, whatever was used before.
+    addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') this.use('touch'); }, true);
   }
 
   use(device, pad) {
@@ -39,7 +41,8 @@ K.Input = class {
   }
 
   key(e, down) {
-    if (e.metaKey || (e.ctrlKey && e.code !== 'ControlLeft') || e.altKey) return;
+    if (!down) this.keys.delete(e.code);
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (this.grab && down) { e.preventDefault(); if (!e.repeat) this.grab(e); return; }
     const menu = this.menuMode();
     // Let form controls and focused buttons keep their own keys.
@@ -49,7 +52,7 @@ K.Input = class {
     const word = !menu && K.chosen(e.code) ? undefined : K.MENU_KEYS[e.code];
     if (!bit && !word) return;
     e.preventDefault();
-    if (down) { this.keys.add(e.code); if (!e.repeat) this.taps |= bit || 0; this.use('keys'); } else this.keys.delete(e.code);
+    if (down) { this.keys.add(e.code); if (!e.repeat) this.taps |= bit || 0; this.use('keys'); }
     if (down && !e.repeat && word && (menu || word === 'pause' || word === 'map' || word === 'no')) this.onMenu(word === 'no' && !menu ? 'pause' : word);
     else if (down && e.repeat && menu && /up|down|left|right/.test(word)) this.onMenu(word);
   }

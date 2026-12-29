@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 mkdir -p out
 blood build kipina.root -o out/kipina.wasm --emit cdylib --target wasm32-unknown-unknown --opt z
 {
-  echo "// Written by tools/build.sh from engine/*.blood."
+  echo "// Written by tools/build.sh from engine/*.blood. Checked by tools/fresh.sh: engine $(sh tools/fresh.sh print)"
   echo "'use strict';"
   printf "K.WASM = '%s';\n" "$(base64 < out/kipina.wasm | tr -d '\r\n')"
 } > web/js/wasm.js
