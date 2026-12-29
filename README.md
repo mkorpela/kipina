@@ -2,6 +2,10 @@
 
 *A small fox. A dark ship. A very late letter.*
 
+**[Play it in the browser](https://pabot.org/kipina/)**
+
+[![The title, a small robot fox in a dark ship, and two moments from the game](web/preview.jpg)](https://pabot.org/kipina/)
+
 A comic-book metroidvania for the browser. Kipinä, a courier the size of a fox, falls into the
 starship Revontuli with a letter that is far too late. The lights are out, nine thousand people are
 asleep, and somebody on board is still awake.
@@ -13,10 +17,12 @@ the page around them is plain JavaScript with no libraries.
 
 ## Play
 
-Open `web/index.html` in a browser. There is nothing to install or build, and it works straight from
-the disk. To put it online, serve the `web` folder from any static
-host; for GitHub Pages, start the workflow "Publish the game" by hand. Some sites only show the preview
-picture of a link if `og:image` in `web/index.html` is a full address, so put yours there.
+Play at [pabot.org/kipina](https://pabot.org/kipina/), or download the project and open `web/index.html`:
+there is nothing to install or build, and it works straight from the disk.
+
+To put a copy of your own online, serve the `web` folder from any static host. On GitHub Pages, start the
+workflow "Publish the game" by hand. Put your address in `og:url` and `og:image` in `web/index.html`, which
+other sites read when somebody shares the link.
 
 | | Keyboard | Xbox | PlayStation | Nintendo | Touch |
 |---|---|---|---|---|---|
@@ -92,6 +98,7 @@ node tools/play/corners.mjs                       # endings seen twice, lost pic
 node tools/play/props.mjs                         # everything that stands in the ship stands on floor
 node tools/play/slow.mjs                          # late pictures must not move or stretch any button
 node tools/play/monkey.mjs                        # random buttons from many saves
+node tools/play/site.mjs https://pabot.org/kipina/ # the public page has every file and starts
 ```
 
 `KIPINA_CHROME` can point at the browser to use. `tools/mac.sh` runs the heavy steps on another machine.
