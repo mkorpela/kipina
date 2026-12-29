@@ -37,7 +37,11 @@ other sites read when somebody shares the link.
 Every key can be changed under Controls. The first room teaches the basics by having you do them.
 Running charges the fox's tail with static, and a spark from it lights lamps. Lit lamps mend you.
 Charging stations save the game. **Brave** is the intended difficulty; **Gentle** gives more health and
-slower dangers. The options have music, effects, screen shake, vibration and a clock for the hurried.
+slower dangers, and is a good start on a touch screen. You can switch between them in the middle of a
+game under Options, which also has music, effects, screen shake, vibration and a clock for the hurried.
+
+On a phone the game is best held sideways. **Full screen** on the title screen hides the browser's bars.
+iPhones do not allow that, so there the button tells how to put the game on the home screen instead.
 
 The game saves in the browser's own storage. It sends nothing anywhere.
 
@@ -93,6 +97,7 @@ node tools/play/hunt.mjs                          # how fast the search is
 node tools/play/trailer.mjs                       # a trailer from recorded runs, needs ffmpeg
 node tools/play/preview.mjs                       # the picture shown when the link is shared
 node tools/play/devices.mjs                       # phones, tablets, three controllers, saving
+node tools/play/small.mjs                         # every screen on small phones, quick taps, near misses
 node tools/play/music.mjs                         # which track plays where, looping, the first touch
 node tools/play/corners.mjs                       # endings seen twice, lost pictures and other corners
 node tools/play/props.mjs                         # everything that stands in the ship stands on floor

@@ -178,46 +178,72 @@ K.Input = class {
   };
   K.NAMES = {
     keys: { pause: 'Esc', ok: 'Enter' }, // the rest comes from K.setKeys
-    touch: { move: 'The left pad', jump: 'Jump', strike: 'Swipe', dash: 'Dash', spark: 'Spark', map: 'Map', pause: 'Pause', ok: 'Tap' },
+    touch: { move: 'Left pad', jump: 'Jump', strike: 'Swipe', dash: 'Dash', spark: 'Spark', map: 'Map', pause: 'Pause', ok: 'Tap' },
     xbox: { move: 'Left stick or D-pad', jump: 'A', strike: 'X', dash: 'B or RT', spark: 'Y or LT', map: 'View', pause: 'Menu', ok: 'A' },
     playstation: { move: 'Left stick or D-pad', jump: '✕', strike: '□', dash: '○ or R2', spark: '△ or L2', map: 'Create', pause: 'Options', ok: '✕' },
     nintendo: { move: 'Left stick or D-pad', jump: 'B', strike: 'Y', dash: 'A or ZR', spark: 'X or ZL', map: 'Minus', pause: 'Plus', ok: 'A' },
   };
 }
 
-// The on-screen pad: a stick that starts wherever the left thumb lands, and buttons that can be
-// slid between without lifting.
+// Phones answer two quick taps, or two thumbs, by zooming the page. Safari does so even where the styles
+// say not to, so those touches are taken from the browser here.
+K.noZoom = () => {
+  const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+  const hard = { passive: false };
+  for (const type of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(type, stop, hard);
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) stop(e); }, hard);
+  let from = null;
+  let last = 0;
+  document.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0];
+    from = { x: t.clientX, y: t.clientY };
+    // During play only the real buttons, Map and Pause, are tapped in the browser's way.
+    if (!document.body.classList.contains('open') && !e.target.closest?.('button')) stop(e);
+  }, hard);
+  document.addEventListener('touchend', (e) => {
+    const quick = e.timeStamp - last < 450;
+    last = e.timeStamp;
+    if (!quick || !from || e.target.closest?.('input, #pad')) return;
+    const t = e.changedTouches[0];
+    stop(e);
+    // The second tap still counts, unless it was a swipe.
+    if (Math.hypot(t.clientX - from.x, t.clientY - from.y) < 12) e.target.closest?.('button, a, label, #panel, #boss')?.click();
+  }, hard);
+};
+
+// The on-screen pad: a stick for the left thumb, and buttons that can be slid between without lifting.
+// The thumb may land anywhere on its side. The stick comes along, so that it is never out of reach.
 K.TouchPad = class {
   constructor(root, input) {
     this.input = input;
+    const thumb = root.querySelector('#thumb');
     this.stick = root.querySelector('#stick');
     this.knob = root.querySelector('#knob');
     this.stickId = null;
     this.held = new Map();
     this.buttons = [...root.querySelectorAll('[data-bit]')];
 
-    this.stick.addEventListener('pointerdown', (e) => {
+    thumb.addEventListener('pointerdown', (e) => {
       e.preventDefault();
-      this.stick.setPointerCapture(e.pointerId);
+      if (this.stickId !== null) return;
+      thumb.setPointerCapture(e.pointerId);
       this.stickId = e.pointerId;
+      const box = this.stick.getBoundingClientRect();
+      this.reach = box.width / 2;
+      this.home = this.mid = [box.left + this.reach, box.top + this.reach];
+      this.stick.classList.add('on');
       input.use('touch');
       this.steer(e);
     });
-    this.stick.addEventListener('pointermove', (e) => { if (e.pointerId === this.stickId) this.steer(e); });
-    const lift = (e) => {
-      if (e.pointerId !== this.stickId) return;
-      this.stickId = null;
-      this.dir = 0;
-      this.knob.style.translate = '0 0';
-      this.sum();
-    };
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) this.stick.addEventListener(type, lift);
+    thumb.addEventListener('pointermove', (e) => { if (e.pointerId === this.stickId) this.steer(e); });
+    const lift = (e) => { if (e.pointerId === this.stickId) { this.rest(); this.sum(); } };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) thumb.addEventListener(type, lift);
 
     const zone = root.querySelector('#buttons');
     const press = (e) => {
       e.preventDefault();
       input.use('touch');
-      const at = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-bit]');
+      const at = this.nearest(e);
       if (at) this.held.set(e.pointerId, +at.dataset.bit);
       this.sum();
     };
@@ -225,15 +251,33 @@ K.TouchPad = class {
     addEventListener('pointermove', (e) => { if (this.held.has(e.pointerId)) press(e); });
     for (const type of ['pointerup', 'pointercancel']) addEventListener(type, (e) => { if (this.held.delete(e.pointerId)) this.sum(); });
     root.addEventListener('contextmenu', (e) => e.preventDefault());
+    for (const type of ['touchstart', 'touchmove', 'touchend']) root.addEventListener(type, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  }
+
+  // The button under a finger, or the closest one if it just missed.
+  nearest(e) {
+    let best = null;
+    let gap = 28;
+    for (const el of this.buttons) {
+      const b = el.getBoundingClientRect();
+      const off = Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2) - b.width / 2;
+      if (b.width && off < gap) { gap = off; best = el; }
+    }
+    return best;
   }
 
   steer(e) {
-    const box = this.stick.getBoundingClientRect();
-    const reach = box.width / 2;
-    let x = (e.clientX - box.left - reach) / reach;
-    let y = (e.clientY - box.top - box.height / 2) / reach;
+    const reach = this.reach;
+    let x = (e.clientX - this.mid[0]) / reach;
+    let y = (e.clientY - this.mid[1]) / reach;
     const far = Math.hypot(x, y);
-    if (far > 1) { x /= far; y /= far; }
+    if (far > 1) {
+      // The stick follows a thumb that goes too far, so turning back is always a short way.
+      this.mid = [e.clientX - (x / far) * reach, e.clientY - (y / far) * reach];
+      x /= far;
+      y /= far;
+    }
+    this.stick.style.translate = `${this.mid[0] - this.home[0]}px ${this.mid[1] - this.home[1]}px`;
     const { LEFT, RIGHT, UP, DOWN } = K.BUTTON;
     this.dir = (x < -0.28 ? LEFT : x > 0.28 ? RIGHT : 0) | (y < -0.5 ? UP : y > 0.5 ? DOWN : 0);
     this.knob.style.translate = `${x * reach * 0.6}px ${y * reach * 0.6}px`;
@@ -248,5 +292,12 @@ K.TouchPad = class {
     for (const el of this.buttons) el.classList.toggle('on', !!(b & +el.dataset.bit));
   }
 
-  letGo() { this.held.clear(); this.stickId = null; this.dir = 0; this.knob.style.translate = '0 0'; this.sum(); }
+  rest() {
+    this.stickId = null;
+    this.dir = 0;
+    this.stick.style.translate = this.knob.style.translate = '0 0';
+    this.stick.classList.remove('on');
+  }
+
+  letGo() { this.held.clear(); this.rest(); this.sum(); }
 };

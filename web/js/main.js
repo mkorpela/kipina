@@ -42,6 +42,9 @@ K.App = class {
     this.device();
     this.fit();
     addEventListener('resize', () => this.fit());
+    // Some phones tell their new size only a moment after they were turned.
+    addEventListener('orientationchange', () => { for (const ms of [120, 500]) setTimeout(() => this.fit(), ms); });
+    K.noZoom();
     document.addEventListener('visibilitychange', () => this.away(document.hidden));
     for (const type of ['pointerdown', 'keydown', 'touchend', 'click']) addEventListener(type, (e) => this.sound.wake(e), true);
     requestAnimationFrame((t) => this.loop(t));
@@ -187,6 +190,7 @@ K.App = class {
         fx.ring(mid, s.y + 5, 40, '#ffe08a', 26);
         this.caption(s.room);
         this.music(s);
+        this.ease(s);
         break;
       case E.TOOK: this.took(e, s); break;
       case E.RESTED:
@@ -596,6 +600,8 @@ K.App = class {
     K.memory.set('bosses', 0);
     this.told = null;
     K.memory.set('told', null);
+    this.falls = [];
+    K.memory.set('eased', 0);
     this.begin();
   }
 
@@ -605,9 +611,29 @@ K.App = class {
     return true;
   }
 
+  // Change between Brave and Gentle in the middle of a game. The save holds it as one bit.
+  courage(gentle) {
+    const save = this.engine.save();
+    save[7] = gentle ? save[7] | 1 : save[7] & ~1;
+    if (this.goOn(save)) this.toast(gentle ? 'Gentle: seven bulbs' : 'Brave: four bulbs');
+  }
+
+  // Whoever falls often on a touch screen is offered the gentle way, once in a game.
+  ease(s) {
+    // Travelling by tube post wakes the fox up too. That is no fall.
+    if (s.deaths === this.fallen) return;
+    this.fallen = s.deaths;
+    this.falls = (this.falls || []).filter((at) => s.frames - at < 5 * 3600 && at <= s.frames);
+    this.falls.push(s.frames);
+    if (this.falls.length < 3 || s.sturdy || this.input.device !== 'touch' || K.memory.get('eased')) return;
+    K.memory.set('eased', 1);
+    this.open('ease');
+  }
+
   begin() {
     this.now = this.engine.read();
     this.was = this.now;
+    this.fallen = this.now.deaths;
     this.playing = true;
     this.later = [];
     this.painter.fx.clear();
@@ -638,6 +664,12 @@ K.App = class {
   // ── Screens ──────────────────────────────────────────────────────────────
 
   open(id) {
+    // A screen that opens in the middle of play must not take a tap that was meant for Jump.
+    if (this.playing && !this.screen && this.input.device === 'touch') {
+      document.body.classList.add('fresh');
+      clearTimeout(this.freshly);
+      this.freshly = setTimeout(() => document.body.classList.remove('fresh'), 350);
+    }
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
     this.screen = id;
     this.input.grab = null;
@@ -654,6 +686,7 @@ K.App = class {
     this.sound.duck(false);
     this.input.hush();
     document.body.classList.toggle('open', false);
+    this.covered();
     document.activeElement?.blur?.();
   }
 
@@ -682,7 +715,7 @@ K.App = class {
 
   title() {
     $('mute').textContent = K.options.mute ? 'Turn sound on' : 'Turn sound off';
-    $('full').hidden = !document.fullscreenEnabled || !matchMedia('(pointer: coarse)').matches;
+    $('full').hidden = !matchMedia('(pointer: coarse)').matches || !(document.fullscreenEnabled || K.barred());
     $('go-on').hidden = !this.savedGame();
     $('go-on').classList.toggle('first', !$('go-on').hidden);
     this.open('title');
@@ -708,6 +741,8 @@ K.App = class {
     const p = panels[at];
     const fig = $('panel');
     fig.className = p.letter ? 'letter' : p.page ? 'page' : p.gift ? 'gift' : '';
+    $('story').dataset.kind = fig.className;
+    $('story').scrollTop = 0;
     fig.hidden = true;
     const show = () => {
       if (!this.story || this.story.panels[this.story.at] !== p) return;
@@ -1012,6 +1047,9 @@ K.App = class {
     $('o-shake').checked = K.options.shake > 0;
     $('o-rumble').checked = K.options.rumble;
     $('o-clock').checked = K.options.clock;
+    $('o-rumble').parentNode.hidden = this.input.device === 'touch' && !navigator.vibrate;
+    $('courage').hidden = !this.playing;
+    if (this.playing) $('o-courage').textContent = this.now.sturdy ? 'Switch to Brave' : 'Switch to Gentle';
     this.open('options');
   }
 
@@ -1023,7 +1061,7 @@ K.App = class {
       case 'story': if (!$('skip').hidden) $('skip').click(); else this.nextPanel(); return;
       case 'boss': this.bossDone?.(); return;
       case 'end': return;
-      case 'pause': case 'shop': this.close(); break;
+      case 'pause': case 'shop': case 'ease': this.close(); break;
       case 'how': if (this.changing) this.controls(); else home(); break;
       case 'map': if (this.mapFrom === 'pause') this.open('pause'); else this.close(); break;
       default: home();
@@ -1081,7 +1119,7 @@ K.App = class {
     const on = (id, run) => $(id).addEventListener('click', () => { this.sound.wake(); run(); });
     const yes = (run) => () => { this.sound.fxPlay('yes'); run(); };
     on('go-on', yes(() => this.whenDrawn(() => { const s = this.savedGame(); if (!s || !this.goOn(s)) { this.toast('That save could not be read.'); K.memory.set('save', null); this.saved = null; this.title(); } })));
-    on('new', yes(() => { $('replace').hidden = !this.savedGame(); this.open('choose'); }));
+    on('new', yes(() => { $('later').textContent = `${this.input.device === 'touch' ? 'Gentle is a good start on a touch screen. ' : ''}You can change this later under Options.`; $('replace').hidden = !this.savedGame(); this.open('choose'); }));
     on('brave', yes(() => this.fresh(false)));
     on('gentle', yes(() => this.fresh(true)));
     for (const b of document.querySelectorAll('.back')) b.addEventListener('click', () => this.back());
@@ -1096,7 +1134,14 @@ K.App = class {
     for (const id of ['to-how', 'title-how']) on(id, yes(() => this.controls()));
     on('title-made', yes(() => this.whenDrawn(() => this.made())));
     on('mute', () => { K.options.mute = !K.options.mute; K.memory.set('options', K.options); this.sound.level(); this.title(); $('mute').focus(); });
-    on('full', () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); });
+    on('full', () => {
+      if (!document.fullscreenEnabled) this.open('bigger');
+      else if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
+    });
+    on('o-courage', yes(() => this.courage(!this.now.sturdy)));
+    on('ease-yes', yes(() => this.courage(true)));
+    on('ease-no', yes(() => this.close()));
     on('keys-change', yes(() => this.changeKeys()));
     on('keys-reset', yes(() => { K.options.keys = {}; this.saveKeys(); this.changeKeys(); }));
     on('shop-leave', () => this.back());
@@ -1142,8 +1187,16 @@ K.App = class {
     const coarse = matchMedia('(pointer: coarse)').matches;
     const px = Math.min(Math.round(css * (window.devicePixelRatio || 1)), coarse ? 1280 : 1920);
     this.painter.resize(px, Math.round((px * 9) / 16));
+    this.covered();
     if (this.playing) this.painter.frame(this.now, this.now, 1);
     if (this.screen === 'map') this.painter.drawMap($('map-view'), this.now);
+  }
+
+  // How much of the picture lies under the touch controls on either side, in the units of the ship.
+  covered() {
+    const [stage, stick, buttons] = ['stage', 'stick', 'buttons'].map((id) => $(id).getBoundingClientRect());
+    const part = (px) => Math.min(120, Math.max(0, (px / stage.width) * K.VIEW_W));
+    this.painter.cover = stick.width && !document.body.classList.contains('tall') ? { left: part(stick.right - stage.left), right: part(stage.right - buttons.left) } : null;
   }
 
   away(hidden) {
@@ -1153,6 +1206,9 @@ K.App = class {
     if (this.playing && !this.screen && !this.now.dead) this.open('pause');
   }
 };
+
+// An iPhone's browser keeps its bars. Only a game on the home screen has the whole screen to itself.
+K.barred = () => /iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
 
 function failed(why) {
   $('loading').hidden = false;
@@ -1178,6 +1234,8 @@ function failed(why) {
       K.app = new K.App(engine, art);
       // A new game opens with these two.
       if (!K.app.savedGame()) for (const p of K.INTRO.slice(0, 2)) if (p.art) art.get(p.art);
+      // Straight from a folder the browser may not read this file, and has no use for it.
+      if (location.protocol.startsWith('http')) document.head.append(Object.assign(document.createElement('link'), { rel: 'manifest', href: 'manifest.json' }));
       art.rest = art.load(names, (t) => { bar.style.width = `${t * 100}%`; }).then((all) => {
         if (all.includes(null)) throw new Error('some pictures did not come');
         K.app.painter.dress();

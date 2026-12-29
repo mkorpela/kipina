@@ -230,6 +230,14 @@ K.Art = class {
       let camX = mix(was.camX, s.camX, blend);
       let camY = mix(was.camY, s.camY, blend);
       if (Math.abs(was.camX - s.camX) > 300 || Math.abs(was.camY - s.camY) > 200) { camX = s.camX; camY = s.camY; }
+      // Near the end of a room the fox would stand under the controls of a small phone. The view goes on a
+      // little there, so that no thumb is on it.
+      const plain = camX;
+      if (this.cover) {
+        const from = at('x') + 5 - camX;
+        const { left, right } = this.cover;
+        camX += Math.min(100, Math.max(0, from - (K.VIEW_W - right - 14))) - Math.min(100, Math.max(0, left + 14 - from));
+      }
       const jolt = this.fx.shake * K.options.shake;
       const sx = Math.sin(this.time * 2.3) * jolt;
       const sy = Math.cos(this.time * 3.1) * jolt;
@@ -245,6 +253,8 @@ K.Art = class {
       for (let i = 0; i < K.RECTS.length; i++) {
         const r = K.RECTS[i];
         if (r.x > camX + K.VIEW_W || r.x + r.w < camX || r.y > camY + K.VIEW_H || r.y + r.h < camY) continue;
+        // A room that shows only because of that waits until its picture is painted in the background.
+        if (!this.rooms.has(i) && (r.x > plain + K.VIEW_W || r.x + r.w < plain)) continue;
         g.save();
         g.beginPath();
         g.rect(r.x, r.y, r.w, r.h);

@@ -16,9 +16,15 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="627">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Two quick taps on Jump must not zoom the page. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Kipinä">
 <meta name="theme-color" content="#0a0c15">
 <link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -39,6 +45,7 @@
 <p id="turn">Turn your phone sideways for a bigger picture.</p>
 
 <div id="pad">
+  <div id="thumb"></div>
   <div id="stick"><div id="knob"></div></div>
   <div id="buttons">
     <div class="b" id="b-spark" data-bit="128">Spark</div>
@@ -94,6 +101,7 @@
       <button id="brave" class="card first"><b>Brave</b><span>Four bulbs of health. The machines mean it.</span></button>
       <button id="gentle" class="card"><b>Gentle</b><span>Seven bulbs of health and slower dangers, for exploring in peace.</span></button>
     </div>
+    <p id="later">You can change this later under Options.</p>
     <p id="replace">Starting again replaces your saved game.</p>
     <button class="back">Back</button>
   </div>
@@ -101,8 +109,7 @@
 
 <section class="screen" id="story" hidden>
   <figure id="panel">
-    <img id="panel-art" alt="">
-    <div id="boom"></div>
+    <div id="panel-pic"><img id="panel-art" alt=""><div id="boom"></div></div>
     <figcaption id="panel-text"></figcaption>
   </figure>
   <div class="row"><button id="skip" hidden>Skip</button><button id="next" class="big first">Next</button></div>
@@ -180,7 +187,26 @@
     <label class="tick"><input id="o-shake" type="checkbox">Screen shake</label>
     <label class="tick"><input id="o-rumble" type="checkbox">Vibration</label>
     <label class="tick"><input id="o-clock" type="checkbox">Show the clock</label>
+    <div id="courage" hidden><button id="o-courage"></button><p>You keep everything, and wake up at your last charging station.</p></div>
     <button class="back">Back</button>
+  </div>
+</section>
+
+<section class="screen paper" id="ease" hidden>
+  <div class="sheet narrow">
+    <h2>Rough landing?</h2>
+    <p>Gentle has seven bulbs of health and slower dangers. You keep everything you have found, and can change back under Options.</p>
+    <nav><button id="ease-yes" class="big first">Switch to Gentle</button><button id="ease-no">Stay Brave</button></nav>
+  </div>
+</section>
+
+<section class="screen paper" id="bigger" hidden>
+  <div class="sheet narrow">
+    <h2>A bigger picture</h2>
+    <p>On an iPhone the browser's bars take up a good part of the screen. To play without them:</p>
+    <ol><li>Tap <b>Share</b> in the browser.</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open Kipinä from its new icon.</li></ol>
+    <p>The game there keeps a save of its own, so do this before you get far.</p>
+    <button class="back first">Back</button>
   </div>
 </section>
 
