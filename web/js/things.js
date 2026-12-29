@@ -12,6 +12,7 @@
     [T.SHUTTER_EYE]: { color: '#f3b73c', dark: '#8a5a12', sign: 'sun' },
     [T.DOOR]: { color: '#b5552b', dark: '#4e2214', sign: 'flame' },
     [T.GATE]: { color: '#565b63', dark: '#33373e', sign: null },
+    [T.BULKHEAD]: { color: '#d99a2b', dark: '#3a2c18', sign: 'bolt' },
   };
   const PLATE_OF = { [T.PLATE_A]: T.SHUTTER_A, [T.PLATE_B]: T.SHUTTER_B, [T.EYE]: T.SHUTTER_EYE };
 
@@ -36,7 +37,7 @@
   Object.assign(K.Painter.prototype, {
     findThings() {
       const e = this.engine;
-      this.doors = [T.GATE, T.DOOR, T.SHUTTER_A, T.SHUTTER_B, T.SHUTTER_EYE].flatMap((k) => blocks(e, k));
+      this.doors = [T.BULKHEAD, T.GATE, T.DOOR, T.SHUTTER_A, T.SHUTTER_B, T.SHUTTER_EYE].flatMap((k) => blocks(e, k));
       this.drafts = blocks(e, T.DRAFT);
       this.flaps = blocks(e, T.FLAP);
       this.plates = [T.PLATE_A, T.PLATE_B, T.EYE].flatMap((k) => blocks(e, k));
@@ -64,6 +65,7 @@
       switch (d.kind) {
         case T.GATE: return s.fighting || s.wave > 0;
         case T.DOOR: return !s.warm;
+        case T.BULKHEAD: return !s.power;
         case T.SHUTTER_A: return !s.openA;
         case T.SHUTTER_B: return !s.openB;
         default: return !s.lit;
@@ -210,6 +212,7 @@
       if (shape === 'round') g.arc(x, y, k * 0.85, 0, 7);
       else if (shape === 'peak') { g.moveTo(x, y - k); g.lineTo(x + k, y + k * 0.75); g.lineTo(x - k, y + k * 0.75); }
       else if (shape === 'flame') { g.moveTo(x, y - k * 1.1); g.quadraticCurveTo(x + k * 1.5, y + k * 0.4, x, y + k); g.quadraticCurveTo(x - k * 1.5, y + k * 0.4, x, y - k * 1.1); }
+      else if (shape === 'bolt') for (const [a, b] of [[0.25, -1.1], [-0.65, 0.2], [-0.05, 0.2], [-0.25, 1.1], [0.65, -0.2], [0.05, -0.2]]) g.lineTo(x + a * k, y + b * k);
       else for (let i = 0; i < 16; i++) g.lineTo(x + Math.cos(i * Math.PI / 8) * k * (i % 2 ? 0.6 : 1.1), y + Math.sin(i * Math.PI / 8) * k * (i % 2 ? 0.6 : 1.1));
       g.closePath();
       g.fill();
@@ -636,25 +639,30 @@
       const g = this.g;
       const k = Math.sqrt(this.small);
       const what = String.fromCharCode(s.near);
-      const lift = { l: 58, N: 98, R: 64, Q: 66, g: 66, '%': 58 }[what] || 50;
+      const lift = { l: 58, N: 98, R: 64, Q: 66, g: 66, '%': 58, W: 66 }[what] || 50;
       const x = s.nearX;
       const y = s.nearY + 8 - lift + Math.sin(this.time * 0.1) * 1.2;
       const size = 10 * k;
+      const taught = this.lesson?.id === 'spark' || this.lesson?.id === 'run';
       g.font = `${size}px Bangers, Impact, sans-serif`;
-      const wide = Math.max(size * 1.5, g.measureText(this.sparkKey).width + size);
+      const wide = Math.max(size * 1.5, g.measureText(this.keyName('spark')).width + size);
       const cost = s.abilities & 128 ? 2 : 3;
       const able = what !== 'l' || s.charge >= cost;
-      g.beginPath();
-      g.roundRect(x - wide / 2, y - size * 0.75, wide, size * 1.5, 4);
-      g.fillStyle = able ? '#fdf6e3' : '#7d8790';
-      g.fill();
+      if (what === 'W' && !s.done) this.text('Deliver the letter', x, y - size * 1.7, size * 1.1);
       g.strokeStyle = K.INK;
-      g.lineWidth = 1.8;
-      g.stroke();
-      g.fillStyle = K.INK;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(this.sparkKey, x, y + size * 0.06);
+      if (!taught) {
+        g.beginPath();
+        g.roundRect(x - wide / 2, y - size * 0.75, wide, size * 1.5, 4);
+        g.fillStyle = able ? '#fdf6e3' : '#7d8790';
+        g.fill();
+        g.strokeStyle = K.INK;
+        g.lineWidth = 1.8;
+        g.stroke();
+        g.fillStyle = K.INK;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(this.keyName('spark'), x, y + size * 0.06);
+      }
       if (what !== 'l') return;
       // What the lamp costs, in bits of static.
       for (let i = 0; i < cost; i++) {
@@ -666,6 +674,67 @@
         g.lineWidth = 1.2;
         g.stroke();
       }
+    },
+
+    // A sign that shows a move, with its key, pointing at the place where it is needed.
+    drawLesson() {
+      const m = this.lesson;
+      if (!m) return;
+      const g = this.g;
+      const size = 11 * Math.sqrt(this.small) * (this.small > 1.4 ? 1.12 : 1);
+      const pop = Math.min(1, (m.age + 1) / 7);
+      g.save();
+      g.font = `${size}px Bangers, Impact, sans-serif`;
+      g.textBaseline = 'middle';
+      g.textAlign = 'left';
+      g.lineJoin = 'round';
+      const parts = m.text.split(/(\{\w+\})/).filter(Boolean).map((t) => {
+        const key = /^\{(\w+)\}$/.exec(t);
+        const text = key ? this.keyName(key[1]) : t.trim();
+        const wide = g.measureText(text).width;
+        return { key: !!key, text, wide: key ? Math.max(wide + size * 0.8, size * 1.45) : wide };
+      });
+      const gap = size * 0.4;
+      const wide = parts.reduce((n, p) => n + p.wide + gap, -gap) / 2 + size * 0.7;
+      const high = size * 1.05;
+      const cx = Math.min(Math.max(m.x, this.cam.x + wide + 5), this.cam.x + K.VIEW_W - wide - 5);
+      const cy = Math.max(m.y - high - 9, this.cam.y + high + 30) + Math.sin(this.time * 0.09) * 1.6;
+      g.translate(cx, cy);
+      g.scale(pop, pop);
+      const tip = Math.min(Math.max(m.x - cx, -wide + 9), wide - 9);
+      g.beginPath();
+      g.roundRect(-wide, -high, wide * 2, high * 2, 4);
+      g.moveTo(tip - 6, high - 1);
+      g.lineTo(tip, high + 9);
+      g.lineTo(tip + 6, high - 1);
+      g.strokeStyle = K.INK;
+      g.lineWidth = 3;
+      g.stroke();
+      g.fillStyle = '#ffd23f';
+      g.fill();
+      let x = -wide + size * 0.7;
+      for (const p of parts) {
+        if (p.key) {
+          const press = this.time % 60 < 12 ? size * 0.12 : 0;
+          g.beginPath();
+          g.roundRect(x, -size * 0.72 + size * 0.14, p.wide, size * 1.44, 3.5);
+          g.fillStyle = K.INK;
+          g.fill();
+          g.beginPath();
+          g.roundRect(x, -size * 0.76 + press, p.wide, size * 1.4, 3.5);
+          g.fillStyle = '#ffffff';
+          g.fill();
+          g.lineWidth = 1.5;
+          g.stroke();
+          g.fillStyle = K.INK;
+          g.fillText(p.text, x + (p.wide - g.measureText(p.text).width) / 2, press);
+        } else {
+          g.fillStyle = K.INK;
+          g.fillText(p.text, x, size * 0.05);
+        }
+        x += p.wide + gap;
+      }
+      g.restore();
     },
 
     // The Stoker's fire, in the box where it burns. As Foe.breath in engine/foes.blood.

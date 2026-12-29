@@ -99,6 +99,7 @@ export class Pilot {
     const shut = new Set([T.HULL, T.SLICK, T.FLAP]);
     if (!(s.abilities & 2)) shut.add(T.STATIC);
     if (!s.warm) shut.add(T.DOOR);
+    if (!s.power) shut.add(T.BULKHEAD);
     if (!s.openA) shut.add(T.SHUTTER_A);
     if (!s.openB) shut.add(T.SHUTTER_B);
     if (!s.lit) shut.add(T.SHUTTER_EYE);
@@ -164,7 +165,7 @@ export class Pilot {
       const at = [...been].map((b) => b.split(',').map(Number));
       const [c0, c1] = [Math.min(...at.map((a) => a[0])) - 2, Math.max(...at.map((a) => a[0])) + 3];
       const [r0, r1] = [Math.min(...at.map((a) => a[1])) - 2, Math.max(...at.map((a) => a[1])) + 3];
-      for (let r = r0; r < r1; r++) { let line = ''; for (let c = c0; c < c1; c++) line += been.has(`${c},${r}`) ? '*' : ' #oL^%D|B..XY.Zv'[e.tile(c, r)] || '?'; console.log(`${String(r).padStart(3)} ${line}`); }
+      for (let r = r0; r < r1; r++) { let line = ''; for (let c = c0; c < c1; c++) line += been.has(`${c},${r}`) ? '*' : ' #oL^%D|B..XY.ZvH'[e.tile(c, r)] || '?'; console.log(`${String(r).padStart(3)} ${line}`); }
       console.log(`columns ${c0} to ${c1}`);
     }
     return null;
@@ -202,6 +203,21 @@ export class Pilot {
   spark() { this.play(0, 2); return this.play(this.B.SPARK, 1); }
 
   cost() { return this.s.abilities & 128 ? 2 : 3; }
+
+  // The first room of a new game stays shut until its lamp is lit.
+  firstLamp() {
+    if (this.s.power) return;
+    const lamp = this.e.lamps.filter((m) => this.inRoom(m, 0));
+    if (!this.goTo((t, i) => t[i.near] === 108 && t[i.grounded], lamp)) throw new Error('could not reach the first lamp');
+    if (this.s.charge < this.cost()) {
+      this.chargeUp(this.cost());
+      this.goTo((t, i) => t[i.near] === 108 && t[i.grounded], lamp);
+    }
+    this.spark();
+    if (!this.s.power) throw new Error('the bulkheads stayed shut');
+    this.log(`the first lamp is lit, health ${this.s.hp}`);
+    this.rest(this.e.stations.find((m) => this.inRoom(m, 0)));
+  }
 
   // Light a dark lamp if there is one close by and static for it.
   lampNearby(range = 26) {
@@ -285,7 +301,28 @@ export class Pilot {
     return 'won';
   }
 
-  boss(kind) {
+  // `human` fights as a person would: slow to react and unable to see what comes. It may lose, rest and try again.
+  boss(kind, human = false) {
+    for (let k = 0; human && k < 6; k++) if (this.tryBoss(kind, k)) return;
+    if (human) throw new Error(`guardian ${kind} was too much, six times`);
+    this.bossAtBest(kind);
+  }
+
+  tryBoss(kind, k) {
+    const r = this.K.RECTS[kind === 3 ? 9 : 11];
+    this.rest();
+    if (!this.goTo((t, i) => t[i.fighting], [{ col: r.x / 16 + 8, row: r.y / 16 + 14 }])) throw new Error(`could not reach guardian ${kind}`);
+    const [n, hurts] = [this.run.length, this.hurts];
+    const how = this.fight((t) => t.foes.filter((f) => f.kind === kind), (t) => (kind === 3 ? t.freed : t.warm), { human: true, plans: 36 });
+    this.log(`guardian ${kind}, try ${k + 1}: ${how} in ${((this.run.length - n) / 60).toFixed(0)} s with ${this.hurts - hurts} knocks`);
+    if (how === 'won') { this.play(0, 200); return true; }
+    if (how !== 'lost') throw new Error(how);
+    for (let i = 0; i < 400 && this.s.dead; i++) this.play(0);
+    this.play(0, 30);
+    return false;
+  }
+
+  bossAtBest(kind) {
     const room = kind === 3 ? 9 : 11;
     const r = this.K.RECTS[room];
     const before = this.run.length;
@@ -303,7 +340,8 @@ export class Pilot {
     const { B, e } = this;
     const T = this.K.EV;
     if (!this.goTo((t, i) => t[i.room] === 14 && Math.abs(t[i.x] - 17 * 16 - 3) < 7 && t[i.grounded] && t[i.y] > 80 * 16, [{ col: 17, row: 82 }])) throw new Error('could not reach the sorting hall');
-    let open = false;
+    // Once solved, the first shutter stays open.
+    let open = this.s.openA > 1000;
     for (let k = 0; k < 1500 && !open; k++) {
       // Face left and bat the tumbler as it rolls in from there.
       const f = this.s.foes.find((o) => o.kind === 5 && o.state === 2 && o.face > 0 && o.x + 16 > this.s.x - 26 && o.x < this.s.x && Math.abs(o.y - this.s.y) < 30);
@@ -314,11 +352,12 @@ export class Pilot {
     if (!open) throw new Error('the tumbler never reached the plate');
     if (!this.goTo((t, i) => t[i.x] > 33 * 16, [{ col: 34, row: 82 }], 60000)) throw new Error('could not run through the shutter in time');
     this.log(`through the first shutter, health ${this.s.hp}`);
-    if (!this.goTo((t, i) => t[i.grounded] && Math.abs(t[i.x] - 47 * 16 - 3) < 6 && t[i.y] < 75 * 16, [{ col: 47, row: 74 }])) throw new Error('could not climb to the orb ledge');
+    if (!this.goTo((t, i) => t[i.grounded] && Math.abs(t[i.x] - 44 * 16 - 3) < 6 && t[i.y] < 75 * 16, [{ col: 44, row: 74 }])) throw new Error('could not climb to the orb ledge');
     for (let k = 0; k < 900 && !this.s.lit; k++) {
       const near = this.s.shots.some((o) => o.kind === 0 && o.x > this.s.x - 36 && o.x < this.s.x);
       this.play(near ? B.JUMP : 0);
-      if (this.s.y > 76 * 16) { if (!this.goTo((t, i) => t[i.grounded] && Math.abs(t[i.x] - 47 * 16 - 3) < 6 && t[i.y] < 75 * 16, [{ col: 47, row: 74 }])) throw new Error('fell off the orb ledge'); }
+      if (this.s.hp < 2 || this.s.dead || this.s.room !== 14) { this.play(0, 140); this.rest(); return this.sorting(); }
+      if (this.s.y > 76 * 16) { if (!this.goTo((t, i) => t[i.grounded] && Math.abs(t[i.x] - 44 * 16 - 3) < 6 && t[i.y] < 75 * 16, [{ col: 44, row: 74 }])) throw new Error('fell off the orb ledge'); }
     }
     if (!this.s.lit) throw new Error('the lamp-eye stayed dark');
     this.log(`the lamp-eye is lit, health ${this.s.hp}`);
@@ -422,8 +461,10 @@ export class Pilot {
   }
 
   finish() {
-    const f = () => this.s.foes.find((o) => o.kind === 3);
-    if (!this.s.done && !this.goTo((t, i) => t[i.done], [{ col: Math.floor((f().x + 20) / 16), row: 14 }])) throw new Error('could not reach the ending');
+    const f = this.s.foes.find((o) => o.kind === 3);
+    if (!this.goTo((t, i) => t[i.near] === 87 && t[i.grounded], [{ col: Math.floor((f.x + 20) / 16), row: 14 }])) throw new Error('could not reach the Warden');
+    this.spark();
+    if (!this.s.done) throw new Error('the letter was not taken');
     this.log(`the end. Deaths ${this.s.deaths}, finds ${this.e.finds.filter((_, i) => this.s.taken & (1 << i)).length} of ${this.e.finds.length}, knocks taken ${this.hurts}`);
   }
 }
@@ -458,9 +499,41 @@ const STAGES = {
   wardenGentle: trial(3, 7, true),
   stoker: trial(6, 3, false),
   stokerGentle: trial(6, 3, true),
+  // Everything, in one go, from a new game to the ending: every lamp, page, sticker and seed.
+  whole: {
+    human: true,
+    run(p, { index }) {
+      const all = (...rooms) => p.e.finds.map((_, i) => i).filter((i) => rooms.some((r) => p.inRoom(p.e.finds[i], r)));
+      p.firstLamp();
+      p.gather(all(0, 1, 2, 3));
+      p.gather(index('2'));
+      p.gather(all(4, 5));
+      p.sorting();
+      p.rest();
+      p.gather(all(6, 7));
+      p.rest();
+      p.boss(6, true);
+      p.gather(index('3'));
+      p.gather(index('6'));
+      p.rest(p.e.stations.find((m) => p.inRoom(m, 13)));
+      p.gather(all(13));
+      p.gather(all(2, 8));
+      p.muistola();
+      for (let k = 0; k < 6; k++) { p.rest(); p.hall(); }
+      p.rest();
+      p.gather(all(10));
+      p.shop();
+      p.garden();
+      p.allLamps([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]);
+      p.boss(3, true);
+      p.allLamps([9]);
+      p.finish();
+    },
+  },
   // The shortest way through the story.
   story: {
     run(p, { index }) {
+      p.firstLamp();
       p.gather(index('1'));
       p.gather(index('2'));
       p.rest(p.e.stations.find((m) => p.inRoom(m, 10) && m.col > 120));
@@ -472,7 +545,7 @@ const STAGES = {
   ending: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.rest(p.e.stations.find((m) => p.inRoom(m, 8))); p.boss(3); p.finish(); } },
   // The way from the furnace to the bridge without the chimney.
   climb: { save: (at, has) => [2, 0, has(7), at(4), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 8) || (p.e.finds[i].what === 's' && p.inRoom(p.e.finds[i], 2)))); p.rest(p.e.stations.find((m) => p.inRoom(m, 8))); } },
-  finds: { run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [0, 1, 2, 3].some((r) => p.inRoom(p.e.finds[i], r)))); } },
+  finds: { run(p) { p.firstLamp(); p.gather(p.e.finds.map((_, i) => i).filter((i) => [0, 1, 2, 3].some((r) => p.inRoom(p.e.finds[i], r)))); } },
   finds2: { save: (at, has) => [2, 0, has(1), at(4), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [4, 5].some((r) => p.inRoom(p.e.finds[i], r)))); } },
   finds3: { save: (at, has) => [2, 0, has(3), at(6), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [6, 7].some((r) => p.inRoom(p.e.finds[i], r)))); } },
   finds4: { save: (at, has) => [2, 0, has(3), at(10), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 10))); } },

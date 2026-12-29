@@ -143,6 +143,7 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
     for what in g.offers { s.put(mut out, what.to_f32()) }
     s.put(mut out, g.bright.to_f32())
     s.put(mut out, g.stops.to_f32())
+    s.flag(mut out, g.world.power)
     s.at = HEAD
     for f in g.foes {
         s.put(mut out, f.kind.to_f32())
@@ -218,6 +219,78 @@ pub fn kip_hall(game: u64, mut out: [u8]) -> u32 {
     if ok { n.to_u32() } else { 0 }
 }
 
+/// A search for a way through the ship, for the page to watch.
+struct Hunt {
+    world: World
+    search: Search
+    abilities: u32
+    goals: Vec<bool>
+    found: bool
+    /// How many of the situations have been shown to the page.
+    told: u64
+}
+
+/// Start looking for a way from the first lamp to a tile, with some of the moves. With `warm` the
+/// boiler doors stand open.
+@export("kip_hunt")
+pub fn kip_hunt(abilities: u32, warm: u32, col: u32, row: u32) -> u64 {
+    let h = Hunt { world: World.new(), search: Search.new(), abilities, goals: Vec.filled(MAP_W * MAP_H, false), found: false, told: 0 }
+    h.world.power = true
+    h.world.warm = warm != 0
+    h.world.open_a = 1
+    h.world.open_b = 1
+    h.world.lit = true
+    let at = row.to_u64() * MAP_W + col.to_u64()
+    if at < h.goals.len() { h.goals[at] = true }
+    for m in h.world.marks {
+        if m.what == 'P' { h.search.visit(Body.new(m.col.to_f32() * TILE + 3.0, m.row.to_f32() * TILE + 2.0), 0) }
+    }
+    std.hot.box_new<Hunt>(move h)
+}
+
+/// Try so many more situations. Writes how many have been tried, how many are known, and 1 if the
+/// goal has been reached, then the place of each new one as x and y in one number. Answers how many
+/// places it wrote.
+@export("kip_hunt_on")
+pub fn kip_hunt_on(hunt: u64, most: u32, mut out: [u32]) -> u32 {
+    let .Some(h) = std.hot.try_box_take<Hunt>(hunt) else { return 0 }
+    if !h.found { h.found = h.search.advance(h.world, h.abilities, h.goals, most.to_u64()) }
+    let n: u64 = 0
+    if out.len() > 3 {
+        out[0] = h.search.head.to_u32()
+        out[1] = h.search.queue.len().to_u32()
+        out[2] = if h.found { 1 } else { 0 }
+        while h.told < h.search.queue.len() && n + 3 < out.len() {
+            out[n + 3] = place_of(h.search.queue[h.told])
+            h.told += 1
+            n += 1
+        }
+    }
+    let _ = std.hot.try_box_put<Hunt>(hunt, move h)
+    n.to_u32()
+}
+
+@inline
+priv fn place_of(b: Body) -> u32 { b.x.to_u32() | (b.y.to_u32() << 16) }
+
+/// The way that was found, from the goal back to the start. Answers how many places there are.
+@export("kip_hunt_way")
+pub fn kip_hunt_way(hunt: u64, mut out: [u32]) -> u32 {
+    let .Some(h) = std.hot.try_box_take<Hunt>(hunt) else { return 0 }
+    let n: u64 = 0
+    if h.found {
+        let at = h.search.queue.len() - 1
+        while n < out.len() {
+            out[n] = place_of(h.search.queue[at])
+            n += 1
+            if at == 0 { break }
+            at = h.search.from[at].to_u64()
+        }
+    }
+    let _ = std.hot.try_box_put<Hunt>(hunt, move h)
+    n.to_u32()
+}
+
 /// The build's entry. It reaches every export so that none is dropped as unused.
 @export("kip_root")
 pub fn root(flag: u32) -> u32 {
@@ -234,6 +307,10 @@ pub fn root(flag: u32) -> u32 {
         let _ = kip_send(game, 0)
         let _ = kip_hall(game, mut bytes)
         let _ = kip_free(game)
+        let places: [u32; 8] = [0; 8]
+        let hunt = kip_hunt(0, 0, 1, 1)
+        let _ = kip_hunt_on(hunt, 1, mut places)
+        let _ = kip_hunt_way(hunt, mut places)
         let _ = kip_tiles(mut bytes)
         let _ = kip_marks(mut bytes)
     }

@@ -50,6 +50,8 @@ pub struct Foe {
     clock: u32
     /// Frames before it may attack again.
     rest: u8
+    /// How far to either side of home it wanders. Only moths keep to this.
+    roam: f32
     /// Walls it will still bounce off before a roll ends.
     left: u8
     /// Frames of flashing after a hit.
@@ -122,6 +124,7 @@ pub fn Foe.from_mark(m: Mark) -> Option<Foe> {
         state: if kind == WARDEN || kind == STOKER { WATCH } else { WANDER },
         clock: 0,
         rest: 0,
+        roam: 80.0,
         left: 0,
         hurt: 0,
         swing: 0,
@@ -134,13 +137,31 @@ pub fn Foe.from_mark(m: Mark) -> Option<Foe> {
     .Some(f)
 }
 
+/// Does it mean the player any harm?
+pub fn Foe.hostile(f: Foe) -> bool { f.kind != MOTH && f.kind != WARDEN && f.kind != STOKER }
+
+/// A solid hit stops an ordinary machine that is just gathering itself to attack, and pushes a
+/// crawler back as far as it has floor to stand on.
+pub fn Foe.flinch(mut f: Foe, w: World, way: f32) {
+    if f.kind != CRAWLER && f.kind != SENTRY { return }
+    if f.state == WIND_UP {
+        f.enter(WANDER)
+        f.rest = 30
+    }
+    if f.kind == SENTRY { return }
+    let (wide, high) = f.size()
+    let next = f.x + way * 6.0
+    let edge = if way > 0.0 { next + wide } else { next }
+    if !w.blocked(next, f.y, wide, high, false) && w.blocked(edge, f.y + 2.0, 1.0, high, false) { f.x = next }
+}
+
 @inline
 pub fn distance(v: f32) -> f32 { if v < 0.0 { -v } else { v } }
 
 @inline
 priv fn sign(v: f32) -> f32 { if v < 0.0 { -1.0 } else { 1.0 } }
 
-priv fn Foe.enter(mut f: Foe, state: u8) {
+pub fn Foe.enter(mut f: Foe, state: u8) {
     f.state = state
     f.clock = 0
 }
@@ -364,8 +385,8 @@ priv fn Foe.stamp(mut f: Foe, w: World, px: f32, py: f32, mut events: Vec<Event>
 
 /// Sail slowly to and fro around home, rising and sinking a little.
 priv fn Foe.glide(mut f: Foe) {
-    if f.x > f.home_x + 80.0 { f.face = -1.0 }
-    if f.x < f.home_x - 80.0 { f.face = 1.0 }
+    if f.x > f.home_x + f.roam { f.face = -1.0 }
+    if f.x < f.home_x - f.roam { f.face = 1.0 }
     f.vx = toward(f.vx, f.face * 0.6, 0.03)
     let beat = (f.clock % 160).to_f32() / 80.0 - 1.0
     let goal = f.home_y + (distance(beat) - 0.5) * 22.0

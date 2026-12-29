@@ -1,5 +1,6 @@
 /// The garden in the Greenhouse: four beds, seeds from all over the ship, and plants that grow while
-/// Kipinä is away. Each one wants water before every step up.
+/// Kipinä is away. Each one
+/// wants water before every step up, and gets the first of it with the planting.
 namespace kipina
 
 /// How long a watered plant takes to grow one step: forty seconds.
@@ -31,8 +32,10 @@ pub fn Game.tend(mut g: Game, i: u64, at: Mark) {
     let b = g.beds[i]
     let what = WATERED
     if b.stage == 0 {
+        // Planting waters it as well.
         g.seeds -= 1
         b.stage = 1
+        b.wet = GROW_FRAMES
         what = PLANTED
     } else if b.stage == BLOOM {
         b.stage = 3

@@ -68,6 +68,10 @@ pub const BLOCKED: u8 = 49
 pub const STAMPED: u8 = 50
 /// Enough lamps are lit for the ship to give something back (value: 1, 2 or 3).
 pub const BRIGHTER: u8 = 51
+/// The first lamp is lit and the bulkheads open.
+pub const POWERED: u8 = 52
+/// Lamplight dazzles the Warden.
+pub const DAZZLED: u8 = 53
 
 @derive(Copy)
 pub struct Event {
@@ -228,7 +232,7 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
         resting: false,
         sturdy,
         hp: 1,
-        charge: 0,
+        charge: 1,
         rub: 0.0,
         mending: 0,
         lamps: 0,
@@ -301,7 +305,10 @@ priv fn Game.restock(mut g: Game, except: u64) {
     for m in g.world.marks {
         if Foe.from_mark(m) is .Some(fresh) {
             let f = fresh
-            if room_at(f.home_x, f.home_y) == except { continue }
+            let room = room_at(f.home_x, f.home_y)
+            // Once the letter is read nothing on board is angry any more. The sorting hall still
+            // needs its machines.
+            if room == except || (g.done && f.hostile() && room != SORTING_ROOM) { continue }
             if (f.kind == WARDEN && g.freed) || (f.kind == STOKER && g.world.warm) {
                 // It stays where it sat down.
                 f.state = KNEEL
@@ -311,6 +318,24 @@ priv fn Game.restock(mut g: Game, except: u64) {
         }
     }
     g.foes = kept
+    if g.done { g.let_moths_in(except) }
+}
+
+/// A moth for every lamp that is lit.
+priv fn Game.let_moths_in(mut g: Game, except: u64) {
+    let nth: u32 = 0
+    for m in g.world.marks {
+        if m.what != 'l' { continue }
+        let lit = g.lamps & (1u32 << nth) != 0
+        nth += 1
+        if !lit { continue }
+        if Foe.from_mark(Mark { what: 'm', col: m.col, row: m.row - 3 }) is .Some(fresh) {
+            let f = fresh
+            if room_at(f.home_x, f.home_y) == except { continue }
+            f.roam = 20.0
+            g.foes.push(f)
+        }
+    }
 }
 
 /// Wake up at the last charging station, whole again, with the ship's machines back in place.
@@ -398,7 +423,7 @@ pub fn Game.tick(mut g: Game, input: u32) {
         g.freeze -= 1
         return
     }
-    if !g.done { g.frames += 1 }
+    g.frames += 1
     g.mercy = tick(g.mercy)
 
     g.move_body(input)
@@ -433,7 +458,7 @@ priv fn Game.move_body(mut g: Game, input: u32) {
 
     if g.body.on_spikes(g.world) {
         g.say(SPIKED, 0)
-        g.hp -= 1
+        g.lose_bulb()
         if g.hp == 0 { g.die() } else { g.spiked = SPIKE_FRAMES }
         return
     }
@@ -540,12 +565,16 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
     let before = f.hp
     f.hp -= std.num.min(if guardian { 1 } else { damage }, f.hp)
     f.hurt = 12
+    f.flinch(g.world, if px < at_x { 1.0 } else { -1.0 })
     if f.kind == WISP {
         f.vx = if g.aim == AHEAD { g.body.face * 2.6 } else { 0.0 }
         f.vy = if g.aim == ABOVE { -2.4 } else if g.aim == BELOW { 2.4 } else { -0.6 }
     }
     let half = if f.kind == WARDEN { WARDEN_HP / 2 } else { STOKER_HP / 2 }
-    if guardian && before > half && f.hp <= half { g.events.push(Event { what: ENRAGED, x: at_x, y: at_y, value: 0 }) }
+    if guardian && before > half && f.hp <= half {
+        g.events.push(Event { what: ENRAGED, x: at_x, y: at_y, value: 0 })
+        if f.kind == WARDEN { g.darken(ARENA_ROOM) }
+    }
     g.events.push(Event { what: STRUCK, x: at_x, y: at_y, value: f.kind.to_u32() })
     g.freeze = if spark { 2 } else { 4 }
     if f.hp == 0 {
@@ -568,6 +597,32 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
         }
     }
     g.foes[i] = f
+}
+
+/// Every lamp in a room goes out.
+priv fn Game.darken(mut g: Game, room: u64) {
+    let nth: u32 = 0
+    for m in g.world.marks {
+        if m.what != 'l' { continue }
+        let (x, y) = m.middle()
+        if room_at(x, y) == room && g.lamps & (1u32 << nth) != 0 {
+            g.lamps ^= 1u32 << nth
+            g.events.push(Event { what: WENT_OUT, x, y, value: nth })
+        }
+        nth += 1
+    }
+}
+
+/// The Warden has not looked into a lamp for a hundred years. It drops whatever it was doing.
+pub fn Game.dazzle(mut g: Game) {
+    if !g.fighting || g.room != ARENA_ROOM { return }
+    for i in 0..g.foes.len() {
+        if g.foes[i].kind != WARDEN { continue }
+        let f = g.foes[i]
+        f.enter(STUNNED)
+        g.foes[i] = f
+        g.events.push(Event { what: DAZZLED, x: f.x + 20.0, y: f.y, value: 0 })
+    }
 }
 
 /// The box the claws sweep, as x, y, width and height.
@@ -741,10 +796,10 @@ priv fn Game.raise_heat(mut g: Game) {
         g.say(RUMBLED, 0)
     }
     // It never falls so far behind that it is forgotten.
-    g.heat = std.num.min(g.heat - if g.sturdy { 0.5 } else { 0.75 }, g.body.y + 210.0)
+    g.heat = std.num.min(g.heat - if g.sturdy { 0.6 } else { 0.95 }, g.body.y + 150.0)
     if g.body.y + BODY_H < g.heat + 4.0 { return }
     g.say(SPIKED, 1)
-    g.hp -= 1
+    g.lose_bulb()
     g.heat = std.num.max(g.heat, g.safe_y + 130.0)
     if g.hp == 0 { g.die() } else { g.spiked = SPIKE_FRAMES }
 }
@@ -805,9 +860,14 @@ priv fn Game.settle_contact(mut g: Game) {
     }
 }
 
+/// One bulb less. Until the first lamp is lit everything is practice, and the last bulb holds.
+priv fn Game.lose_bulb(mut g: Game) {
+    if g.hp > 1 || g.world.power { g.hp -= 1 }
+}
+
 priv fn Game.take_hit(mut g: Game, from_x: f32) {
     let (x, _) = g.middle()
-    g.hp -= 1
+    g.lose_bulb()
     g.say(HURT, 0)
     if g.hp == 0 {
         g.die()
@@ -855,15 +915,23 @@ priv fn Game.pick_up(mut g: Game) {
         if m.what == 's' { g.seeds += 1 }
         g.events.push(Event { what: TOOK, x: mx, y: my, value: i.to_u32() })
     }
-    // Reaching the freed Warden ends the game.
-    if g.freed && !g.done {
-        for f in g.foes {
-            if f.kind == WARDEN && f.state == KNEEL && f.clock > 90 && distance(x - f.x - 20.0) < 34.0 && distance(y - f.y - 30.0) < 40.0 {
-                g.done = true
-            }
-        }
-        if g.done { g.say(DAWN, 0) }
+}
+
+/// The freed Warden, if it has calmed down and the player stands close enough to hand it something.
+pub fn Game.warden_in_reach(g: Game) -> Option<Mark> {
+    if !g.freed || g.room != ARENA_ROOM { return .None }
+    let (x, y) = g.middle()
+    for f in g.foes {
+        if f.kind != WARDEN || f.state != KNEEL || f.clock < 150 { continue }
+        if distance(x - f.x - 20.0) < 44.0 && distance(y - f.y - 30.0) < 40.0 { return .Some(Mark { what: 'W', col: cell(f.x + 20.0).to_u64(), row: cell(f.y + 40.0).to_u64() }) }
     }
+    .None
+}
+
+/// Give the Warden its letter, which ends the story. After that this is only a visit (value 1).
+pub fn Game.deliver(mut g: Game) {
+    g.say(DAWN, if g.done { 1 } else { 0 })
+    g.done = true
 }
 
 /// Buy a thing off the shelf. It must be affordable, not yet owned, and Lokero must be in reach.
@@ -947,10 +1015,10 @@ pub fn Game.save(g: Game) -> [u32; 15] {
 /// Version 1 knew a smaller ship. These are its finds and pods in the order it numbered them, by
 /// the tile they stand in today, so that its saves still work.
 const OLD_FINDS: [(u8, u64, u64); 14] = [
-    ('*', 65, 6), ('*', 34, 22), ('+', 55, 22), ('*', 109, 22), ('3', 147, 22), ('*', 15, 40), ('1', 4, 42),
-    ('*', 37, 39), ('2', 102, 42), ('+', 128, 39), ('+', 16, 57), ('*', 42, 56), ('*', 111, 58), ('*', 133, 59),
+    ('*', 69, 11), ('*', 34, 22), ('+', 55, 22), ('*', 109, 22), ('3', 147, 22), ('*', 15, 40), ('1', 4, 42),
+    ('*', 37, 39), ('2', 102, 42), ('+', 128, 39), ('+', 16, 57), ('*', 45, 56), ('*', 111, 58), ('*', 133, 59),
 ]
-const OLD_PODS: [(u64, u64); 6] = [(83, 14), (85, 31), (123, 31), (64, 48), (42, 65), (123, 65)]
+const OLD_PODS: [(u64, u64); 6] = [(83, 14), (85, 31), (123, 31), (64, 48), (56, 65), (123, 65)]
 
 /// Rebuild a game from a save, or answer nothing for one that makes no sense.
 pub fn Game.load(save: [u32], seed: u64) -> Option<Game> {
@@ -995,10 +1063,13 @@ pub fn Game.load(save: [u32], seed: u64) -> Option<Game> {
     g.frames = save[5]
     g.deaths = save[6]
     g.freed = save[7] & 2 != 0
+    g.done = save[7] & 4 != 0
     g.world.warm = save[7] & 8 != 0
     g.escaped = save[7] & 16 != 0
     g.garden_done = save[7] & 32 != 0
     g.world.lit = save[7] & 256 != 0
+    // Whoever has a lamp, a move or another room to their name has been through the bulkheads.
+    g.world.power = g.lamps != 0 || g.abilities != 0 || g.seen > 1
     g.wake()
     .Some(g)
 }

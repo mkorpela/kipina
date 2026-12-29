@@ -139,6 +139,11 @@ K.Input = class {
     return n[what] || what;
   }
 
+  // The same, short enough for a key cap in the game.
+  short(what) {
+    if (what === 'move') return { keys: K.options.keys?.left || K.options.keys?.right ? K.NAMES.keys.move : '← →', touch: 'Left pad', pad: 'Left stick' }[this.device];
+    return this.name(what).split(' or ')[0];
+  }
   words(text) { return text.replace(/\{(\w+)\}/g, (_, what) => this.name(what)); }
 };
 

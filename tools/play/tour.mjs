@@ -10,6 +10,12 @@ const shot = (name) => page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg
 const wait = (ms) => page.waitForTimeout(ms);
 
 await shot('00-title');
+await page.click('#title-made'); await wait(200); await shot('09-made');
+await page.click('#hunts button:nth-child(1)'); await wait(500); await shot('09-made-busy');
+await page.waitForFunction(() => /^Found/.test(document.getElementById('hunt-words').textContent), null, { timeout: 40000 }); await wait(6000); await shot('09-made-found');
+console.log(await page.textContent('#hunt-words'));
+await page.evaluate(() => document.querySelector('#backstage .back').scrollIntoView()); await wait(100); await shot('09-made-more');
+await page.click('#backstage .back');
 await page.click('#new'); await wait(200); await shot('01-choose');
 await page.click('#brave'); await wait(900); await shot('02-intro');
 await page.click('#skip'); await wait(1300); await shot('03-start');
@@ -23,7 +29,7 @@ await page.keyboard.press('Escape'); await wait(100); await page.keyboard.press(
 // Every room, by moving the camera and Kipinä there in the picture only. [name, room, column, row, changes]
 const LIT = { lamps: 0x7ffffff, charge: 9, nuts: 57, abilities: 7 };
 const spots = [
-  ['crash', 0, 33, 65, {}], ['crash-lit', 0, 41, 65, LIT], ['roots', 1, 18, 65, LIT], ['spine-low', 2, 75, 65, LIT], ['spine-post', 2, 70, 48, LIT], ['spine-top', 2, 84, 31, LIT],
+  ['crash', 0, 33, 65, {}], ['crash-lit', 0, 53, 65, { ...LIT, power: 1 }], ['roots', 1, 18, 65, LIT], ['spine-low', 2, 75, 65, LIT], ['spine-post', 2, 70, 48, LIT], ['spine-top', 2, 84, 31, LIT],
   ['green-west', 3, 10, 46, LIT], ['garden', 3, 55, 47, { ...LIT, beds: [[4, 0, 0], [3, 1, 0], [2, 0, 0], [1, 0, 0]] }], ['garden-bloom', 3, 57, 47, { ...LIT, beds: [[4, 0, 1], [4, 0, 1], [4, 0, 1], [4, 0, 1]] }],
   ['coolant-west', 4, 97, 65, LIT], ['coolant-east', 4, 128, 65, LIT], ['cryo-west', 5, 106, 43, LIT], ['cryo-east', 5, 128, 43, LIT], ['archive-west', 6, 100, 30, LIT], ['archive-east', 6, 128, 30, LIT],
   ['observatory', 7, 43, 30, LIT], ['stair', 8, 80, 14, LIT], ['arena', 9, 106, 14, LIT], ['boilers-1', 10, 70, 82, LIT], ['boilers-2', 10, 105, 82, LIT], ['boilers-3', 10, 135, 82, LIT],
@@ -63,6 +69,18 @@ if (!only || 'machines'.includes(only)) {
   });
   await shot('r-machines');
 }
+// What the rules see.
+await page.evaluate(() => {
+  const a = K.app;
+  a.goOn([2, 7, 0, 4, 0xffff, 900, 0, 24, 128, 30, 0x7ffffff, 0, 0, 0, 0]);
+  K.options.xray = true;
+  a.input.bits = () => 2;
+  for (let i = 0; i < 150; i++) a.step();
+  a.painter.frame(a.was, a.now, 1);
+  a.playing = false;
+});
+await shot('24-xray');
+await page.evaluate(() => { K.options.xray = false; delete K.app.input.bits; });
 // Screens that need something to show.
 await page.evaluate(() => {
   const a = K.app;

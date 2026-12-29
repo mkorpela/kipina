@@ -51,8 +51,11 @@ K.Art = class {
         }
       }
       this.findThings();
-      // Every picture again in plain white, for the flash when something is hit.
-      const src = art.images.sprites;
+    }
+
+    // Once the pictures are here: each of them again in plain white, for the flash when something is hit.
+    dress() {
+      const src = this.art.images.sprites;
       this.white = document.createElement('canvas');
       this.white.width = src.width;
       this.white.height = src.height;
@@ -263,8 +266,10 @@ K.Art = class {
       this.darkness(px, py - 8, s);
       this.drawLamplight(s);
       this.drawPrompt(s);
+      this.drawLesson();
       this.fx.drawWords(g, blend, this.small);
       this.drawBubbles(s, camX);
+      if (K.options.xray) this.drawXray(s);
       if (this.fx.flash > 0.02) {
         g.fillStyle = `rgba(255,250,235,${this.fx.flash})`;
         g.fillRect(camX - 20, camY - 20, 440, 270);
@@ -273,6 +278,48 @@ K.Art = class {
       g.setTransform(1, 0, 0, 1, 0, 0);
       this.halftone();
       this.meters(s);
+    }
+
+    // What the rules see: tiles, boxes, states and numbers.
+    drawXray(s) {
+      const g = this.g;
+      const T = K.TILE;
+      const { x: cx, y: cy } = this.cam;
+      const size = 6.2 * Math.sqrt(this.small);
+      g.save();
+      g.fillStyle = 'rgba(6,10,20,.32)';
+      g.fillRect(cx - 20, cy - 20, K.VIEW_W + 40, K.VIEW_H + 40);
+      g.lineWidth = 0.6;
+      g.font = `700 ${size}px "Comic Neue", sans-serif`;
+      g.textBaseline = 'bottom';
+      g.textAlign = 'left';
+      const colors = { [T.HULL]: '#4f86a0', [T.SLICK]: '#7f8cff', [T.LEDGE]: '#ffd23f', [T.SPIKES]: '#ff5a6e', [T.STATIC]: '#5ff0ff', [T.DRAFT]: '#ffb070' };
+      for (let r = Math.floor(cy / 16); r <= (cy + K.VIEW_H) / 16; r++) {
+        for (let c = Math.floor(cx / 16); c <= (cx + K.VIEW_W) / 16; c++) {
+          const t = this.engine.tile(c, r);
+          if (!t) continue;
+          g.strokeStyle = colors[t] || '#c98cff';
+          g.strokeRect(c * 16 + 0.5, r * 16 + 0.5, 15, t === T.LEDGE ? 5 : 15);
+        }
+      }
+      const box = (x, y, w, h, color, ...lines) => {
+        g.lineWidth = 1.1;
+        g.strokeStyle = color;
+        g.strokeRect(x, y, w, h);
+        g.fillStyle = color;
+        lines.forEach((l, i) => g.fillText(l, x, y - 2 - (lines.length - 1 - i) * size));
+      };
+      const SIZE = [[20, 13], [14, 16], [16, 18], [40, 46], [26, 16], [17, 16], [34, 36], [18, 24], [26, 14]];
+      const DOES = ['wanders', 'winds up', 'rushes', 'recovers', 'crouches', 'leaps', 'fires', 'stunned', 'kneels', 'watches'];
+      for (const f of s.foes) if (f.hp > 0 && this.sees(f.x, f.y)) box(f.x, f.y, ...SIZE[f.kind], '#ff8a5c', `${DOES[f.state]} ${f.clock}`, `strength ${f.hp}`);
+      for (const o of s.shots) box(o.x, o.y, 8, 8, o.kind > 1 ? '#8dff9a' : '#ff5a6e');
+      this.engine.lamps.forEach((m, i) => { if (s.lamps & (1 << i) && this.sees(m.col * 16, m.row * 16)) box(m.col * 16 + 8 - 42, m.row * 16 + 8 - 36, 84, 72, '#ffe08a', 'mends here'); });
+      box(s.x, s.y, 10, 14, '#8dff9a', `${s.x.toFixed(1)}, ${s.y.toFixed(1)}`, `speed ${s.vx.toFixed(1)}, ${s.vy.toFixed(1)}`);
+      g.beginPath();
+      g.moveTo(s.x + 5, s.y + 7);
+      g.lineTo(s.x + 5 + s.vx * 8, s.y + 7 + s.vy * 8);
+      g.stroke();
+      g.restore();
     }
 
     spark(s) { return s.dead ? 0.1 : 0.35 + 0.65 * (s.hp / s.maxHp); }
@@ -1009,6 +1056,7 @@ K.Art = class {
     drawMap(canvas, s) {
       const g = canvas.getContext('2d');
       const k = Math.min(canvas.width / 2920, canvas.height / 1400);
+      this.mapFit = [k, (canvas.width - 2880 * k) / 2, (canvas.height - 1360 * k) / 2];
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, canvas.width, canvas.height);
       g.setTransform(k, 0, 0, k, (canvas.width - 2880 * k) / 2, (canvas.height - 1360 * k) / 2);
@@ -1053,6 +1101,20 @@ K.Art = class {
         g.strokeStyle = known ? '#fdfaf0' : '#3a4860';
         g.lineWidth = 11;
         g.strokeRect(r.x + pad, r.y + pad, r.w - pad * 2, r.h - pad * 2);
+      });
+      // Names of the rooms seen so far, as captions.
+      const size = Math.min(120, Math.max(46, 13 * (canvas.width / (canvas.clientWidth || canvas.width)) / k));
+      g.font = `${size}px Bangers, Impact, sans-serif`;
+      g.textAlign = 'left';
+      g.textBaseline = 'middle';
+      K.RECTS.forEach((r, i) => {
+        if (!(s.seen & (1 << i))) return;
+        const name = K.ROOMS[i].name;
+        const wide = Math.min(g.measureText(name).width + size * 0.6, r.w - 40);
+        g.fillStyle = K.INK;
+        g.fillRect(r.x + 20, r.y + 20, wide, size * 1.25);
+        g.fillStyle = '#ffd23f';
+        g.fillText(name, r.x + 20 + size * 0.3, r.y + 20 + size * 0.68, wide - size * 0.6);
       });
       const known = (m) => {
         const i = K.RECTS.findIndex((r) => m.col * 16 >= r.x && m.col * 16 < r.x + r.w && m.row * 16 >= r.y && m.row * 16 < r.y + r.h);
@@ -1101,6 +1163,26 @@ K.Art = class {
       g.strokeStyle = '#fdfaf0';
       g.stroke();
       K.sprite(g, this.art.images.sprites, 'idle1', x, y + 5, 0.52, 1, 160, 92);
+      this.mapStill ??= document.createElement('canvas');
+      this.mapStill.width = canvas.width;
+      this.mapStill.height = canvas.height;
+      this.mapStill.getContext('2d').drawImage(canvas, 0, 0);
+    }
+
+    // A ring that breathes around the next goal, over a still copy of the map.
+    pulseMap(canvas, now) {
+      if (!this.mapGoal || !this.mapStill) return;
+      const g = canvas.getContext('2d');
+      const [k, left, top] = this.mapFit;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawImage(this.mapStill, 0, 0);
+      g.setTransform(k, 0, 0, k, left, top);
+      const x = this.mapGoal[0] * 16 + 8;
+      const y = this.mapGoal[1] * 16 + 4;
+      const r = 62 + Math.sin(now * 0.005) * 12;
+      g.beginPath();
+      g.arc(x, y, r, 0, 7);
+      for (const [c, w] of [[K.INK, 26], ['#ff5a3c', 14]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
     }
 
     g2star(g) {

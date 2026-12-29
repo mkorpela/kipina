@@ -1,7 +1,13 @@
 /// Fighting, resting, dying, saving and the ending, each played out on the real map.
 namespace kipina
 
-priv fn fresh() -> Game { Game.new(false, 7) }
+/// A new game with the bulkheads open and an empty tail.
+priv fn fresh() -> Game {
+    let g = Game.new(false, 7)
+    g.world.power = true
+    g.charge = 0
+    g
+}
 
 /// Drop the player into a tile with these abilities, past the mercy of waking up.
 priv fn Game.put(mut g: Game, col: u64, row: u64) {
@@ -89,8 +95,8 @@ test "touching a foe costs one health and gives a moment of mercy" {
 test "dashing goes through a foe unharmed" {
     let g = fresh()
     g.abilities = CLAWS | PHASE
-    g.put(36, 65)
-    g.only('t', 38, 65)
+    g.put(45, 65)
+    g.only('t', 47, 65)
     g.body.face = 1.0
     let before = g.body.x
     let hurt = g.hold(DASH, 1, HURT) + g.hold(0, 10, HURT)
@@ -153,7 +159,7 @@ test "a sentry sees, warns and fires, and the orb hurts" {
 
 test "running fills the tail, a spark lights a lamp, and its light mends" {
     let g = fresh()
-    g.put(38, 65)
+    g.put(53, 65)
     g.foes.clear()
     g.hp = 2
     // Too little static, and nothing happens.
@@ -164,7 +170,7 @@ test "running fills the tail, a spark lights a lamp, and its light mends" {
     assert g.charge >= 3
     g.charge = 4
     g.hp = 2
-    g.put(39, 65)
+    g.put(53, 65)
     assert g.hold(SPARK, 2, LIT) == 1
     assert g.charge == 1 && g.lamps != 0
     assert g.hold(0, 100, MENDED) == 2
@@ -176,7 +182,7 @@ test "running fills the tail, a spark lights a lamp, and its light mends" {
 
 test "spikes cost health and put the player back on safe ground" {
     let g = fresh()
-    g.put(45, 65)
+    g.put(39, 65)
     g.foes.clear()
     let safe = g.safe_x
     let spiked: u32 = 0
@@ -334,29 +340,30 @@ priv fn free_the_warden(mut g: Game) {
     let _ = g.hold(STRIKE, 2, FREED)
 }
 
-test "the last blow frees the Warden, and going to it brings the dawn" {
+test "the last blow frees the Warden, and giving it the letter brings the dawn" {
     let g = enter_arena()
     free_the_warden(mut g)
     assert g.freed && !g.fighting && !g.world.shut && !g.done
-    // The player already stands beside it, so waiting for it to calm down is enough.
-    assert g.hold(0, 60, DAWN) == 0
-    let dawns = g.hold(0, 80, DAWN)
+    // It needs a moment first, and nothing happens until the player hands the letter over.
+    assert g.hold(SPARK, 1, DAWN) == 0
+    assert g.hold(0, 300, DAWN) == 0
     let i = warden_of(g)
     assert g.foes[i].state == KNEEL
     // It no longer hurts to stand by it.
     let hp = g.hp
     g.mercy = 0
     for _ in 0..200 {
-        if g.done { break }
         let (x, _) = g.middle()
-        g.tick(if x < g.foes[i].x + 10.0 { RIGHT } else { LEFT })
-        for e in g.events { if e.what == DAWN { dawns += 1 } }
+        if distance(x - g.foes[i].x - 20.0) < 20.0 { break }
+        g.tick(if x < g.foes[i].x + 20.0 { RIGHT } else { LEFT })
     }
-    assert g.done && dawns == 1
-    assert g.hp == hp
+    let (what, _, _) = g.in_reach()
+    assert what == 'W'
+    assert g.hold(SPARK, 1, DAWN) == 1
+    assert g.done && g.hp == hp
 }
 
-test "a game saved after the fight can still be finished" {
+test "a game saved after the fight can still be finished, and stays finished" {
     let g = enter_arena()
     free_the_warden(mut g)
     let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
@@ -366,13 +373,66 @@ test "a game saved after the fight can still be finished" {
     assert back.foes[i].state == KNEEL
     back.put(108, ARENA_FLOOR)
     assert !back.fighting
-    let dawns = back.hold(RIGHT, 20, DAWN)
+    let _ = back.hold(0, 160, DAWN)
     for _ in 0..300 {
-        if back.done { break }
         let (x, _) = back.middle()
-        dawns += back.hold(if x < back.foes[i].x + 10.0 { RIGHT } else { LEFT }, 1, DAWN)
+        if distance(x - back.foes[i].x - 20.0) < 20.0 { break }
+        let _ = back.hold(if x < back.foes[i].x + 20.0 { RIGHT } else { LEFT }, 1, DAWN)
     }
-    assert back.done && dawns == 1
+    assert back.hold(SPARK, 1, DAWN) == 1 && back.done
+    let .Some(later) = Game.load(back.save(), 3) else { assert false; return }
+    assert later.done
+}
+
+test "after the letter the machines are gone, and a moth sits at every lit lamp" {
+    let g = fresh()
+    g.lamps = 0b10101
+    g.done = true
+    g.wake()
+    let moths: u64 = 0
+    for f in g.foes {
+        if f.kind == MOTH && f.roam < 40.0 { moths += 1 }
+        assert !f.hostile() || room_at(f.home_x, f.home_y) == SORTING_ROOM
+    }
+    assert moths == 3
+}
+
+test "at half its strength the Warden puts the lamps out, and lighting one dazzles it" {
+    let g = enter_arena()
+    g.lamps = 0xffff_ffff
+    let _ = g.hold(RIGHT, 60, FIGHT)
+    let i = warden_of(g)
+    g.foes[i].hp = WARDEN_HP / 2 + 1
+    g.foes[i].enter(STUNNED)
+    g.shots.clear()
+    g.mercy = 200
+    g.body.face = 1.0
+    g.foes[i].x = g.body.x + 16.0
+    assert g.hold(STRIKE, 2, WENT_OUT) == 2
+    // In the middle of a leap, too.
+    let _ = g.hold(0, 60, WENT_OUT)
+    g.foes[i].enter(LEAP)
+    g.foes[i].vy = -6.0
+    g.charge = 9
+    g.body = Body.new(96.0 * TILE + 3.0, ARENA_FLOOR.to_f32() * TILE + 2.0)
+    assert g.hold(SPARK, 1, DAZZLED) == 1
+    assert g.foes[i].state == STUNNED
+    let _ = g.hold(0, 20, 0)
+    assert g.foes[i].state == STUNNED
+}
+
+test "a hit in time stops a crawler that is about to charge" {
+    let g = fresh()
+    g.put(48, 65)
+    g.only('c', 49, 65)
+    g.body.face = 1.0
+    g.mercy = 90
+    g.foes[0].x = g.body.x + 16.0
+    g.foes[0].enter(WIND_UP)
+    let x = g.foes[0].x
+    assert g.hold(STRIKE, 4, STRUCK) == 1
+    let _ = g.hold(0, 6, 0)
+    assert g.foes[0].state == WANDER && g.foes[0].x > x
 }
 
 test "dying in the fight opens the gate and heals the Warden" {
@@ -400,7 +460,7 @@ test "a save from the smaller ship still finds everything in its place" {
     assert g.abilities == CLAWS | FLARE
     for i in 0..g.finds.len() {
         let m = g.finds[i]
-        let had = m.what == '1' || m.what == '3' || (m.col == 42 && m.row == 56) || (m.col == 16 && m.row == 57)
+        let had = m.what == '1' || m.what == '3' || (m.col == 45 && m.row == 56) || (m.col == 16 && m.row == 57)
         assert (g.taken & (1u32 << i.to_u32()) != 0) == had
     }
     assert g.pods[g.pod].col == 64 && g.pods[g.pod].row == 48
@@ -611,7 +671,7 @@ test "the stamps lengthen the swipe and quicken mending by lamplight" {
     g.abilities = EXPRESS | FRAGILE
     let (_, _, long, _) = g.reach()
     assert long > short + 8.0
-    g.put(39, 65)
+    g.put(53, 65)
     g.hp = 2
     g.lamps = 0xffff_ffff
     assert g.hold(0, 25, MENDED) == 1
@@ -647,7 +707,7 @@ test "a batted tumbler opens the shutter in the sorting hall" {
 
 test "a sentry can be made to light the lamp-eye" {
     let g = fresh()
-    g.put(47, 74)
+    g.put(44, 74)
     assert g.room == SORTING_ROOM && g.body.grounded
     let lit = false
     for _ in 0..600 {
@@ -773,6 +833,7 @@ test "seeking and bouncing sparks reach what a straight one misses" {
 
 priv fn enter_hall(seed: u64) -> Game {
     let g = Game.new(false, seed)
+    g.world.power = true
     g.abilities = CLAWS
     g.put(35, 14)
     g
@@ -838,8 +899,9 @@ test "the garden grows while Kipinä is away and gives something once" {
     assert g.hold(SPARK, 2, PLANTED) == 1
     for step in 2..=4u8 {
         let _ = g.hold(0, 2, WATERED)
-        assert g.hold(SPARK, 2, WATERED) == 1
-        // Water does not hurry it.
+        // Planting it gave the first water.
+        if step > 2 { assert g.hold(SPARK, 2, WATERED) == 1 }
+        // More water does not hurry it.
         let _ = g.hold(0, 2, WATERED)
         assert g.hold(SPARK, 2, WATERED) == 0
         g.put(38, 65)
@@ -953,8 +1015,8 @@ test "a doorman is hit from behind, from above or after a slam, and not through 
 
 test "a doorman comes at the player, slams its door and turns round slowly" {
     let g = fresh()
-    g.put(36, 65)
-    g.only('d', 42, 65)
+    g.put(45, 65)
+    g.only('d', 51, 65)
     let states: u32 = 0
     for _ in 0..500 {
         g.mercy = 9
@@ -976,16 +1038,16 @@ test "a doorman comes at the player, slams its door and turns round slowly" {
 
 test "the great stamp warns, comes down, stamps machines too and cannot be broken" {
     let g = fresh()
-    g.put(38, 65)
-    g.only('h', 38, 60)
-    if Foe.from_mark(Mark { what: 'c', col: 38, row: 65 }) is .Some(f) { g.foes.push(f) }
+    g.put(47, 65)
+    g.only('h', 47, 60)
+    if Foe.from_mark(Mark { what: 'c', col: 47, row: 65 }) is .Some(f) { g.foes.push(f) }
     let warned = false
     let stamped: u32 = 0
     for _ in 0..90 {
         // Hold the crawler still beneath it, and the player clear of it.
         g.foes[1].x = g.foes[0].x + 3.0
         g.mercy = 9
-        if g.foes[0].state == WIND_UP { warned = true; g.body.x = 44.0 * TILE }
+        if g.foes[0].state == WIND_UP { warned = true; g.body.x = 51.0 * TILE }
         g.tick(0)
         for e in g.events { if e.what == STAMPED { stamped += 1 } }
     }
@@ -994,7 +1056,7 @@ test "the great stamp warns, comes down, stamps machines too and cannot be broke
     let _ = g.hold(0, 120, 0)
     assert g.foes[0].y == g.foes[0].home_y
     // Under it while it falls is the only place it hurts.
-    g.put(38, 65)
+    g.put(47, 65)
     assert g.hold(0, 60, HURT) == 1
 }
 
@@ -1067,4 +1129,27 @@ test "a long streak in the hall does not fill it with beaten machines" {
         let _ = g.hold(0, 2, SPUN)
     }
     assert g.foes.len() < 60
+}
+
+test "the first lamp opens the bulkheads, and until then nothing can switch Kipinä off" {
+    let g = Game.new(false, 7)
+    assert g.charge > 0 && !g.world.power
+    g.put(48, 65)
+    for _ in 0..20 {
+        g.only('c', 48, 65)
+        g.mercy = 0
+        let _ = g.hold(0, 12, HURT)
+        g.body.x = 48.0 * TILE
+    }
+    assert g.hp == 1 && g.deaths == 0
+    g.foes.clear()
+    g.put(53, 65)
+    g.charge = 3
+    assert g.hold(SPARK, 1, POWERED) == 1
+    assert g.world.power && !g.world.stops(BULKHEAD, false)
+    // A save from here opens them again, and one from before keeps them shut.
+    let save = g.save()
+    assert Game.load(save, 1) is .Some(again) && again.world.power
+    let clean = Game.new(false, 7).save()
+    assert Game.load(clean, 1) is .Some(first) && !first.world.power
 }

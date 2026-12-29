@@ -1,71 +1,5 @@
-/// Can the ship be finished, and can anybody get stuck?
-///
-/// The solver plays the real movement code. It holds each combination of buttons for a few
-/// frames, remembers every kind of situation it has been in, and keeps going until nothing new
-/// turns up. It never fights and never bounces off enemies, so whatever it reaches, a player can.
+/// Can the ship be finished, and can anybody get stuck? The answers come from search.blood.
 namespace kipina
-
-const HOLD: u64 = 4
-/// Situations are told apart by position to 4 pixels, speed, and which moves are left.
-const GRAIN: f32 = 4.0
-const SPOTS_X: u64 = 720
-const SPOTS_Y: u64 = 340
-const KINDS: u64 = 5 * 7 * 32
-
-struct Search {
-    seen: Vec<u64>
-    /// Tiles the body has been in, and tiles it has stood in.
-    been: Vec<bool>
-    stood: Vec<bool>
-    /// The bodies that first stood in each of those tiles.
-    standing: Vec<Body>
-    queue: Vec<Body>
-}
-
-priv fn situation(b: Body) -> u64 {
-    let x = (b.x / GRAIN).to_u64()
-    let y = (b.y / GRAIN).to_u64()
-    let across = (std.num.clamp(b.vx, -4.0, 4.0) / 2.0 + 2.5).to_u64()
-    let down = (std.num.clamp(b.vy, -5.9, 5.9) / 2.0 + 3.5).to_u64()
-    let bits: u64 = 0
-    if b.dash_ready { bits += 1 }
-    if b.flare_ready { bits += 2 }
-    if b.held & JUMP != 0 { bits += 4 }
-    if b.lock > 0 || b.dash > 0 { bits += 8 }
-    if b.dash_rest > 0 { bits += 16 }
-    ((y * SPOTS_X + x) * 5 + across) * 7 * 32 + down * 32 + bits
-}
-
-priv fn Search.new() -> Search {
-    Search {
-        seen: Vec.filled(SPOTS_X * SPOTS_Y * KINDS / 64 + 1, 0),
-        been: Vec.filled(MAP_W * MAP_H, false),
-        stood: Vec.filled(MAP_W * MAP_H, false),
-        standing: [],
-        queue: [],
-    }
-}
-
-priv fn tile_under(b: Body) -> u64 {
-    let col = cell(b.x + BODY_W * 0.5).to_u64()
-    let row = cell(b.y + BODY_H * 0.5).to_u64()
-    row * MAP_W + col
-}
-
-priv fn Search.visit(mut s: Search, b: Body) {
-    let at = tile_under(b)
-    s.been[at] = true
-    if b.grounded && !s.stood[at] {
-        s.stood[at] = true
-        s.standing.push(b)
-    }
-    let key = situation(b)
-    let bit = 1u64 << (key % 64)
-    if s.seen[key / 64] & bit == 0 {
-        s.seen[key / 64] |= bit
-        s.queue.push(b)
-    }
-}
 
 /// The ship before the Stoker is calmed, or after, with every puzzle solved.
 priv fn ship(warm: bool) -> World {
@@ -74,6 +8,7 @@ priv fn ship(warm: bool) -> World {
     w.open_a = 1
     w.open_b = 1
     w.lit = true
+    w.power = true
     w
 }
 
@@ -86,7 +21,17 @@ priv fn Search.reset(mut s: Search) {
         s.stood[at] = false
     }
     s.queue.clear()
+    s.from.clear()
+    s.head = 0
     s.standing.clear()
+}
+
+/// Walk from `from` until nothing new turns up, or until a tile in `goals` is reached, which
+/// answers true.
+priv fn Search.walk(mut s: Search, w: World, from: Body, abilities: u32, goals: [bool]) -> bool {
+    s.reset()
+    s.visit(from, 0)
+    s.advance(w, abilities, goals, 0xffff_ffff_ffff)
 }
 
 /// Everywhere a body can get to.
@@ -94,35 +39,6 @@ priv fn explore(w: World, from: Body, abilities: u32) -> Search {
     let s = Search.new()
     let _ = s.walk(w, from, abilities, nowhere())
     s
-}
-
-/// Walk from `from` until nothing new turns up, or until a tile in `goals` is reached, which
-/// answers true.
-priv fn Search.walk(mut s: Search, w: World, from: Body, abilities: u32, goals: [bool]) -> bool {
-    s.reset()
-    s.visit(from)
-    let head: u64 = 0
-    while head < s.queue.len() {
-        let start = s.queue[head]
-        head += 1
-        for steer in 0..3u32 {
-            for action in 0..4u32 {
-                let input = steer | match action { 0 => 0, 1 => JUMP, 2 => DASH, _ => DOWN | JUMP }
-                if action == 2 && abilities & PHASE == 0 { continue }
-                if action == 3 && steer != 0 { continue }
-                let b = start
-                let hurt = false
-                for _ in 0..HOLD {
-                    let _ = b.step(w, input, abilities)
-                    if b.on_spikes(w) { hurt = true; break }
-                }
-                if hurt { continue }
-                s.visit(b)
-                if goals[tile_under(b)] { return true }
-            }
-        }
-    }
-    false
 }
 
 priv fn nowhere() -> Vec<bool> { Vec.filled(MAP_W * MAP_H, false) }
@@ -170,15 +86,24 @@ test "every screen is 30 by 17 and the ship has one of each key thing" {
     }
 }
 
-test "with no abilities only the claws are in reach" {
+test "the first room stays shut until its lamp is lit, and has no dead end" {
     let w = World.new()
+    let s = explore(w, start_of(w), 0)
+    for at in 0..s.been.len() {
+        if s.been[at] { assert at % MAP_W / SCREEN_W == 1 && at / MAP_W / SCREEN_H == 3 }
+    }
+    assert s.count(w, 'l') == 1 && s.count(w, 'S') == 1 && s.count(w, '*') == 1
+}
+
+test "with no abilities only the claws are in reach" {
+    let w = ship(false)
     let s = explore(w, start_of(w), 0)
     assert s.found(find(w, '1'))
     assert !s.found(find(w, '2')) && !s.found(find(w, '3')) && !s.found(find(w, 'W'))
 }
 
 test "the claws open the way to the dash and no further" {
-    let w = World.new()
+    let w = ship(false)
     let s = explore(w, start_of(w), CLAWS)
     assert s.found(find(w, '2'))
     // The garden and the hall of lost parcels open early.

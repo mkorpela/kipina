@@ -68,8 +68,9 @@ K.Sound = class {
 
   level() {
     if (!this.ctx) return;
-    this.fx.gain.value = K.options.effects ** 2 * 0.9;
-    this.tunes.gain.setTargetAtTime(K.options.music ** 2 * 0.95 * this.low, this.ctx.currentTime, 0.12);
+    const on = K.options.mute ? 0 : 1;
+    this.fx.gain.value = on * K.options.effects ** 2 * 0.9;
+    this.tunes.gain.setTargetAtTime(on * K.options.music ** 2 * 0.95 * this.low, this.ctx.currentTime, 0.12);
     for (const d of this.decks) d.apply();
   }
 
@@ -181,7 +182,7 @@ K.Deck = class {
 
   apply() {
     if (this.node) this.node.gain.value = this.gain;
-    else this.el.volume = Math.min(1, this.gain * K.options.music ** 2 * 0.95 * this.sound.low);
+    else this.el.volume = Math.min(1, (K.options.mute ? 0 : 1) * this.gain * K.options.music ** 2 * 0.95 * this.sound.low);
   }
 
   tick() {
@@ -268,6 +269,8 @@ K.FX = {
   stamp: (s) => { s.tone('sine', 150, 34, 0.4, 0.6); s.noise('lowpass', 1100, 90, 0.22, 0.55); s.noise('bandpass', 700, 1900, 0.14, 0.14, { q: 4, at: 0.1 }); },
   tube: (s) => { s.noise('bandpass', 260, 4200, 0.6, 0.4, { q: 2.4, attack: 0.05, echo: 1 }); s.tone('sine', 140, 980, 0.55, 0.14, { echo: 1 }); s.tone('sine', 260, 70, 0.2, 0.4, { at: 0.62 }); s.tone('triangle', 2093, 2093, 0.5, 0.1, { at: 0.72, echo: 1 }); },
   bright: (s) => { s.tune([-9, -5, -2, 3, 7, 10, 15, 19, 22], 0.1, 'triangle', 0.18, 1.1); s.tone('sine', 110, 111, 1.8, 0.2, { attack: 0.3 }); s.noise('highpass', 3000, 8000, 1.2, 0.06, { attack: 0.5, echo: 1 }); },
+  horn: (s) => { s.noise('bandpass', 1800, 1500, 0.22, 0.16, { q: 2 }); s.tone('square', 392, 392, 0.2, 0.05, { at: 0.16, echo: 1 }); s.tone('square', 311, 311, 0.34, 0.05, { at: 0.36, echo: 1 }); },
+  murmur: (s) => { const f = 88 + Math.random() * 46; s.tone('sawtooth', f, f * 0.9, 0.06, 0.05); s.noise('bandpass', 1500, 1200, 0.03, 0.03, { q: 4 }); },
   move: (s) => s.tone('triangle', 620, 700, 0.05, 0.08),
   yes: (s) => s.tune([3, 10], 0.05, 'triangle', 0.12, 0.16),
   no: (s) => s.tune([3, -4], 0.05, 'triangle', 0.1, 0.14),

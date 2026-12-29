@@ -19,6 +19,7 @@ const LAMP_Y: f32 = 36.0
 /// or 0 when there is nothing.
 pub fn Game.in_reach(g: Game) -> (u8, u64, Mark) {
     if g.parcel_in_reach() is .Some(i) { return (PARCEL, i, parcel_mark(i)) }
+    if g.warden_in_reach() is .Some(m) { return ('W', 0, m) }
     let (x, y) = g.middle()
     let best: (u8, u64, Mark) = (0, 0, Mark { what: 0, col: 0, row: 0 })
     let lamp: u64 = 0
@@ -55,6 +56,11 @@ pub fn Game.give_spark(mut g: Game) {
             g.lamps |= 1u32 << nth.to_u32()
             let (x, y) = m.middle()
             g.events.push(Event { what: LIT, x, y, value: nth.to_u32() })
+            if !g.world.power {
+                g.world.power = true
+                g.say(POWERED, 0)
+            }
+            g.dazzle()
             let lit: u8 = 0
             for i in 0..32u32 { if g.lamps & (1u32 << i) != 0 { lit += 1 } }
             if g.bright < 3 && lit >= (g.bright + 1) * LAMPS_EACH {
@@ -67,6 +73,7 @@ pub fn Game.give_spark(mut g: Game) {
         'R' => g.listen(m),
         'Q' => g.spin(),
         'N' => g.say(VISITED, 0),
+        'W' => g.deliver(),
         PARCEL => g.choose_parcel(nth),
         _ => {}
     }

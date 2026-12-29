@@ -60,6 +60,22 @@ h1, h2 { margin: 0; line-height: 1; }
 .tall #caption { top: auto; bottom: 5%; }
 .tall #toast { top: 5%; bottom: auto; }
 .tall #tip { top: calc(var(--safe-t) + 56.25vw + 12px); }
+/* The voice of the ship. It is typed out, so the rest of the words hold their place unseen. */
+#speaker {
+  position: fixed; left: 50%; translate: -50% -14px; top: calc(var(--safe-t) + 4vh); width: max-content; max-width: min(92vw, 640px); z-index: 2;
+  display: flex; gap: .7em; align-items: center; padding: .5em 1em .5em .8em; background: #1b1416; color: #ffb39c; border: 3px solid #ff5a3c; border-radius: 4px;
+  box-shadow: 0 0 0 3px var(--ink); font-size: clamp(16px, 1.75vw, 22px); line-height: 1.2; opacity: 0; pointer-events: none; transition: opacity .25s, translate .25s;
+}
+#speaker.show { opacity: 1; translate: -50% 0; }
+#speaker svg { width: 1.9em; height: 1.9em; flex: none; fill: #ff5a3c; stroke: #ff5a3c; }
+#speaker p { margin: 0; font-family: Bangers, Impact, sans-serif; letter-spacing: .05em; }
+#speaker b { font-weight: 400; }
+#speaker i { visibility: hidden; font-style: normal; }
+.open #speaker { visibility: hidden; }
+[data-device=touch] #speaker { left: 58%; max-width: 41vw; font-size: clamp(13px, 1.75vw, 20px); }
+[data-device=touch] #toast { right: auto; left: 34%; }
+.tall #speaker { top: calc(var(--safe-t) + 56.25vw + 64px); left: 10px; right: 10px; max-width: none; translate: 0 0; font-size: 16px; }
+.tall #speaker.show { translate: 0 0; }
 kbd {
   display: inline-block; padding: 0 .45em; margin: 0 .1em; border: 2px solid var(--ink); border-radius: 7px;
   background: #fff; color: var(--ink); font: 700 .92em/1.35 "Comic Neue", sans-serif; box-shadow: 0 2px 0 var(--ink);
@@ -101,6 +117,9 @@ button.big { font: 400 26px/1 Bangers, Impact, sans-serif; background: var(--lam
 #b-dash { right: 14px; bottom: 114px; background: #86e6f5; }
 #b-spark { right: 106px; bottom: 88px; width: 66px; height: 66px; font-size: 17px; opacity: .4; }
 #b-spark.ready { opacity: .95; background: #b8f3c4; }
+/* The button a lesson is about. */
+[data-teach=move] #stick, [data-teach=jump] #b-jump, [data-teach=strike] #b-strike, [data-teach=spark] #b-spark, [data-teach=dash] #b-dash { animation: teach .9s ease-in-out infinite alternate; }
+@keyframes teach { from { box-shadow: 0 0 0 0 rgba(255, 210, 63, .9); } to { box-shadow: 0 0 0 16px rgba(255, 210, 63, 0); opacity: 1; } }
 .tall #stick { left: 20px; bottom: calc(var(--safe-b) + 12vh); width: 168px; height: 168px; }
 @media (max-width: 380px) { .tall #stick { left: 8px; width: 146px; height: 146px; } }
 .tall #buttons { right: 14px; bottom: calc(var(--safe-b) + 12vh); }
@@ -113,7 +132,7 @@ button.big { font: 400 26px/1 Bangers, Impact, sans-serif; background: var(--lam
 }
 .sheet {
   margin: auto; width: min(100%, 640px); padding: clamp(18px, 3.4vw, 34px); display: grid; gap: 16px; justify-items: start;
-  background: var(--paper); color: var(--ink); border: 4px solid var(--ink); box-shadow: 9px 10px 0 var(--ink);
+  background: var(--paper); color: var(--ink); border: 4px solid var(--ink); box-shadow: 9px 10px 0 var(--ink); color-scheme: light;
 }
 .sheet.narrow { width: min(100%, 440px); }
 .sheet.wide { width: min(100%, 1000px); }
@@ -269,3 +288,18 @@ input[type=checkbox] { width: 26px; height: 26px; margin: 0; accent-color: var(-
 /* ── Changing keys ── */
 .key { font-size: 15px; padding: .15em .7em; min-width: 6.5em; }
 .key.wait { background: var(--lamp); }
+
+/* ── The corner of the title ── */
+#title-corner { position: fixed; top: calc(var(--safe-t) + 14px); right: calc(var(--safe-r) + 14px); display: flex; gap: 8px; }
+#title-corner button { font-size: 15px; padding: .3em .9em; }
+@media (max-width: 700px) { #title-corner { top: auto; bottom: calc(var(--safe-b) + 14px); } }
+
+/* ── Behind the scenes ── */
+#hunt-view { width: min(100%, calc((100dvh - 380px) * 2.117)); min-width: min(100%, 300px); aspect-ratio: 180 / 85; background: var(--ink); border: 4px solid var(--ink); }
+#hunts { display: flex; flex-wrap: wrap; gap: 10px; }
+#hunts button { background: var(--lamp); }
+#hunt-words { min-height: 2.9em; }
+#backstage h3 { margin: 8px 0 -10px; font: 400 26px/1.1 Bangers, Impact, sans-serif; }
+#backstage a { color: #a8401a; font-weight: 700; }
+#backstage dl { gap: 4px 18px; }
+@media (max-height: 460px) { #backstage .sheet { gap: 10px; } #hunt-view { width: auto; max-width: 100%; height: 62vh; } }

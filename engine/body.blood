@@ -1,5 +1,5 @@
 /// How the player moves. `Body.step` is a pure function of the world, the body and the buttons,
-/// so the same code runs in the game and in the solver that proves the ship can be finished.
+/// so the same code runs in the game and in the solver that looks for a way through the ship (search.blood).
 ///
 /// Speeds are pixels per frame at 60 frames a second.
 namespace kipina

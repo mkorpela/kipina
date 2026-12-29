@@ -26,6 +26,8 @@ pub const SHUTTER_B: u8 = 12
 pub const EYE: u8 = 13
 pub const SHUTTER_EYE: u8 = 14
 pub const FLAP: u8 = 15
+/// The bulkheads of the first room, shut until its lamp is lit.
+pub const BULKHEAD: u8 = 16
 
 /// Something the map places in the world: its letter and the tile it stands in.
 @derive(Copy)
@@ -50,6 +52,8 @@ pub struct World {
     open_b: u32
     /// The lamp-eye is lit.
     lit: bool
+    /// The first lamp is lit, and the bulkheads have power.
+    power: bool
 }
 
 /// A camera room, in screens.
@@ -115,6 +119,7 @@ priv fn tile_of(letter: u8) -> u8 {
         'z' => EYE,
         'Z' => SHUTTER_EYE,
         'v' => FLAP,
+        'H' => BULKHEAD,
         _ => AIR,
     }
 }
@@ -137,7 +142,7 @@ pub fn World.new() -> World {
             }
         }
     }
-    World { tiles, marks, shut: false, warm: false, open_a: 0, open_b: 0, lit: false }
+    World { tiles, marks, shut: false, warm: false, open_a: 0, open_b: 0, lit: false, power: false }
 }
 
 /// The tile at a column and row. Everything off the map is hull.
@@ -169,6 +174,7 @@ pub fn World.stops(w: World, tile: u8, phasing: bool) -> bool {
         SHUTTER_A => w.open_a == 0,
         SHUTTER_B => w.open_b == 0,
         SHUTTER_EYE => !w.lit,
+        BULKHEAD => !w.power,
         _ => false,
     }
 }

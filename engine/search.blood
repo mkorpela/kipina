@@ -1,0 +1,105 @@
+/// Finding a way through the ship by trying everything, with the real movement code.
+///
+/// The solver holds each combination of buttons for a few frames, remembers every kind of situation
+/// it has been in, and goes on until nothing new turns up. It never fights and never bounces off
+/// machines, so whatever it reaches, a player can. The tests ask it whether the ship can be finished,
+/// and the page runs it live behind the scenes.
+namespace kipina
+
+const HOLD: u64 = 4
+/// Situations are told apart by position to 4 pixels, speed, and which moves are left.
+const GRAIN: f32 = 4.0
+const SPOTS_X: u64 = 720
+const SPOTS_Y: u64 = 340
+const KINDS: u64 = 5 * 7 * 32
+
+pub struct Search {
+    seen: Vec<u64>
+    /// Tiles the body has been in, and tiles it has stood in.
+    been: Vec<bool>
+    stood: Vec<bool>
+    /// The bodies that first stood in each of those tiles.
+    standing: Vec<Body>
+    queue: Vec<Body>
+    /// For each of those, which one it came from.
+    from: Vec<u32>
+    /// How many of them have been tried.
+    head: u64
+}
+
+priv fn situation(b: Body) -> u64 {
+    let x = (b.x / GRAIN).to_u64()
+    let y = (b.y / GRAIN).to_u64()
+    let across = (std.num.clamp(b.vx, -4.0, 4.0) / 2.0 + 2.5).to_u64()
+    let down = (std.num.clamp(b.vy, -5.9, 5.9) / 2.0 + 3.5).to_u64()
+    let bits: u64 = 0
+    if b.dash_ready { bits += 1 }
+    if b.flare_ready { bits += 2 }
+    if b.held & JUMP != 0 { bits += 4 }
+    if b.lock > 0 || b.dash > 0 { bits += 8 }
+    if b.dash_rest > 0 { bits += 16 }
+    ((y * SPOTS_X + x) * 5 + across) * 7 * 32 + down * 32 + bits
+}
+
+pub fn Search.new() -> Search {
+    Search {
+        seen: Vec.filled(SPOTS_X * SPOTS_Y * KINDS / 64 + 1, 0),
+        been: Vec.filled(MAP_W * MAP_H, false),
+        stood: Vec.filled(MAP_W * MAP_H, false),
+        standing: [],
+        queue: [],
+        from: [],
+        head: 0,
+    }
+}
+
+pub fn tile_under(b: Body) -> u64 {
+    let col = cell(b.x + BODY_W * 0.5).to_u64()
+    let row = cell(b.y + BODY_H * 0.5).to_u64()
+    row * MAP_W + col
+}
+
+/// Note where a body has got to. If its situation is new, it is worth going on from.
+pub fn Search.visit(mut s: Search, b: Body, from: u64) {
+    let at = tile_under(b)
+    s.been[at] = true
+    if b.grounded && !s.stood[at] {
+        s.stood[at] = true
+        s.standing.push(b)
+    }
+    let key = situation(b)
+    let bit = 1u64 << (key % 64)
+    if s.seen[key / 64] & bit == 0 {
+        s.seen[key / 64] |= bit
+        s.queue.push(b)
+        s.from.push(from.to_u32())
+    }
+}
+
+/// Go on trying, for at most so many situations. Answers true once a tile in `goals` is reached, and
+/// then the last one in the queue is the body that got there.
+pub fn Search.advance(mut s: Search, w: World, abilities: u32, goals: [bool], most: u64) -> bool {
+    let left = most
+    while s.head < s.queue.len() && left > 0 {
+        let at = s.head
+        let start = s.queue[at]
+        s.head += 1
+        left -= 1
+        for steer in 0..3u32 {
+            for action in 0..4u32 {
+                let input = steer | match action { 0 => 0, 1 => JUMP, 2 => DASH, _ => DOWN | JUMP }
+                if action == 2 && abilities & PHASE == 0 { continue }
+                if action == 3 && steer != 0 { continue }
+                let b = start
+                let hurt = for _ in 0..HOLD {
+                    let _ = b.step(w, input, abilities)
+                    if b.on_spikes(w) { break true }
+                } else { false }
+                if hurt { continue }
+                s.visit(b, at)
+                if goals[tile_under(b)] { return true }
+            }
+        }
+    }
+    false
+}

@@ -3,8 +3,16 @@
 <head>
 <meta charset="utf-8">
 <title>Kipinä</title>
-<meta name="claude:search" content="Kipinä is a comic-book science-fiction adventure game, a metroidvania. You play a robot fox who explores a dark starship, lights its lamps again, finds new moves that open new ways, solves machine puzzles, tends a small garden, trades with a robot postmaster and meets the two guardians of the ship. Seventeen hand-inked areas with their own music. Plays with a keyboard, a game controller or touch, on a computer or a phone. Platformer, action adventure.">
+<!-- Helps people find the game where it is kept as a Claude artifact. Other sites ignore it. -->
+<meta name="claude:search" content="Kipinä is a comic-book science-fiction adventure game, a metroidvania. You play a robot fox who explores a dark starship, lights its lamps again, finds new moves that open new ways, solves machine puzzles, tends a small garden, trades with a robot postmaster and meets the two guardians of the ship. Seventeen comic-style areas drawn with AI models, most with music of their own. Plays with a keyboard, a game controller or touch, on a computer or a phone. Platformer, action adventure.">
 <meta name="description" content="A comic-book metroidvania about a robot fox, a dark starship and a very late letter.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kipinä: a small fox, a dark ship, a very late letter">
+<meta property="og:description" content="A comic-book metroidvania in the browser. Built by an AI agent in one night: rules in Blood, compiled to WebAssembly, with a test player that finishes the game.">
+<meta property="og:image" content="preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0c15">
 <link rel="icon" href="icon.png">
@@ -24,6 +32,7 @@
   <div id="toast" role="status"></div>
 </main>
 <div id="tip" role="status"></div>
+<div id="speaker" role="status"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 12h6l11-8v24L9 20H3z"/><path d="M24 10c3 3 3 9 0 12M27.5 6c5 5 5 15 0 20" fill="none" stroke-width="2.6" stroke-linecap="round"/></svg><p><b></b><i aria-hidden="true"></i></p></div>
 <p id="turn">Turn your phone sideways for a bigger picture.</p>
 
 <div id="pad">
@@ -49,7 +58,29 @@
       <button id="new" class="big first">New game</button>
       <button id="title-how">Controls</button>
       <button id="title-options">Options</button>
+      <button id="title-made">How it was made</button>
     </nav>
+  </div>
+  <div id="title-corner"><button id="mute" aria-pressed="false">Sound on</button><button id="full" hidden>Full screen</button></div>
+</section>
+
+<section class="screen paper" id="backstage" hidden>
+  <div class="sheet wide">
+    <h2>How it was made</h2>
+    <p>An AI agent, Claude Code, built this game in one night. A person chose the direction, played the first version and said what felt wrong. The agent wrote the code, drew the rooms, wrote the story and ordered the pictures and music.</p>
+    <canvas id="hunt-view" aria-label="The ship, with every place the search has reached"></canvas>
+    <p id="hunt-words" class="goal" role="status"></p>
+    <div id="hunts"></div>
+    <h3>What you just watched</h3>
+    <p>The rules are written in <a href="https://github.com/anomalyco/blood" target="_blank" rel="noopener">Blood</a> and run here as WebAssembly. A step depends only on the state and the buttons, so the same code that moves the fox can also be searched. After every change to a room, tests run this search to see which rooms each move opens, and whether a player can get stuck.</p>
+    <h3>Who played it</h3>
+    <p id="made-played"></p>
+    <h3>What is inside</h3>
+    <dl id="made-list"></dl>
+    <h3>What went wrong</h3>
+    <p id="made-wrong"></p>
+    <label class="tick"><input id="o-xray" type="checkbox">Play with the X-ray on: see the boxes and numbers the rules see</label>
+    <button class="back first">Back</button>
   </div>
 </section>
 
@@ -176,6 +207,8 @@
 <script src="js/things.js"></script>
 <script src="js/input.js"></script>
 <script src="js/sound.js"></script>
+<script src="js/lessons.js"></script>
+<script src="js/backstage.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -39,5 +39,6 @@ export async function open({ width = 1280, height = 720, phone = false, scale = 
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
   await page.waitForFunction(() => (window.K ?? K).app?.screen === 'title', null, { timeout: 30000 }).catch((e) => problems.push(`never reached the title: ${e.message}`));
+  await page.evaluate(() => K.app?.art.rest);
   return { page, problems, close: async () => { await browser.close(); server.close(); } };
 }
