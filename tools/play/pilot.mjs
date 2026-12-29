@@ -2,6 +2,7 @@
 // puzzles, lights lamps, shops, gardens, beats both guardians and walks to the ending. Writes the
 // buttons it pressed, which replay.mjs then plays on the page.
 //   node tools/play/pilot.mjs [out/run.json] [stage] [seed]     (the stages are listed near the end)
+//   node tools/play/pilot.mjs out/runs/whole.json whole 7 on    (goes on from where that run stopped, once all is found)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,6 +108,8 @@ export class Pilot {
     for (let i = 0; i < queue.length; i++) {
       for (const d of [1, -1, K.MAP_W, -K.MAP_W]) {
         const q = queue[i] + d;
+        // The hatch in the hull is too high to climb back up through.
+        if (d === K.MAP_W && Math.floor(queue[i] / K.MAP_W) === 16 && queue[i] % K.MAP_W > 124 && queue[i] % K.MAP_W < 128) continue;
         if (q < 0 || q >= far.length || far[q] >= 0 || shut.has(e.tiles[q])) continue;
         far[q] = far[queue[i]] + 1;
         queue.push(q);
@@ -311,7 +314,9 @@ export class Pilot {
   tryBoss(kind, k) {
     const r = this.K.RECTS[kind === 3 ? 9 : 11];
     this.rest();
-    if (!this.goTo((t, i) => t[i.fighting], [{ col: r.x / 16 + 8, row: r.y / 16 + 14 }])) throw new Error(`could not reach guardian ${kind}`);
+    // The bridge is a long climb, so go by way of the stations.
+    if (kind === 3) for (const room of [2, 8]) this.rest(this.e.stations.find((m) => this.inRoom(m, room)));
+    if (!this.goTo((t, i) => t[i.fighting], [{ col: r.x / 16 + 8, row: r.y / 16 + 14 }], 900000)) throw new Error(`could not reach guardian ${kind}`);
     const [n, hurts] = [this.run.length, this.hurts];
     const how = this.fight((t) => t.foes.filter((f) => f.kind === kind), (t) => (kind === 3 ? t.freed : t.warm), { human: true, plans: 36 });
     this.log(`guardian ${kind}, try ${k + 1}: ${how} in ${((this.run.length - n) / 60).toFixed(0)} s with ${this.hurts - hurts} knocks`);
@@ -438,7 +443,7 @@ export class Pilot {
     if (!this.visited) throw new Error('Lokero did not answer');
     this.play(0, 3);
     const got = [];
-    this.K.SHELF.forEach((it, i) => { if (!(this.s.abilities & it.bit) && this.e.buy(i)) got.push(it.name); });
+    this.K.SHELF.forEach((it, i) => { if (!(this.s.abilities & it.bit) && this.e.buy(i)) { got.push(it.name); this.buys.push([this.run.length, i]); } });
     this.play(0, 10);
     this.log(`bought ${got.join(', ') || 'nothing'}, ${this.s.nuts} nuts left`);
   }
@@ -473,9 +478,9 @@ export class Pilot {
 // The engine works out most abilities from what has been taken, so `has(7)` stands for the claws,
 // the dash and the flare. A save: version, abilities, taken, station, seen, frames, deaths, flags, earned, nuts, lamps, seeds, beds, round.
 // How a person might fare: slow to react, and unable to see what comes. Tells the health left.
-const trial = (kind, abilities, sturdy) => ({
+const trial = (kind, abilities, sturdy, earned = 0) => ({
   human: true,
-  save: (at, has) => [2, 0, has(abilities), kind === 3 ? at(8) : at(10, 120), 0, 0, 0, (sturdy ? 1 : 0) | (kind === 3 ? 24 : 0), 0, 0, 0x7ffffff, 0, 0, 0, 0],
+  save: (at, has) => [2, 0, has(abilities), kind === 3 ? at(8) : at(10, 120), 0, 0, 0, (sturdy ? 1 : 0) | (kind === 3 ? 24 : 0), earned, 0, 0x7ffffff, 0, 0, 0, 0],
   run(p) {
     const r = p.K.RECTS[kind === 3 ? 9 : 11];
     const tries = [];
@@ -497,7 +502,9 @@ const trial = (kind, abilities, sturdy) => ({
 const STAGES = {
   warden: trial(3, 7, false),
   wardenGentle: trial(3, 7, true),
+  wardenStickers: trial(3, 7, false, 64512),
   stoker: trial(6, 3, false),
+  stokerStickers: trial(6, 3, false, 64512),
   stokerGentle: trial(6, 3, true),
   // Everything, in one go, from a new game to the ending: every lamp, page, sticker and seed.
   whole: {
@@ -524,6 +531,9 @@ const STAGES = {
       p.gather(all(10));
       p.shop();
       p.garden();
+      this.last(p);
+    },
+    last(p) {
       p.allLamps([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]);
       p.boss(3, true);
       p.allLamps([9]);
@@ -562,7 +572,7 @@ const STAGES = {
 };
 
 async function main() {
-  const [file = 'out/run.json', kind = 'story', seedText = '7'] = process.argv.slice(2);
+  const [file = 'out/run.json', kind = 'story', seedText = '7', on] = process.argv.slice(2);
   const { K, e } = await engine();
   const seed = +seedText;
   const stage = STAGES[kind];
@@ -579,9 +589,17 @@ async function main() {
   }
   const index = (letters) => e.finds.map((_, i) => i).filter((i) => letters.includes(e.finds[i].what));
   let sorry = null;
-  try { stage.run(p, { index }); } catch (err) { sorry = err; }
+  try {
+    if (on) {
+      const was = JSON.parse(readFileSync(file, 'utf8'));
+      p.buys = was.buys;
+      was.run.forEach((bits, i) => { for (const [at, what] of was.buys) if (at === i) e.buy(what); p.play(bits); });
+      p.log('going on from here');
+      stage.last(p);
+    } else stage.run(p, { index });
+  } catch (err) { sorry = err; }
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify({ seed, save, stage: kind, run: p.run }));
+  writeFileSync(file, JSON.stringify({ seed, save, stage: kind, run: p.run, buys: p.buys }));
   p.log(sorry ? `FAILED ${kind} at ${p.s.x / 16 | 0},${p.s.y / 16 | 0}: ${sorry.message}` : `done: ${kind}, ${p.hurts} knocks taken`);
   process.exit(sorry ? 1 : 0);
 }

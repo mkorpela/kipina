@@ -32,6 +32,7 @@ K.App = class {
     this.speaker = new K.Speaker(this);
     this.backstage = new K.Backstage(this);
     this.bosses = K.memory.get('bosses') || 0;   // one bit for each guardian met
+    this.told = K.memory.get('told');            // how many log pages the last ending had, or null
     Object.assign(K.options, K.memory.get('options') || {});
     K.setKeys();
     this.input.menuMode = () => !!this.screen;
@@ -68,7 +69,7 @@ K.App = class {
 
   step() {
     const bits = this.input.bits();
-    this.engine.tick(bits);
+    try { this.engine.tick(bits); } catch (e) { this.slipped(e); return; }
     this.was = this.now;
     this.now = this.engine.read();
     const s = this.now;
@@ -91,6 +92,14 @@ K.App = class {
       $('b-dash').hidden = !(s.abilities & 2);
       $('b-spark').classList.toggle('ready', !!s.near && (s.near !== 108 || s.charge >= (s.abilities & 128 ? 2 : 3)));
     }
+  }
+
+  // The rules should never stop. If they do, go on from the last save instead of freezing.
+  slipped(e) {
+    console.error('the rules stopped', e);
+    this.engine.game = 0n; // half a step was done, so this game is left alone
+    if (!this.goOn(this.saved)) { this.playing = false; this.title(); return; }
+    this.note(K.SLIPPED, 480);
   }
 
   soon(wait, run) { this.later.push({ wait, run }); }
@@ -379,7 +388,8 @@ K.App = class {
         break;
       case E.DAWN:
         this.keep();
-        if (e.value) fx.say(pick(K.WARDEN.visit), 'warden', 230); else this.soon(12, () => this.ending(s));
+        // A visit, unless the ending was never seen to its end or the whole log has been found since.
+        if (e.value && this.told !== null && !this.owed(s)) fx.say(pick(K.WARDEN.visit), 'warden', 230); else this.soon(12, () => this.ending(s));
         break;
     }
   }
@@ -388,7 +398,7 @@ K.App = class {
   overheard(room, s) {
     const say = (id) => this.speaker.say(id);
     if (s.done) { say('morning'); if (room === 3) say('water'); return; }
-    if (room === 13 && s.abilities & 4 && !s.freed && !this.hatchTold) { this.hatchTold = true; this.soon(40, () => this.note(K.goal(this.now), 480)); }
+    if (room === 13 && s.abilities & 4 && !s.freed && !this.hatchTold) { this.hatchTold = true; this.soon(40, () => this.note(this.goal(this.now), 480)); }
     if (room === 13) this.soon(150, () => say('knock'));
     if (room === 2 && s.abilities & 4) say('dent');
     if (room === 10 && s.warm) return;
@@ -456,7 +466,7 @@ K.App = class {
         this.close();
         if (f.what > 3) return;
         // Where to go with it, and what the ship thinks of that.
-        this.note(K.goal(this.now), 460);
+        this.note(this.goal(this.now), 460);
         this.speaker.say({ 1: 'climb', 2: 'post', 3: 'singing' }[f.what]);
       }));
     }
@@ -584,6 +594,8 @@ K.App = class {
     this.hatchTold = false;
     this.bosses = 0;
     K.memory.set('bosses', 0);
+    this.told = null;
+    K.memory.set('told', null);
     this.begin();
   }
 
@@ -605,12 +617,15 @@ K.App = class {
     this.painter.newHall();
     this.painter.hadNuts = false;
     this.speaker.clear();
+    $('tip').classList.remove('show');
+    this.tipUntil = 0;
     this.close();
     this.keep();
     this.lastIn = { [this.now.room]: this.now.frames };
     this.caption(this.now.room);
     this.music(this.now);
     this.painter.frame(this.now, this.now, 1);
+    if (document.hidden) this.open('pause');
   }
 
   quit() {
@@ -646,7 +661,7 @@ K.App = class {
   whenDrawn(run) {
     if (this.art.whole) { run(); return; }
     $('loading').hidden = false;
-    this.art.rest.then(() => { $('loading').hidden = true; run(); });
+    this.art.rest.then(() => { $('loading').hidden = true; run(); }, () => failed(K.NO_PICTURES));
   }
 
   made() {
@@ -666,8 +681,7 @@ K.App = class {
   }
 
   title() {
-    $('mute').textContent = K.options.mute ? 'Sound off' : 'Sound on';
-    $('mute').setAttribute('aria-pressed', K.options.mute);
+    $('mute').textContent = K.options.mute ? 'Turn sound on' : 'Turn sound off';
     $('full').hidden = !document.fullscreenEnabled || !matchMedia('(pointer: coarse)').matches;
     $('go-on').hidden = !this.savedGame();
     $('go-on').classList.toggle('first', !$('go-on').hidden);
@@ -734,7 +748,14 @@ K.App = class {
     this.tell(panels, () => this.theEnd(s, pages));
   }
 
+  // The last letter is still to be read: the log is whole now, and was not at the last ending.
+  owed(s) { return !!s.done && this.told !== null && this.told < 8 && this.pages(s) === 8; }
+
+  goal(s) { return this.owed(s) ? K.GOAL_LOG : K.goal(s); }
+
   theEnd(s, pages) {
+    this.told = pages;
+    K.memory.set('told', pages);
     const secs = Math.floor(s.frames / 60);
     const two = (n) => String(n).padStart(2, '0');
     const time = secs >= 3600 ? `${Math.floor(secs / 3600)}:${two(Math.floor(secs / 60) % 60)}:${two(secs % 60)}` : `${Math.floor(secs / 60)}:${two(secs % 60)}`;
@@ -762,7 +783,7 @@ K.App = class {
     // At a charging station the tube post goes to every other one that has been used.
     const posts = s.bright && s.resting && s.grounded && !s.fighting ? this.engine.stations.map((_, i) => i).filter((i) => s.stops & (1 << i) && i !== s.pod) : [];
     this.painter.mapPick = undefined;
-    this.painter.mapGoal = K.goalAt(s, this.engine);
+    this.painter.mapGoal = this.owed(s) ? [111, 14] : K.goalAt(s, this.engine);
     const box0 = $('tubes');
     box0.innerHTML = '';
     box0.hidden = !posts.length;
@@ -784,10 +805,10 @@ K.App = class {
     c.height = Math.max(1, Math.round(box.height * d));
     this.painter.drawMap(c, s);
     $('map-goal').textContent = '';
-    $('map-goal').append(...this.rich(K.goal(s)));
+    $('map-goal').append(...this.rich(this.goal(s)));
     const lamps = this.engine.lamps.filter((_, i) => s.lamps & (1 << i)).length;
     const gift = s.bright < 3 ? ` At ${(s.bright + 1) * 9} the ship gives something back.` : '';
-    $('map-count').textContent = `Lamps lit ${lamps} of ${this.engine.lamps.length}.${gift} Log pages ${this.pages(s)} of 8. A star marks something left behind.`;
+    $('map-count').textContent = `Lamps lit ${lamps} of ${this.engine.lamps.length}.${gift} Log pages ${this.pages(s)} of 8. ${this.painter.mapGoal ? 'The ring marks where to go next, a star something left behind.' : 'A star marks something left behind.'}`;
   }
 
   // What to call a charging station: its room, and which one if there are two.
@@ -1038,7 +1059,7 @@ K.App = class {
 
   // Go to the nearest control in a direction.
   moveFocus(word) {
-    const all = [...$(this.screen).querySelectorAll('button, input, a')].filter((e) => !e.disabled && e.offsetParent !== null);
+    const all = [...$(this.screen).querySelectorAll('button, input, a, [tabindex]')].filter((e) => !e.disabled && e.offsetParent !== null);
     if (!all.length) return;
     const at = all.includes(document.activeElement) ? document.activeElement : null;
     if (!at) { all[0].focus(); return; }
@@ -1085,8 +1106,8 @@ K.App = class {
     on('t-pause', () => this.menu('pause'));
     on('t-map', () => this.menu('map'));
     const option = (id, read) => $(id).addEventListener('input', () => { read($(id)); K.memory.set('options', K.options); this.sound.level(); });
-    option('o-music', (e) => { K.options.music = e.value / 100; });
-    option('o-effects', (e) => { K.options.effects = e.value / 100; this.sound.fxPlay('move'); });
+    option('o-music', (e) => { K.options.music = e.value / 100; K.options.mute = false; });
+    option('o-effects', (e) => { K.options.effects = e.value / 100; K.options.mute = false; this.sound.level(); this.sound.fxPlay('move'); });
     option('o-shake', (e) => { K.options.shake = e.checked ? 1 : 0; });
     option('o-xray', (e) => { K.options.xray = e.checked; });
     option('o-clock', (e) => { K.options.clock = e.checked; });
@@ -1133,6 +1154,12 @@ K.App = class {
   }
 };
 
+function failed(why) {
+  $('loading').hidden = false;
+  $('loading').classList.add('failed');
+  $('loading').querySelector('p').textContent = why;
+}
+
 // ── Start ──────────────────────────────────────────────────────────────────
 
 {
@@ -1149,7 +1176,14 @@ K.App = class {
         document.fonts?.load('20px "Comic Neue"').catch(() => {}),
       ]);
       K.app = new K.App(engine, art);
-      art.rest = art.load(names, (t) => { bar.style.width = `${t * 100}%`; }).then(() => { K.app.painter.dress(); art.whole = true; });
+      // A new game opens with these two.
+      if (!K.app.savedGame()) for (const p of K.INTRO.slice(0, 2)) if (p.art) art.get(p.art);
+      art.rest = art.load(names, (t) => { bar.style.width = `${t * 100}%`; }).then((all) => {
+        if (all.includes(null)) throw new Error('some pictures did not come');
+        K.app.painter.dress();
+        art.whole = true;
+      });
+      art.rest.catch((e) => console.error(e));
       if (kept?.save) K.app.saved = kept.save;
       // Where the game runs as a Claude artifact, this keeps the game going when the page is replaced.
       window.claude?.hot?.snapshot(() => ({ save: K.app.playing ? K.app.engine.save() : K.app.saved || null }));
@@ -1157,9 +1191,7 @@ K.App = class {
       K.app.title();
     } catch (e) {
       console.error(e);
-      $('loading').hidden = false;
-      $('loading').classList.add('failed');
-      $('loading').querySelector('p').textContent = 'The game could not start in this browser. It needs WebAssembly, which every browser from the last few years has.';
+      failed(K.NO_START);
     }
   };
   if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

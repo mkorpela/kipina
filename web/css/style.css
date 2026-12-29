@@ -303,3 +303,5 @@ input[type=checkbox] { width: 26px; height: 26px; margin: 0; accent-color: var(-
 #backstage a { color: #a8401a; font-weight: 700; }
 #backstage dl { gap: 4px 18px; }
 @media (max-height: 460px) { #backstage .sheet { gap: 10px; } #hunt-view { width: auto; max-width: 100%; height: 62vh; } }
+#backstage h3:focus { outline: none; }
+#backstage dt, #backstage dd { align-self: start; }

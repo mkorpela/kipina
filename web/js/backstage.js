@@ -71,7 +71,7 @@ K.Backstage = class {
       let s;
       g.globalCompositeOperation = 'source-over';
       do {
-        s = search.on(1200);
+        try { s = search.on(1200); } catch (e) { console.error(e); this.words.textContent = K.BACKSTAGE.full; return; }
         // The colour drifts from ember to northern lights as the search spreads.
         g.fillStyle = `hsl(${18 + Math.sqrt(s.tried) / 4}, 88%, 58%)`;
         for (const p of s.places) {

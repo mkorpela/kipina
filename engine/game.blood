@@ -91,6 +91,8 @@ pub const ECHO_FRAMES: u64 = 300
 const STACK_NUTS: u32 = 25
 /// What a calmed guardian gives, in brass nuts.
 const GUARDIAN_NUTS: u32 = 30
+/// How long a guardian shakes off sparks after a blow, so that no mix of stickers ends a fight at once.
+const GUARDIAN_HURT: u8 = 24
 
 /// The shelf at the post office: a price in brass nuts and the ability it gives.
 pub const SHELF: [(u32, u32); 4] = [(20, CHART), (40, FAST), (50, THRIFTY), (70, SPARE)]
@@ -539,6 +541,11 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
     let (fw, fh) = f.size()
     let guardian = f.kind == WARDEN || f.kind == STOKER
     f.swing = swing
+    // A guardian shakes off a spark that comes right after another blow.
+    if guardian && spark && f.hurt > 0 {
+        g.foes[i] = f
+        return
+    }
     let at_x = f.x + fw * 0.5
     let at_y = f.y + fh * 0.5
     let (px, _) = g.middle()
@@ -564,7 +571,7 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
     }
     let before = f.hp
     f.hp -= std.num.min(if guardian { 1 } else { damage }, f.hp)
-    f.hurt = 12
+    f.hurt = if guardian { GUARDIAN_HURT } else { 12 }
     f.flinch(g.world, if px < at_x { 1.0 } else { -1.0 })
     if f.kind == WISP {
         f.vx = if g.aim == AHEAD { g.body.face * 2.6 } else { 0.0 }
@@ -588,7 +595,8 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
             g.world.shut = false
             g.nuts += GUARDIAN_NUTS
             g.freeze = 40
-            g.shots.clear()
+            // The blow may come from a spark, in the middle of going through the shots, so they only go out here.
+            for n in 0..g.shots.len() { g.shots[n].life = 0 }
             g.events.push(Event { what: FREED, x: at_x, y: at_y, value: f.kind.to_u32() })
         } else {
             g.freeze = 6
@@ -851,7 +859,7 @@ priv fn Game.settle_contact(mut g: Game) {
     }
     for i in 0..g.shots.len() {
         let s = g.shots[i]
-        if s.mine { continue }
+        if s.mine || s.life == 0 { continue }
         if overlap(x, y, BODY_W - 2.0, BODY_H - 3.0, s.x + 1.0, s.y + 1.0, SHOT_SIZE - 2.0, SHOT_SIZE + 2.0) {
             if !s.wave { g.shots[i].life = 0 }
             g.take_hit(s.x - s.vx * 4.0)

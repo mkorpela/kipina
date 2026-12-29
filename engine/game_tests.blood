@@ -781,7 +781,7 @@ test "any sticker makes a swipe throw sparks, and they add up" {
     assert hits_from_afar(COPY | FAN | BIG | SEEKING) == 2
 }
 
-test "big sparks hit machines twice as hard, but guardians only once" {
+test "big sparks hit machines twice as hard, but guardians only once at a time" {
     let g = fresh()
     g.put(38, 65)
     g.only('t', 43, 65)
@@ -798,9 +798,69 @@ test "big sparks hit machines twice as hard, but guardians only once" {
     g.foes[i].state = STUNNED
     g.foes[i].clock = 0
     g.mercy = 60
+    // The second spark, from the carbon copy, comes too soon after the first.
     let _ = g.hold(STRIKE, 1, STRUCK)
     let _ = g.hold(0, 40, STRUCK)
-    assert g.foes[i].hp == before - 2
+    assert g.foes[i].hp == before - 1
+}
+
+test "a thrown spark can land the last blow on a guardian" {
+    for which in 0..2 {
+        let g = if which == 0 { enter_arena() } else { enter_furnace() }
+        g.abilities |= STICKERS
+        let _ = g.hold(RIGHT, 60, FIGHT)
+        let i = if which == 0 { warden_of(g) } else { stoker_of(g) }
+        g.foes[i].hp = 1
+        g.foes[i].state = STUNNED
+        g.foes[i].clock = 0
+        g.body.face = 1.0
+        g.foes[i].x = g.body.x + 80.0
+        g.mercy = 200
+        assert g.hold(STRIKE, 1, FREED) + g.hold(0, 60, FREED) == 1
+        assert !g.fighting && g.foes[i].state == KNEEL
+    }
+}
+
+test "random buttons with everything found never stop the rules" {
+    let dice: u64 = 99
+    for n in 0..90 {
+        let g = match n % 3 { 0 => enter_arena(), 1 => enter_furnace(), _ => fresh() }
+        g.abilities = CLAWS | PHASE | FLARE | EARNED
+        g.charge = 9
+        if n % 3 == 2 {
+            let at = g.pods[n / 3 % g.pods.len()]
+            g.put(at.col, at.row)
+        } else {
+            let _ = g.hold(RIGHT, 60, FIGHT)
+            let i = if n % 3 == 0 { warden_of(g) } else { stoker_of(g) }
+            g.foes[i].hp = 1 + (n % 5).to_u8()
+        }
+        let input: u32 = 0
+        for step in 0..1500 {
+            if step % 6 == 0 { input = random(mut dice) & random(mut dice) & 0xff }
+            g.tick(input)
+        }
+        assert g.hp <= g.max_hp()
+    }
+}
+
+test "a dark lamp right beside the calm Warden can still be lit" {
+    let g = enter_arena()
+    free_the_warden(mut g)
+    let _ = g.hold(0, 200, DAWN)
+    let i = warden_of(g)
+    let lamp = Mark { what: 0, col: 0, row: 0 }
+    for m in g.world.marks { if m.what == 'l' && room_at(m.col.to_f32() * TILE, m.row.to_f32() * TILE) == ARENA_ROOM { lamp = m } }
+    assert lamp.what == 'l'
+    g.lamps = 0
+    g.charge = 9
+    g.foes[i].x = lamp.col.to_f32() * TILE - 12.0
+    g.body.x = lamp.col.to_f32() * TILE + 3.0
+    let (first, _, _) = g.in_reach()
+    assert first == 'l'
+    assert g.hold(SPARK, 1, LIT) == 1 && !g.done
+    let (then, _, _) = g.in_reach()
+    assert then == 'W'
 }
 
 test "with Return to Sender, an orb goes back to its sentry" {

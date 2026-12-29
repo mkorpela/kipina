@@ -15,7 +15,8 @@ JavaScript with no libraries.
 
 Open `web/index.html` in a browser. There is nothing to install or build, and it works straight from
 the disk. To put it online, serve the `web` folder from any static
-host; for GitHub Pages, start the workflow "Publish the game" by hand.
+host; for GitHub Pages, start the workflow "Publish the game" by hand. Some sites only show the preview
+picture of a link if `og:image` in `web/index.html` is a full address, so put yours there.
 
 | | Keyboard | Xbox | PlayStation | Nintendo | Touch |
 |---|---|---|---|---|---|
@@ -27,7 +28,8 @@ host; for GitHub Pages, start the workflow "Publish the game" by hand.
 | Map | M | View | Create | Minus | Map |
 | Pause | Esc | Menu | Options | Plus | Pause |
 
-Every key can be changed under Controls. Running charges the fox's tail with static, and a spark from it lights lamps. Lit lamps mend you.
+Every key can be changed under Controls. The first room teaches the basics by having you do them.
+Running charges the fox's tail with static, and a spark from it lights lamps. Lit lamps mend you.
 Charging stations save the game. **Brave** is the intended difficulty; **Gentle** gives more health and
 slower dangers. The options have music, effects, screen shake, vibration and a clock for the hurried.
 
@@ -44,8 +46,22 @@ The game saves in the browser's own storage. It sends nothing anywhere.
 
 The engine knows nothing about pictures. The page asks it for one step sixty times a second, and reads
 back a flat sheet of numbers and a list of events. Because a step depends only on the state and the
-buttons, the same code can be searched: `engine/route_tests.blood` checks that each new move
-opens the rooms it should and no others, and searches for spots where a player could get stuck.
+buttons, the same code can be searched. `engine/search.blood` tries every way of walking, jumping and
+dashing from a place, and `engine/route_tests.blood` uses it to check which rooms each new move opens
+and to look for places with no way back. It looks at movement only, with the shutters open, and does
+not try bouncing off machines.
+
+To see the search run, choose **How it was made** on the title screen: it looks for a way through the
+ship in your browser, live, and then walks it. The same page can turn on an X-ray view that shows the
+boxes and numbers the rules work with.
+
+### What was checked, and what was not
+
+- A player made of code finds its own way through the real game, solves the puzzles, lights the lamps,
+  shops, gardens, beats both guardians and reaches the ending. In the two big fights it reacts
+  slowly, like a person, and does not know what the guardian will do next.
+- Phones, a tablet and three kinds of controller are simulated in a browser. No real ones were used.
+- No person has played this version from start to end yet.
 
 ### Build and test
 
@@ -63,9 +79,14 @@ The page checks need Node and Playwright with a Chromium browser:
 ```sh
 sh tools/play/all.sh                              # the coded player goes through every part of the game
 node tools/play/replay.mjs out/runs/story.json    # and its run is shown on the real page
+node tools/play/opening.mjs                       # pictures of each lesson in the first rooms
 node tools/play/tour.mjs                          # pictures of every room and screen
+node tools/play/hunt.mjs                          # how fast the search is
+node tools/play/trailer.mjs                       # a trailer from recorded runs, needs ffmpeg
+node tools/play/preview.mjs                       # the picture shown when the link is shared
 node tools/play/devices.mjs                       # phones, tablets, three controllers, saving
 node tools/play/music.mjs                         # which track plays where, looping, the first touch
+node tools/play/corners.mjs                       # endings seen twice, lost pictures and other corners
 node tools/play/monkey.mjs                        # random buttons from many saves
 ```
 

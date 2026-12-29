@@ -1,0 +1,11 @@
+[
+  { "open": true, "steps": 200, "lines": ["A small fox. A dark ship.", "A very late letter."] },
+  { "run": "story", "from": 535, "steps": 205, "signs": true, "words": [[20, "The lights are out. You carry a spark."]] },
+  { "run": "story", "from": 2490, "steps": 190, "words": [[15, "Find new moves. Reach new rooms."]] },
+  { "run": "echoes", "from": 770, "steps": 175, "words": [[15, "Work with your own echo."]] },
+  { "run": "hall", "from": 3560, "steps": 220, "words": [[15, "Collect stickers. Stack their tricks."]] },
+  { "run": "chase", "from": 330, "steps": 195, "words": [[12, "Run."]] },
+  { "run": "story", "from": 3960, "steps": 330, "fight": true, "xray": 165, "words": [[12, "Meet the staff."], [165, "The rules are written in Blood."]] },
+  { "hunt": 1, "steps": 330, "pace": 5000, "words": [[20, "They look for their own way through the ship."]] },
+  { "close": true, "steps": 260, "lines": ["Built in one night by an AI agent, with a person choosing the way.", "Played here by its own test program.", "Runs in your browser."] }
+]

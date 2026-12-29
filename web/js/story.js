@@ -188,6 +188,7 @@ K.goal = (s) => {
   if (s.abilities & 1) return 'Metal walls can be climbed now. The far end of the Coolant Works goes up a long way.';
   return 'Find whoever is still awake. The Greenhouse is overgrown, but something in there still hums.';
 };
+K.GOAL_LOG = 'The log is whole again. Take it to the Warden on the bridge. There is one letter left to write.';
 // The same as a place, in map tiles.
 K.goalAt = (s, engine) => {
   const find = (what) => { const f = engine.finds.find((m) => m.what === what); return [f.col, f.row]; };
@@ -225,6 +226,9 @@ K.TIPS = [
   { id: 'drop', room: 2, from: [60, 40], to: [90, 50], text: 'Hold down and press {jump} to drop through a ledge.' },
   { id: 'bounce', room: 3, from: [30, 40], to: [48, 50], text: 'In the air, hold down and press {strike} to bounce off machines.' },
 ];
+K.SLIPPED = 'Something in the ship slipped. You are back at your last save.';
+K.NO_START = 'The game could not start in this browser. It needs WebAssembly, which every browser from the last few years has.';
+K.NO_PICTURES = 'Some of the pictures did not arrive. Check the connection and load the page again.';
 K.TIP_MEND = 'Stand by a lit lamp to mend.';
 K.TIP_FIZZ = 'Not enough static yet. Run about to charge your tail.';
 
@@ -235,8 +239,17 @@ K.HUNTS = [
 ];
 K.BACKSTAGE = {
   played: 'A test player made of code. It looks for its own way through the real game, solves the puzzle rooms, shops, gardens, lights every lamp and beats both guardians, up to the ending. In the two big fights it reacts slowly and cannot see what comes. No person has played this version from start to end yet, so whether it is fair, and fun, is for you to say.',
-  wrong: 'Early on, a saved game with every lamp lit crashed the page, and an automatic check now guards against it. The first fire tail looked bad enough that a person asked for a fox tail instead. A review found touch buttons that vanished and music that stayed silent on phones. Phones and controllers have only been tested in a simulated browser.',
-  list: [],
+  wrong: 'Late in the night the test player, wearing every sticker, landed the last blow on a guardian and the rules stopped dead. Blood named the exact line, and a test now guards it. The first fire tail looked bad enough that a person asked for a fox tail instead. A review found touch buttons that vanished and music that stayed silent on phones. Phones and controllers have only been tested in a simulated browser.',
+  list: [
+    ['Rules', '3,100 lines of Blood and a map drawn in 670 lines of text. Together they are a 99 KB WebAssembly file.'],
+    ['Tests', '71. The largest search in them goes through 14 million situations.'],
+    ['Page', '5,200 lines of plain JavaScript, with no libraries.'],
+    ['Pictures', '94 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
+    ['Music', '33 pieces ordered from lyria-4. 19 are in the game.'],
+    ['Sound effects', 'No recordings. Each one is a few lines of code.'],
+    ['Price', 'About 44 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],
+  ],
+  full: 'This device has no room for a search that large.',
   start: 'Press a button to watch the rules of the game look for a way through the ship. This shows the whole map.',
   busy: '{n} situations tried so far',
   found: 'Found a way after trying {n} situations in {t} seconds, in your browser. Playing it takes {w} seconds.',

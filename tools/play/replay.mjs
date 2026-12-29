@@ -1,5 +1,5 @@
 // Plays a run from pilot.mjs on the real page, much faster than life, clicking through every story
-// screen on the way. Proves that the page can be played from the title to the ending.
+// screen on the way. Checks that the page follows the rules through every screen on the way.
 //   node tools/play/replay.mjs [out/run.json] [folder for pictures] [seconds of play between pictures]
 import { mkdirSync, readFileSync } from 'node:fs';
 import { open } from './browser.mjs';

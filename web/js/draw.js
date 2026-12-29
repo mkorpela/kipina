@@ -6,17 +6,24 @@ K.Art = class {
 
   load(names, progress = () => {}) {
     let done = 0;
-    return Promise.all(names.map((name) => this.get(name).then(() => progress(++done / names.length))));
+    return Promise.all(names.map((name) => this.get(name).then((im) => { progress(++done / names.length); return im; })));
   }
 
   // One image by name. Story art is fetched only when it is about to be shown.
   get(name) {
     this.waiting ??= {};
     this.waiting[name] ??= new Promise((ok) => {
-      const im = new Image();
-      im.onload = () => { this.images[name] = im; ok(im); };
-      im.onerror = () => { console.error('missing picture', name); ok(null); };
-      im.src = `art/${name}.webp`;
+      const ask = (tries) => {
+        const im = new Image();
+        im.onload = () => { this.images[name] = im; ok(im); };
+        im.onerror = () => {
+          if (tries) { setTimeout(ask, 1200, tries - 1); return; }
+          console.error('missing picture', name);
+          ok(null);
+        };
+        im.src = `art/${name}.webp`;
+      };
+      ask(3);
     });
     return this.waiting[name];
   }
@@ -597,7 +604,7 @@ K.Art = class {
         const o = { tall, wide, turn };
         K.sprite(g, sprites, name, x, y, kind.scale, f.face, ax, ay, o);
         if (f.kind === 3) this.wardenLight(f, name, x, y, kind, ax, ay, tall);
-        if (f.hurt > 8) K.sprite(g, this.white, name, x, y, kind.scale, f.face, ax, ay, { ...o, alpha: 0.75 });
+        if (f.hurt > (f.kind === 3 || f.kind === 6 ? 20 : 8)) K.sprite(g, this.white, name, x, y, kind.scale, f.face, ax, ay, { ...o, alpha: 0.75 });
         if ((f.kind === 0 || f.kind === 2) && f.state === 1) this.alarm(x, fy - 10, f.clock);
         if ((f.kind === 5 || f.kind === 7 || f.kind === 8) && f.state === 1) this.alarm(x, fy + (f.kind === 8 ? 26 : -10), f.clock);
         if (f.kind === 7 && f.state === 3) this.dizzy(x, fy - 7);
@@ -1081,7 +1088,7 @@ K.Art = class {
           for (let row = r.y / 16; row < (r.y + r.h) / 16; row++) {
             for (let c = r.x / 16; c < (r.x + r.w) / 16; c++) {
               const t = this.engine.tile(c, row);
-              const color = { 0: null, 3: '#d9c39a', 4: '#ff7d8f', 5: '#6ff0ff', 6: null, 7: 'rgba(255,214,170,.35)', 8: s.warm ? null : '#c4602f', 9: null, 10: null, 11: '#35c2b4', 12: '#ee6b9b', 13: null, 14: '#f3b73c', 15: '#c9d1d6' }[t];
+              const color = { 0: null, 3: '#d9c39a', 4: '#ff7d8f', 5: '#6ff0ff', 6: null, 7: 'rgba(255,214,170,.35)', 8: s.warm ? null : '#c4602f', 9: null, 10: null, 11: '#35c2b4', 12: '#ee6b9b', 13: null, 14: '#f3b73c', 15: '#c9d1d6', 16: s.power ? null : '#d99a2b' }[t];
               if (color === null) continue;
               g.fillStyle = color || 'rgba(10,12,24,.86)';
               g.fillRect(c * 16, row * 16, 16.6, t === 3 ? 6 : 16.6);

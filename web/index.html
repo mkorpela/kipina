@@ -61,7 +61,7 @@
       <button id="title-made">How it was made</button>
     </nav>
   </div>
-  <div id="title-corner"><button id="mute" aria-pressed="false">Sound on</button><button id="full" hidden>Full screen</button></div>
+  <div id="title-corner"><button id="mute">Turn sound off</button><button id="full" hidden>Full screen</button></div>
 </section>
 
 <section class="screen paper" id="backstage" hidden>
@@ -71,16 +71,16 @@
     <canvas id="hunt-view" aria-label="The ship, with every place the search has reached"></canvas>
     <p id="hunt-words" class="goal" role="status"></p>
     <div id="hunts"></div>
-    <h3>What you just watched</h3>
+    <h3 tabindex="-1">What you just watched</h3>
     <p>The rules are written in <a href="https://github.com/anomalyco/blood" target="_blank" rel="noopener">Blood</a> and run here as WebAssembly. A step depends only on the state and the buttons, so the same code that moves the fox can also be searched. After every change to a room, tests run this search to see which rooms each move opens, and whether a player can get stuck.</p>
-    <h3>Who played it</h3>
+    <h3 tabindex="-1">Who played it</h3>
     <p id="made-played"></p>
-    <h3>What is inside</h3>
+    <h3 tabindex="-1">What is inside</h3>
     <dl id="made-list"></dl>
-    <h3>What went wrong</h3>
+    <h3 tabindex="-1">What went wrong</h3>
     <p id="made-wrong"></p>
     <label class="tick"><input id="o-xray" type="checkbox">Play with the X-ray on: see the boxes and numbers the rules see</label>
-    <button class="back first">Back</button>
+    <button class="back">Back</button>
   </div>
 </section>
 

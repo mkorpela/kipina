@@ -19,7 +19,6 @@ const LAMP_Y: f32 = 36.0
 /// or 0 when there is nothing.
 pub fn Game.in_reach(g: Game) -> (u8, u64, Mark) {
     if g.parcel_in_reach() is .Some(i) { return (PARCEL, i, parcel_mark(i)) }
-    if g.warden_in_reach() is .Some(m) { return ('W', 0, m) }
     let (x, y) = g.middle()
     let best: (u8, u64, Mark) = (0, 0, Mark { what: 0, col: 0, row: 0 })
     let lamp: u64 = 0
@@ -39,6 +38,8 @@ pub fn Game.in_reach(g: Game) -> (u8, u64, Mark) {
         let (mx, my) = m.middle()
         if distance(x - mx) < (if m.what == 'N' { 40.0 } else { 17.0 }) && distance(y - my) < 26.0 { best = (m.what, nth, m) }
     }
+    // A dark lamp beside the Warden comes first, or it could not be lit at all.
+    if best.0 == 0 { if g.warden_in_reach() is .Some(m) { return ('W', 0, m) } }
     best
 }
 

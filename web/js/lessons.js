@@ -62,7 +62,7 @@ K.Lessons = class {
       const lamp = engine.lamps.find((m) => m.col > 30 && m.col < 60 && m.row > 51 && m.row < 68);
       return { id: s.charge < cost ? 'run' : 'spark', ...lampOf(lamp) };
     }
-    if (s.room === 0 && !this.knows('rest') && !s.seenOther) {
+    if (s.room === 0 && !this.knows('rest') && !s.stops) {
       const p = engine.stations.find((m) => m.col > 30 && m.col < 60 && m.row > 51 && m.row < 68);
       return { id: 'rest', x: p.col * 16 + 8, y: p.row * 16 - 40 };
     }
