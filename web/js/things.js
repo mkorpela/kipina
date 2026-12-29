@@ -51,6 +51,7 @@
     newHall() {
       this.engine.hall();
       this.rooms.delete(16);
+      if (this.brewing?.i === 16) this.brewing = null;
       this.drafts = blocks(this.engine, T.DRAFT);
     },
 

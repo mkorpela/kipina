@@ -535,6 +535,8 @@ K.App = class {
     this.later = [];
     this.painter.fx.clear();
     this.painter.idle = 0;
+    this.painter.ink = [];
+    this.painter.lights = [];
     this.painter.newHall();
     this.painter.hadNuts = false;
     this.close();

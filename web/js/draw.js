@@ -33,6 +33,8 @@ K.Art = class {
       this.g = canvas.getContext('2d', { alpha: false });
       this.engine = engine;
       this.art = art;
+      this.ink = [];      // stamp marks on the floor
+      this.lights = [];   // where the northern-lights tail has been
       this.rooms = new Map();
       this.fx = new K.Effects();
       this.tail = K.newTail();
@@ -132,8 +134,7 @@ K.Art = class {
 
     // The marks of the great stamp, and the northern lights that follow a tail once every lamp is lit.
     stepInk(s) {
-      this.ink = (this.ink || []).filter((m) => ++m.age < 520);
-      this.lights = this.lights || [];
+      this.ink = this.ink.filter((m) => ++m.age < 520);
       if (s.bright < 3) return;
       this.lights.push([s.x + 5 - s.face * 9 - s.vx * 1.5, s.y + 6 - s.vy, this.time]);
       if (this.lights.length > 44) this.lights.shift();
@@ -145,7 +146,7 @@ K.Art = class {
 
     drawInk() {
       const g = this.g;
-      for (const m of this.ink || []) {
+      for (const m of this.ink) {
         if (!this.sees(m.x, m.y)) continue;
         g.save();
         g.translate(m.x, m.y - 20);
