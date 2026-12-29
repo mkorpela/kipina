@@ -53,6 +53,7 @@ SHEETS = {
     'night-carrier': (3, 2, 240, ['carry1X', 'carry2X', 'carryWindX', 'carryLeapX', 'carryOpenX', 'carryHuskX']),
     'night-mite': (2, 2, 130, ['mite1X', 'mite2X', 'miteHopX', 'miteTumbleX']),
     'props-10': (3, 2, 256, ['valve0', 'valve1', 'clock0', 'clock1', 'diver', 'card']),
+    'props-11': (3, 2, 230, ['crack0', 'crack1', 'airdial', 'deckchair', 'teacup', 'suitcase']),
     'meter-bulbs': (2, 1, 190, ['bulb1', 'bulb0']),
     'meter-ring': (1, 1, 170, ['ring']),
     'meter-boss': (1, 1, 330, ['gauge']),

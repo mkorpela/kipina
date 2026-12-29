@@ -33,6 +33,9 @@ const WANT = {
   'carrier night': { knocks: [1.7, 0.85, 0.36], secs: 10 },
   stoker: { won: [0.45, 0.88, 0.99], secs: 40 },
   warden: { won: [0.2, 0.7, 0.97], secs: 55 },
+  bilge: { won: [0.3, 0.7, 0.95], secs: 28 },
+  leak: { won: [0.3, 0.7, 0.95], secs: 20 },
+  shift: { won: [0.35, 0.8, 0.98], secs: 45 },
 };
 // How far each number may go: health, warning, speed, rest, span. The least warning is what a person
 // needs to see it and move, about a quarter of a second, and more by day.
@@ -53,6 +56,13 @@ const REACH = {
   'carrier night': [[4, 8], [18, 38], [1.8, 3.6], [15, 80], [18, 50]],
   stoker: [[20, 40], [22, 44], [2.8, 4.8], [24, 60], [40, 90]],
   warden: [[28, 52], [22, 44], [3.2, 5.4], [20, 56], [32, 74]],
+  // How long the water sinks after a valve, how fast it moves, how far down it starts. Any slower or
+  // deeper and nobody would see it rise.
+  bilge: [[1, 1], [60, 900], [0.08, 0.3], [8, 64], [1, 1]],
+  // How fast the air runs out for every open crack, and what each weld gives back.
+  leak: [[1, 1], [1, 1], [0.03, 0.06], [0, 30], [1, 1]],
+  // Machines at once, the first gap and the last one, and the seconds until the bell.
+  shift: [[3, 10], [90, 420], [1, 1], [30, 200], [45, 45]],
 };
 const guardian = (name) => !!WANT[name].won;
 const job = (name) => { const [who, night] = name.split(' '); return { who, night: !!night }; };
@@ -62,7 +72,7 @@ const row = (name) => { const { who, night } = job(name); return DUELS[who].kind
 const lines = readFileSync(FILE, 'utf8').split(/\r?\n/);
 const spots = lines.flatMap((l, i) => (/^ {4}Skill \{/.test(l) ? [i] : []));
 const read = (name) => lines[spots[row(name)]].match(/[\d.]+/g).map(Number);
-const tidy = (v, i) => (i === 2 ? Math.round(v * 100) / 100 : Math.round(v));
+const tidy = (v, i) => (i !== 2 ? Math.round(v) : v < 1 ? Math.round(v * 1000) / 1000 : Math.round(v * 100) / 100);
 const place = (name, x) => REACH[name].map(([a, b], i) => tidy(a + (b - a) * x[i], i));
 const inside = (name, skill) => REACH[name].map(([a, b], i) => (b === a ? 0.5 : Math.min(1, Math.max(0, (skill[i] - a) / (b - a)))));
 
@@ -121,7 +131,7 @@ if (what === 'check') {
     console.log(`${name.padEnd(14)} ${say(name, seen)}  off by ${m.toFixed(1)}`);
   }));
   // The gentle way to play is for people like the first of these, who should win more often than not.
-  for (const name of ['stoker', 'warden']) {
+  for (const name of Object.keys(WANT).filter(guardian)) {
     const seen = await fights(name, undefined, many / 2, 700000, { gentle: true });
     if (seen[0].won < 0.6) off++;
     console.log(`${name}, gentle: ${seen.map((s, i) => `${NAMES[i]} ${pc(s.won)}`).join('  ')}`);

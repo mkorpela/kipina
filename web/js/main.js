@@ -384,6 +384,97 @@ K.App = class {
       case E.DROPPED_IN: play('drop'); fx.puff(e.x, e.y, 7, 14, '#cbb9a0'); fx.ring(e.x, e.y, 22, '#ffb0d0'); break;
       case E.OFFERED: play('offer'); this.music(s); break;
       case E.CHOSE: this.chose(e.value, s); break;
+      case E.TURNED:
+        play('creak');
+        play(e.value === 3 ? 'slam' : 'click');
+        p.tending = 18;
+        p.turned = { nth: e.value, at: p.time };
+        fx.ring(e.x, e.y - 14, 30, e.value === 3 ? '#ff6a55' : '#8af0c4');
+        if (e.value === 3) {
+          fx.word('SPLOOSH!', e.x, e.y - 60, 26, '#fdfaf0', '#1f8a86');
+          fx.bump(7);
+          this.input.rumble(0.8, 0.3, 500);
+          this.note('The pipe has burst! Turn the other three valves before the water gets you.', 360);
+        } else if (s.flood) {
+          let left = 0;
+          for (let i = 0; i < 3; i++) if (!(s.valves & (1 << i))) left++;
+          fx.word(left === 1 ? 'ONE LEFT!' : 'TWO LEFT!', e.x, e.y - 50, 20, '#fdfaf0', '#1f8a86');
+          fx.bump(3);
+        }
+        this.music(s);
+        break;
+      case E.DRENCHED:
+        play('hurt');
+        play('sizzle');
+        fx.flash = 0.6;
+        fx.bump(8);
+        fx.word('ZZZAP!', e.x, e.y - 22, 26, '#8af0ff', '#17324a');
+        fx.lines(e.x, e.y, 14, ['#8af0ff', '#ffffff'], 6);
+        this.input.rumble(1, 1, 320);
+        this.music(s);
+        break;
+      case E.DRAINED: play('escape'); play('water'); this.music(s); this.keep(); this.prize('diver'); break;
+      case E.CLOCKED_IN:
+        play('stamp');
+        play('horn');
+        p.tending = 18;
+        fx.bump(5);
+        fx.word('KA-CHING!', e.x, e.y - 60, 24, '#fdfaf0', '#a8302a');
+        this.music(s);
+        break;
+      case E.WENT_HOME: fx.puff(e.x, e.y, 9, 20, '#d9c2a4'); fx.ring(e.x, e.y, 20, '#ffe08a'); break;
+      case E.CLOCKED_OUT:
+        play('hello');
+        play('bright');
+        fx.flash = 0.35;
+        fx.word('DRRRING!', e.x, e.y - 50, 28, '#fdfaf0', '#c98a1f');
+        this.input.rumble(0.5, 0.8, 500);
+        this.music(s);
+        this.keep();
+        if (e.value) this.prize('card'); else this.toast('Overtime paid: ten brass nuts');
+        break;
+      case E.LEAKING:
+        play('escape');
+        play('zap');
+        fx.bump(7);
+        fx.flash = 0.3;
+        fx.word('CRRRACK!', e.x + 30, e.y - 30, 26, '#e6f4ff', '#3a3f86');
+        this.input.rumble(0.8, 0.4, 400);
+        this.note(K.LEAK, 360);
+        this.music(s);
+        break;
+      case E.SEALED: {
+        let left = 0;
+        for (let i = 0; i < 3; i++) if (!(s.sealed & (1 << i))) left++;
+        play('sizzle');
+        play('stamp');
+        p.welded = { nth: e.value, at: p.time };
+        fx.ring(e.x, e.y, 34, '#ffb36b');
+        fx.burst(e.x, e.y, 18, 2.4, ['#ffd257', '#ff9b3a', '#ffffff'], 2, 0, 34);
+        fx.bump(4);
+        if (left) fx.word(left === 1 ? 'ONE LEFT!' : 'TWO LEFT!', e.x, e.y - 30, 20, '#fdfaf0', '#3a3f86');
+        this.input.rumble(0.4, 0.4, 160);
+        break;
+      }
+      case E.BLOWN_OUT:
+        play('hurt');
+        play('whoosh');
+        play('escape');
+        fx.flash = 0.6;
+        fx.bump(9);
+        fx.word('WHOOOSH!', e.x, e.y - 22, 28, '#e6f4ff', '#3a3f86');
+        fx.lines(e.x, e.y, 18, ['#dff3ff', '#ffffff'], 7);
+        this.input.rumble(1, 1, 360);
+        this.music(s);
+        break;
+      case E.AIRTIGHT: play('gate'); play('bright'); this.music(s); this.keep(); this.prize('dust'); if (!s.done) this.speaker.say('tight'); break;
+      case E.HELD:
+        play('parry');
+        play('lamp');
+        fx.flash = 0.5;
+        fx.ring(mid, s.y + 6, 60, '#ffe08a', 30);
+        fx.word('OVERTIME!', e.x, e.y - 34, 24, '#ffe08a', '#a8302a');
+        break;
       case E.VISITED: this.soon(4, () => this.shop()); break;
       case E.ZAPPED: play('zap'); break;
       case E.POPPED: fx.burst(e.x, e.y, 5, 1.6, ['#ffd257', '#fff3c4'], 1.5, 0, 14); break;
@@ -427,6 +518,10 @@ K.App = class {
     if (room === 2 && s.abilities & 4) say('dent');
     if (!s.sturdy && [6, 8, 10].includes(room)) say('night');
     if (room === 10 && s.warm) return;
+    if (room === 17 && !(s.abilities & 262144)) say('bilge');
+    if (room === 18 && !(s.abilities & 524288)) say('clocking');
+    if (room === 19 && !(s.abilities & 1048576)) say('window');
+    if (room === 4) say('bus');
     say({ 3: 'roses', 5: 'quiet', 8: 'back', 10: 'heating' }[room]);
   }
 
@@ -499,6 +594,13 @@ K.App = class {
     }
   }
 
+  // Something that was won rather than found.
+  prize(what) {
+    const it = K.PRIZES[what];
+    this.art.get(it.art);
+    this.soon(70, () => { this.sound.fxPlay('gift'); this.tell([{ ...it, head: it.name, boom: it.sound, gift: true }]); });
+  }
+
   pageName(n) { return n === 8 ? 'Not in the log. In the fox.' : `Page ${n} of 8`; }
 
   has(s, letter) { return this.engine.finds.some((f, i) => f.what === letter && s.taken & (1 << i)); }
@@ -507,7 +609,8 @@ K.App = class {
 
   music(s) {
     const t = s.fighting ? (s.fighting === 2 ? 'stoker' : 'warden')
-      : s.heat ? 'chimney'
+      : s.heat || s.flood || s.air ? 'chimney'
+        : s.shift ? 'parcels'
         : s.freed && s.room === 9 ? null : K.ROOMS[s.room].music;
     this.sound.play(t);
   }
@@ -585,11 +688,13 @@ K.App = class {
     $('tip').innerHTML = '';
     $('tip').append(...this.rich(text));
     $('tip').classList.add('show');
+    // Where it ends, for what is drawn at the same place.
+    this.painter.noteEnds = $('tip').offsetTop + $('tip').offsetHeight;
     this.tipUntil = this.painter.time + time;
   }
 
   tipsNow(s) {
-    if (this.tipUntil && this.painter.time > this.tipUntil) { $('tip').classList.remove('show'); this.tipUntil = 0; }
+    if (this.tipUntil && this.painter.time > this.tipUntil) { $('tip').classList.remove('show'); this.tipUntil = 0; this.painter.noteEnds = 0; }
     const c = s.x / 16;
     const r = s.y / 16;
     for (const t of K.TIPS) {
@@ -667,6 +772,7 @@ K.App = class {
     Object.assign(this.painter, { hadNuts: false, bulbs: undefined, wentOut: undefined, held: undefined });
     this.speaker.clear();
     $('tip').classList.remove('show');
+    if (this.painter) this.painter.noteEnds = 0;
     this.tipUntil = 0;
     this.close();
     this.keep();
@@ -994,6 +1100,9 @@ K.App = class {
       d.append(this.icon(icon), t);
       own.append(d);
     };
+    if (s.abilities & 262144) add('diver', K.PRIZES.diver.name, K.PRIZES.diver.text);
+    if (s.abilities & 524288) add('card', K.PRIZES.card.name, K.PRIZES.card.text);
+    if (s.abilities & 1048576) add('crack1', K.PRIZES.dust.name, K.PRIZES.dust.text);
     if (this.has(s, 'i')) add('nose', K.GIFTS.i.name, K.GIFTS.i.text);
     for (const i of [4, 5, 6]) if (s.abilities & (1 << (i - 1))) add(`stamp${i}`, K.GIFTS[i].name, K.GIFTS[i].text);
     K.STICKERS.slice(0, 6).forEach((k, i) => { if (s.abilities & (1024 << i)) add(`sticker${i}`, k.name, k.text); });

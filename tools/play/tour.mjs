@@ -36,6 +36,8 @@ const spots = [
   ['furnace', 11, 165, 82, LIT], ['chimney-low', 12, 160, 64, { ...LIT, heat: 1110, warm: 1 }], ['chimney-mid', 12, 160, 45, LIT], ['chimney-top', 12, 165, 22, LIT],
   ['outside-1', 13, 170, 13, LIT], ['outside-2', 13, 130, 13, LIT], ['sorting-1', 14, 10, 82, LIT], ['sorting-2', 14, 45, 82, { ...LIT, openA: 120 }], ['sorting-mid', 14, 28, 82, LIT],
   ['memory-low', 15, 12, 31, { ...LIT, echo: 2, echoAt: 120, echoX: 200, echoY: 480, echoHow: 3, openB: 90 }], ['memory-high', 15, 14, 14, { ...LIT, echo: 1, echoAt: 200 }],
+  ['bilge-1', 17, 70, 97, LIT], ['bilge-2', 17, 92, 89, { ...LIT, flood: 1440, valves: 1 }], ['bilge-3', 17, 112, 99, { ...LIT, abilities: 7 | 262144 }], ['shift', 18, 136, 99, { ...LIT, shift: 500, shiftLong: 2700, abilities: 7 | 524288 }],
+  ['window-1', 19, 25, 90, LIT], ['window-2', 19, 45, 92, { ...LIT, air: 62, sealed: 0 }], ['window-3', 19, 9, 91, { ...LIT, air: 24, sealed: 6 }], ['window-4', 19, 30, 94, { ...LIT, abilities: 7 | 1048576 }],
   ['lost', 16, 34, 13, LIT], ['lost-offer', 16, 42, 13, { ...LIT, wave: 4, offers: [0, 3, 6] }],
 ];
 const only = process.argv[3];

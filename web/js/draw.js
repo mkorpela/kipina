@@ -250,6 +250,7 @@ K.Art = class {
       }
       if (this.tending > 0 && s.grounded && Math.abs(s.vx) < 0.6) return 'mend';
       if (s.sliding) return 'cling';
+      if (s.room === 19) return Math.hypot(s.vx, s.vy) > 2.1 ? 'leap' : 'apex';
       if (!s.grounded) return this.spin ? 'flip' : s.vy < -1.6 ? 'leap' : s.vy < 1.6 ? 'apex' : 'fall';
       if (Math.abs(s.vx) > 0.4) return K.RUN[Math.floor(this.stride / 8.5) % K.RUN.length];
       if (s.lookUp) return 'look';
@@ -314,10 +315,13 @@ K.Art = class {
       this.drawShots(was, s, blend);
       this.drawFlaps();
       this.drawHeat(s);
+      this.drawFlood(s);
+      this.drawWind(s);
       this.fx.draw(g, blend);
       this.fx.drift(g, s.room, camX, camY, this.time + blend);
       this.darkness(px, py - 8, s);
       this.drawLamplight(s);
+      this.drawWaySigns(s);
       this.drawPrompt(s);
       this.drawLesson();
       this.fx.drawWords(g, blend, this.small);
@@ -787,7 +791,8 @@ K.Art = class {
       const [ax, ay, nx, ny, tx, ty] = K.HERO[name];
       const face = s.face;
 
-      if (s.grounded && !s.dead) {
+      const floats = s.room === 19 && !s.dead;
+      if (s.grounded && !s.dead && !floats) {
         g.fillStyle = 'rgba(5,6,16,.4)';
         g.beginPath();
         g.ellipse(px, py + 0.4, 6.5, 1.4, 0, 0, 7);
@@ -814,6 +819,11 @@ K.Art = class {
       let y = py;
       let turn = 0;
       if (name === 'flip') { y = py - 8; turn = (1 - (this.spin - blend) / 18) * Math.PI * 2; }
+      else if (floats && s.dash === 0) {
+        // Without weight nothing is quite upright.
+        turn = Math.sin(this.time * 0.035) * 0.16 + Math.min(0.35, Math.abs(s.vx) * 0.1);
+        y += Math.sin(this.time * 0.05) * 0.8;
+      }
       const place = (cx, cy) => {
         const dx = (cx - ax) * k * wide * face;
         const dy = (cy - ay) * k * tall;
@@ -1003,12 +1013,85 @@ K.Art = class {
         piece('nut', 97, 34, this.nutPop > this.time ? 0.1 : 0.085);
         this.text(String(s.nuts), 103.5 + String(s.nuts).length * 2.6, 34.6, 11, '#ffe08a');
       }
+      // The time card, for as long as it can still hold the last bulb.
+      if (s.abilities & 524288) piece('card', 88, 46, 0.075, { alpha: s.borrowed ? 0.3 : 1 });
       if (K.options.clock) {
         const t = s.frames / 60;
         const two = (n) => String(Math.floor(n)).padStart(2, '0');
         this.text(`${Math.floor(t / 60)}:${two(t % 60)}.${two((t * 100) % 100)}`, this.canvas.width / u - 34, 14, 11);
       }
       g.restore();
+
+      if (s.air) {
+        // The air that is left. The needle falls to the red.
+        const ww = this.canvas.width / u;
+        const low = s.air < 30;
+        g.save();
+        g.scale(u, u);
+        // Under the words on the screen, while there are any over it.
+        const box = this.canvas.getBoundingClientRect();
+        const ends = this.noteEnds ? ((this.noteEnds - box.top) / box.height) * (this.canvas.height / u) : 0;
+        const want = ends > 0 && ends < 130 ? ends + 24 : 27;
+        this.dialY = this.dialY ? this.dialY + (want - this.dialY) * 0.2 : want;
+        const [cx, cy, r] = [ww / 2 + (low ? Math.sin(this.time * 1.7) * 0.8 : 0), this.dialY, 18];
+        const round = (v) => Math.PI * (0.8 + 1.4 * v);
+        g.beginPath();
+        g.arc(cx, cy, r, 0, 7);
+        g.fillStyle = '#fdf6e3';
+        g.fill();
+        g.strokeStyle = K.INK;
+        g.lineWidth = 6;
+        g.stroke();
+        g.strokeStyle = '#d9a441';
+        g.lineWidth = 2.6;
+        g.stroke();
+        g.lineWidth = 4;
+        for (const [from, to, color] of [[0, 0.3, '#ff6a55'], [0.3, 1, '#7fc8e8']]) {
+          g.beginPath();
+          g.arc(cx, cy, r - 6.5, round(from), round(to));
+          g.strokeStyle = color;
+          g.stroke();
+        }
+        g.beginPath();
+        g.moveTo(cx, cy);
+        g.lineTo(cx + Math.cos(round(s.air / 100)) * (r - 5), cy + Math.sin(round(s.air / 100)) * (r - 5));
+        g.strokeStyle = low && this.time % 20 < 10 ? '#ff3b2a' : K.INK;
+        g.lineWidth = 2.6;
+        g.lineCap = 'round';
+        g.stroke();
+        g.beginPath();
+        g.arc(cx, cy, 2.6, 0, 7);
+        g.fillStyle = K.INK;
+        g.fill();
+        this.text('AIR', cx, cy + 11, 8.5);
+        g.restore();
+      }
+      if (s.shift) {
+        // What is left of the shift.
+        const ww = this.canvas.width / u;
+        const secs = Math.ceil(s.shift / 60);
+        const late = secs <= 10;
+        g.save();
+        g.scale(u, u);
+        const [cx, cy, r] = [ww / 2, 25, 15];
+        g.beginPath();
+        g.arc(cx, cy, r, 0, 7);
+        g.fillStyle = '#fdf6e3';
+        g.fill();
+        g.beginPath();
+        g.moveTo(cx, cy);
+        g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * s.shift) / s.shiftLong);
+        g.closePath();
+        g.fillStyle = late && this.time % 30 < 15 ? '#ff6a55' : '#d9a441';
+        g.fill();
+        g.beginPath();
+        g.arc(cx, cy, r, 0, 7);
+        g.strokeStyle = K.INK;
+        g.lineWidth = 2.4;
+        g.stroke();
+        this.text(String(secs), cx, cy + 0.5, late ? 17 : 14);
+        g.restore();
+      }
 
       if (s.fighting) {
         const w = s.foes.find((f) => f.kind === (s.fighting === 2 ? 6 : 3));
@@ -1141,11 +1224,11 @@ K.Art = class {
     // The ship as a comic page: visited rooms are panels, the rest is still blank.
     drawMap(canvas, s) {
       const g = canvas.getContext('2d');
-      const k = Math.min(canvas.width / 2920, canvas.height / 1400);
-      this.mapFit = [k, (canvas.width - 2880 * k) / 2, (canvas.height - 1360 * k) / 2];
+      const k = Math.min(canvas.width / 2920, canvas.height / 1672);
+      this.mapFit = [k, (canvas.width - 2880 * k) / 2, (canvas.height - 1632 * k) / 2];
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, canvas.width, canvas.height);
-      g.setTransform(k, 0, 0, k, (canvas.width - 2880 * k) / 2, (canvas.height - 1360 * k) / 2);
+      g.setTransform(k, 0, 0, k, (canvas.width - 2880 * k) / 2, (canvas.height - 1632 * k) / 2);
       g.lineJoin = 'round';
       const pad = 13;
       const chart = !!(s.abilities & 256);

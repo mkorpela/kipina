@@ -1,0 +1,127 @@
+/// Two of the rooms against the clock; the third is in window.blood. In the bilge a burst pipe fills the
+/// hall while three valves wait to be turned. In the clocking-in hall the night shift comes in faster and
+/// faster until the bell.
+namespace kipina
+
+pub const VALVE: u8 = 'V'
+pub const CLOCK: u8 = 'C'
+/// The rows of `SKILLS` that say how hard the two rooms are.
+pub const FLOOD_SKILL: u64 = 22
+pub const SHIFT_SKILL: u64 = 23
+/// The valve at the bottom of the bilge. Turning it bursts the pipe, and the other three stop it.
+const STUCK: u64 = 3
+const TURNED_ALL: u8 = 7
+/// How much slower the gentle way to play is, for the air and for the water.
+const GENTLE: f32 = 0.6
+const GENTLE_WATER: f32 = 0.3
+
+/// Is there something to turn on this valve? The stuck one has the last number, being the lowest.
+pub fn Game.valve_ready(g: Game, nth: u64) -> bool {
+    if g.abilities & DIVER != 0 { return false }
+    if g.flood == 0.0 { nth == STUCK } else { nth != STUCK && g.valves & (1u8 << nth.to_u8()) == 0 }
+}
+
+pub fn Game.turn_valve(mut g: Game, nth: u64, at: Mark) {
+    let skill = g.world.skills[FLOOD_SKILL]
+    let (x, y) = at.middle()
+    g.events.push(Event { what: TURNED, x, y, value: nth.to_u32() })
+    if nth == STUCK {
+        g.valves = 0
+        g.still = 0
+        g.flood = g.lowest_water()
+        g.world.shut = true
+        g.say(RUMBLED, 1)
+        return
+    }
+    g.valves |= 1u8 << nth.to_u8()
+    g.still = skill.warn
+    if g.valves != TURNED_ALL { return }
+    g.dry_out()
+    g.abilities |= DIVER
+    g.hp = g.max_hp()
+    g.say(DRAINED, 0)
+}
+
+/// The water starts this far under the floor.
+priv fn Game.lowest_water(g: Game) -> f32 {
+    ((ROOMS[BILGE_ROOM].row + 1) * SCREEN_H - 2).to_f32() * TILE + g.world.skills[FLOOD_SKILL].rest.to_f32()
+}
+
+pub fn Game.dry_out(mut g: Game) {
+    g.flood = 0.0
+    g.valves = 0
+    g.world.shut = false
+}
+
+/// The water rises. Whoever is in it up to the chest gets a shock, and it all starts over.
+pub fn Game.raise_water(mut g: Game) {
+    if g.flood == 0.0 || g.dead > 0 || g.spiked > 0 { return }
+    let speed = g.world.skills[FLOOD_SKILL].speed
+    if g.still > 0 {
+        // Every valve that is turned sends it back for a while.
+        g.still -= 1
+        g.flood = std.num.min(g.flood + speed, g.lowest_water())
+    } else {
+        g.flood -= speed * if g.sturdy { GENTLE_WATER } else { 1.0 }
+    }
+    if g.body.y + BODY_H * 0.5 < g.flood { return }
+    g.say(DRENCHED, 0)
+    g.lose_bulb()
+    g.dry_out()
+    let nth: u64 = 0
+    for m in g.world.marks {
+        if m.what != VALVE { continue }
+        if nth == STUCK {
+            g.safe_x = m.col.to_f32() * TILE + 3.0
+            g.safe_y = (m.row + 1).to_f32() * TILE - BODY_H
+        }
+        nth += 1
+    }
+    if g.hp == 0 { g.die() } else { g.spiked = 50 }
+}
+
+/// Clock in. The doors stay shut until the bell.
+pub fn Game.clock_in(mut g: Game) {
+    // Nobody is left from the last time.
+    g.foes.retain { f => room_at(f.home_x, f.home_y) != SHIFT_ROOM }
+    g.shift = g.shift_length()
+    g.next = 60
+    g.world.shut = true
+    g.say(CLOCKED_IN, 0)
+}
+
+pub fn Game.shift_length(g: Game) -> u32 { g.world.skills[SHIFT_SKILL].span * 60 }
+
+/// One machine after another, and less and less time between them. The bell sends them all home.
+pub fn Game.run_shift(mut g: Game) {
+    if g.shift == 0 || g.dead > 0 { return }
+    let skill = g.world.skills[SHIFT_SKILL]
+    let all = g.shift_length()
+    g.shift -= 1
+    if g.shift == 0 {
+        for i in 0..g.foes.len() {
+            let f = g.foes[i]
+            if f.hp == 0 || room_at(f.home_x, f.home_y) != SHIFT_ROOM { continue }
+            let (wide, high) = f.size()
+            g.foes[i].hp = 0
+            g.events.push(Event { what: WENT_HOME, x: f.x + wide * 0.5, y: f.y + high * 0.5, value: f.kind.to_u32() })
+        }
+        g.shots.clear()
+        g.world.shut = false
+        let first = g.abilities & OVERTIME == 0
+        g.abilities |= OVERTIME
+        if !first { g.nuts += PARCEL_NUTS }
+        g.say(CLOCKED_OUT, if first { 1 } else { 0 })
+        return
+    }
+    if g.next > 0 {
+        g.next -= 1
+        return
+    }
+    let here: u32 = 0
+    for f in g.foes { if f.hp > 0 && room_at(f.home_x, f.home_y) == SHIFT_ROOM { here += 1 } }
+    let gone = all - g.shift
+    if here < skill.hp.to_u32() { g.drop_one(SHIFT_ROOM, gone * 60 / all) }
+    let gap = skill.warn - (skill.warn - std.num.min(skill.rest, skill.warn)) * gone / all
+    g.next = if g.sturdy { gap * 3 / 2 } else { gap }
+}

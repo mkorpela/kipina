@@ -45,7 +45,7 @@ pub fn kip_buy(game: u64, item: u32) -> u32 {
 @export("kip_skill")
 pub fn kip_skill(game: u64, which: u32, hp: u32, warn: u32, speed: f32, rest: u32, span: u32) {
     let .Some(g) = std.hot.try_box_take<Game>(game) else { return }
-    if which < 22 { g.world.skills[which.to_u64()] = Skill { hp: hp.to_u8(), warn, speed, rest, span } }
+    if which < 25 { g.world.skills[which.to_u64()] = Skill { hp: hp.to_u8(), warn, speed, rest, span } }
     let _ = std.hot.try_box_put<Game>(game, move g)
 }
 
@@ -86,12 +86,12 @@ priv fn Sheet.put(mut s: Sheet, mut out: [f32], v: f32) {
 @inline
 priv fn Sheet.flag(mut s: Sheet, mut out: [f32], v: bool) { s.put(mut out, if v { 1.0 } else { 0.0 }) }
 
-pub const HEAD: u64 = 72
+pub const HEAD: u64 = 80
 pub const FOE_LEN: u64 = 11
 pub const SHOT_LEN: u64 = 5
 pub const EVENT_LEN: u64 = 4
 
-/// Write the frame: 72 numbers about the player and the game, then foes, shots and events.
+/// Write the frame: 80 numbers about the player and the game, then foes, shots and events.
 /// `web/js/engine.js` names every slot. Answers how many numbers there were.
 @export("kip_read")
 pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
@@ -170,6 +170,13 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
     s.flag(mut out, g.world.power)
     // How much the guardian of this room can take, for the gauge.
     s.put(mut out, g.world.skill_of(if g.room == FURNACE_ROOM { STOKER } else { WARDEN }, false).hp.to_f32())
+    s.put(mut out, g.flood)
+    s.put(mut out, g.valves.to_f32())
+    s.put(mut out, g.shift.to_f32())
+    s.put(mut out, g.shift_length().to_f32())
+    s.flag(mut out, g.borrowed)
+    s.put(mut out, g.air)
+    s.put(mut out, g.sealed.to_f32())
     s.at = HEAD
     for f in g.foes {
         s.put(mut out, f.kind.to_f32())
@@ -218,7 +225,7 @@ pub fn kip_marks(mut out: [u8]) -> u32 {
     let g = Game.new(false, 1)
     let n: u64 = 0
     let others: Vec<Mark> = []
-    for m in g.world.marks { if m.what == 'P' || m.what == 'N' || m.what == 'R' || m.what == 'l' || m.what == 'g' || m.what == 'Q' { others.push(m) } }
+    for m in g.world.marks { if m.what == 'P' || m.what == 'N' || m.what == 'R' || m.what == 'l' || m.what == 'g' || m.what == 'Q' || m.what == VALVE || m.what == CLOCK || m.what == CRACK { others.push(m) } }
     for list in 0..3u64 {
         for m in (if list == 0 { g.finds.view_of() } else if list == 1 { g.pods.view_of() } else { others.view_of() }) {
             if n * 3 + 2 < out.len() {

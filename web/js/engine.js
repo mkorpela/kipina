@@ -9,16 +9,17 @@ K.EV = {
   ENTERED: 22, BOUNCED: 23, WARNED: 24, DAWN: 25, FLUFFED: 26, BATTED: 27, SIZZLED: 28, RUMBLED: 29, ESCAPED: 30, CLICKED: 31, LISTENED: 32,
   ECHOED: 33, LIT: 34, FIZZLED: 35, WENT_OUT: 36, PLANTED: 37, WATERED: 38, GREW: 39, PICKED: 40, GARDEN: 41, SPUN: 42, DROPPED_IN: 43,
   OFFERED: 44, CHOSE: 45, VISITED: 46, ZAPPED: 47, POPPED: 48, BLOCKED: 49, STAMPED: 50, BRIGHTER: 51, POWERED: 52, DAZZLED: 53,
+  TURNED: 54, DRENCHED: 55, DRAINED: 56, CLOCKED_IN: 57, WENT_HOME: 58, CLOCKED_OUT: 59, HELD: 60, LEAKING: 62, SEALED: 63, AIRTIGHT: 64, BLOWN_OUT: 65,
   SPILLED: 61,
 };
 K.TILE = { AIR: 0, HULL: 1, SLICK: 2, LEDGE: 3, SPIKES: 4, STATIC: 5, GATE: 6, DRAFT: 7, DOOR: 8, PLATE_A: 9, PLATE_B: 10, SHUTTER_A: 11, SHUTTER_B: 12, EYE: 13, SHUTTER_EYE: 14, FLAP: 15, BULKHEAD: 16 };
 K.MAP_W = 180;
-K.MAP_H = 85;
+K.MAP_H = 102;
 K.VIEW_W = 400;
 K.VIEW_H = 225;
 // Camera rooms in screens of 30 by 17 tiles: column, row, width, height. As in engine/world.blood.
 K.RECTS = [[1, 3, 1, 1], [0, 3, 1, 1], [2, 1, 1, 3], [0, 2, 2, 1], [3, 3, 2, 1], [3, 2, 2, 1], [3, 1, 2, 1], [1, 1, 1, 1], [2, 0, 1, 1], [3, 0, 1, 1],
-  [2, 4, 3, 1], [5, 4, 1, 1], [5, 1, 1, 3], [4, 0, 2, 1], [0, 4, 2, 1], [0, 0, 1, 2], [1, 0, 1, 1]]
+  [2, 4, 3, 1], [5, 4, 1, 1], [5, 1, 1, 3], [4, 0, 2, 1], [0, 4, 2, 1], [0, 0, 1, 2], [1, 0, 1, 1], [2, 5, 2, 1], [4, 5, 1, 1], [0, 5, 2, 1]]
   .map(([c, r, w, h]) => ({ x: c * 480, y: r * 272, w: w * 480, h: h * 272 }));
 
 // The first slots of what kip_read writes. As in engine/web.blood.
@@ -26,8 +27,8 @@ K.HEAD = ['x', 'y', 'vx', 'vy', 'face', 'grounded', 'sliding', 'dash', 'strike',
   'abilities', 'taken', 'room', 'seen', 'camX', 'camY', 'frames', 'deaths', 'dead', 'spiked', 'fighting', 'freed', 'done', 'freeze',
   'resting', 'foeCount', 'shotCount', 'eventCount', 'sturdy', 'dashReady', 'flareReady', 'pod', 'heat', 'warm', 'escaped', 'nuts',
   'openA', 'openB', 'lit', 'echo', 'echoAt', 'echoX', 'echoY', 'echoHow', 'taken2', 'lamps1', 'lamps2', 'near', 'nearNth', 'nearX', 'nearY', 'seeds',
-  'bed0', 'bed1', 'bed2', 'bed3', 'wave', 'round', 'layout', 'offer0', 'offer1', 'offer2', 'bright', 'stops', 'power', 'most'];
-K.HEAD_LEN = 72;
+  'bed0', 'bed1', 'bed2', 'bed3', 'wave', 'round', 'layout', 'offer0', 'offer1', 'offer2', 'bright', 'stops', 'power', 'most', 'flood', 'valves', 'shift', 'shiftLong', 'borrowed', 'air', 'sealed'];
+K.HEAD_LEN = 80;
 K.FOE_LEN = 11;
 K.SAVE_LEN = 15;
 
@@ -64,6 +65,9 @@ K.Engine = class {
     [this.start41] = of('P');
     [this.post] = of('N');
     [this.wheel] = of('Q');
+    this.valves = of('V');
+    [this.clock] = of('C');
+    this.cracks = of('A');
   }
 
   tile(col, row) {

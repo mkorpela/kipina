@@ -1,0 +1,89 @@
+/// The long window. The gravity there is switched off, and the ship's air runs out through three
+/// cracks until somebody welds them shut. Kipinä has no use for air, but the passengers do.
+namespace kipina
+
+/// A crack in the glass.
+pub const CRACK: u8 = 'A'
+/// The row of `SKILLS` that says how hard the leak is.
+pub const LEAK_SKILL: u64 = 24
+const FULL: f32 = 100.0
+const SEALED_ALL: u8 = 7
+/// The hall begins behind the curtain and its gate.
+const HALL_COL: u64 = 32
+/// Where the wind throws you when the air is gone: the floor of the airlock.
+const LOCK_COL: u64 = 25
+const LOCK_FLOOR: u64 = 6
+/// How far the wind to an open crack reaches, and how hard it pulls.
+const WIND_FAR: f32 = 120.0
+const WIND: f32 = 0.05
+/// Static in the tail for every machine broken, once it is dusted.
+const DUST_CHARGE: u8 = 2
+
+pub fn Game.crack_open(g: Game, nth: u64) -> bool { g.air > 0.0 && g.sealed & (1u8 << nth.to_u8()) == 0 }
+
+/// The air runs out faster the more cracks are open, and its wind pulls at whoever floats by.
+pub fn Game.run_air(mut g: Game) {
+    if g.room != WINDOW_ROOM || g.abilities & DUST != 0 || g.dead > 0 || g.spiked > 0 { return }
+    let r = ROOMS[WINDOW_ROOM]
+    let (x, y) = g.middle()
+    if g.air == 0.0 {
+        if x < (r.col * SCREEN_W + HALL_COL).to_f32() * TILE { return }
+        // The old ice gives way, and the gate falls shut to save the rest of the ship.
+        g.air = FULL
+        g.world.shut = true
+        g.say(LEAKING, 0)
+        return
+    }
+    let open: f32 = 0.0
+    let nth: u64 = 0
+    let best = WIND_FAR
+    let pull: (f32, f32) = (0.0, 0.0)
+    for m in g.world.marks {
+        if m.what != CRACK { continue }
+        if g.crack_open(nth) {
+            open += 1.0
+            let (mx, my) = m.middle()
+            let away = std.f32.sqrt((mx - x) * (mx - x) + (my - y) * (my - y)) + 0.01
+            if away < best {
+                best = away
+                pull = if away > 8.0 { ((mx - x) / away, (my - y) / away) } else { (0.0, 0.0) }
+            }
+        }
+        nth += 1
+    }
+    if g.body.dash == 0 {
+        g.body.vx += pull.0 * WIND
+        g.body.vy += pull.1 * WIND
+    }
+    g.air -= g.world.skills[LEAK_SKILL].speed * open * if g.sturdy { GENTLE } else { 1.0 }
+    if g.air > 0.0 { return }
+    // What has been welded holds. The rest freezes over again.
+    g.air = 0.0
+    g.world.shut = false
+    g.safe_x = (r.col * SCREEN_W + LOCK_COL).to_f32() * TILE + 3.0
+    g.safe_y = (r.row * SCREEN_H + LOCK_FLOOR).to_f32() * TILE - BODY_H
+    g.say(BLOWN_OUT, 0)
+    g.lose_bulb()
+    if g.hp == 0 { g.die() } else { g.spiked = 50 }
+}
+
+/// Weld a plate over a crack.
+pub fn Game.seal(mut g: Game, nth: u64, at: Mark) {
+    let (x, y) = at.middle()
+    g.sealed |= 1u8 << nth.to_u8()
+    g.events.push(Event { what: SEALED, x, y, value: nth.to_u32() })
+    if g.sealed != SEALED_ALL {
+        g.air = std.num.min(FULL, g.air + g.world.skills[LEAK_SKILL].rest.to_f32())
+        return
+    }
+    g.air = 0.0
+    g.world.shut = false
+    g.abilities |= DUST
+    g.hp = g.max_hp()
+    g.say(AIRTIGHT, 0)
+}
+
+/// Silver dust: every machine that breaks leaves some of its static in the tail.
+pub fn Game.dust_charge(mut g: Game) {
+    if g.abilities & DUST != 0 { g.charge = std.num.min(g.charge + DUST_CHARGE, CHARGE_MAX) }
+}

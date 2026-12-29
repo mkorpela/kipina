@@ -156,7 +156,7 @@ test "with everything, the whole ship is in reach" {
 
 /// The rooms that were open, as bits. A doorway with a curtain in it is not a room yet.
 priv fn Search.rooms(s: Search) -> u32 {
-    let tiles: [u64; 17] = [0; 17]
+    let tiles: [u64; 20] = [0; 20]
     for at in 0..s.been.len() {
         if s.been[at] { tiles[room_at((at % MAP_W).to_f32() * TILE, (at / MAP_W).to_f32() * TILE)] += 1 }
     }
@@ -185,6 +185,15 @@ test "every new move opens new rooms, and something in the rooms that were open 
         assert back >= 1
         before = now
     }
+}
+
+test "the rooms against the clock can be reached with the claws and the dash" {
+    let w = ship(false)
+    let s = explore(w, start_of(w), CLAWS | PHASE)
+    assert s.count(w, VALVE) == 4 && s.found(find(w, CLOCK)) && s.count(w, CRACK) == 3
+    // The highest valve hangs between curtains of static.
+    let less = explore(w, start_of(w), CLAWS)
+    assert less.count(w, VALVE) < 4 && less.count(w, CRACK) == 0
 }
 
 test "the duct beside the claws needs them" {

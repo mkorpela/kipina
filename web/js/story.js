@@ -21,6 +21,9 @@ K.ROOMS = [
   { name: 'The Sorting Hall', line: 'Nine million letters, all of them nearly delivered.', wall: 'crash', bg: 'sorting', music: 'puzzle', haze: '#28444a', edge: '#d8b878', mote: 'paper' },
   { name: 'Muistola', line: 'It plays back whatever you leave in it.', wall: 'archive', bg: 'memory', music: 'memory', haze: '#2a2850', edge: '#9fd6ff', mote: 'spore' },
   { name: 'Lost Parcels', line: 'If found, please shuffle.', wall: 'bridge', bg: 'lost', music: 'parcels', haze: '#3c2438', edge: '#e0a0b0', mote: 'paper' },
+  { name: 'The Bilge', line: 'Every ship has one. Nobody shows it to the guests.', after: 'The guests have asked for a tour.', wall: 'coolant', bg: 'bilge', music: 'coolant', haze: '#1c3a38', edge: '#7fc0a8', mote: 'bubble' },
+  { name: 'Clocking-In Hall', line: 'Nobody goes home before the bell.', after: 'Everybody has gone home. Some of them miss it.', wall: 'boilers', bg: 'shift', music: 'bridge', haze: '#3c2026', edge: '#d8a068', mote: 'dust' },
+  { name: 'The Long Window', line: 'Closed, because of the view.', after: 'Somebody very big is looking in.', wall: 'cryo', bg: 'window', music: 'outside', haze: '#232848', edge: '#c3cdf2', mote: 'star' },
 ];
 
 K.INTRO = [
@@ -41,6 +44,13 @@ K.GIFTS = {
   5: { art: 'get-fragile', sound: 'MMMM.', name: 'Fragile Stamp', text: 'Handle with care. Lamplight mends you twice as fast.' },
   6: { art: 'get-airmail', sound: 'FWIP!', name: 'Airmail Stamp', text: 'Never on the ground for long. You can dash again almost at once.' },
   i: { art: 'get-nose', sound: 'SNIFF!', name: 'Brass Nose', text: 'Every letter knows where it wants to go, and now you can smell it too. From now on the map shows a red ring around the next place.' },
+};
+
+// What the three rooms against the clock give.
+K.PRIZES = {
+  diver: { art: 'get-diver', sound: 'GLUG!', name: "Diver's Bulb", text: 'The one light on the ship that nobody could find to put out. It has been at the bottom of the drain all along. One more bulb on your string.' },
+  card: { art: 'get-card', sound: 'DRRRING!', name: 'Time Card', text: 'Stamped for one whole night. When your last bulb would go out, it now works overtime and holds, once between two rests.' },
+  dust: { art: 'get-dust', sound: 'SHIMMER!', name: 'Silver Dust', text: 'Something enormous once leaned on this window to look in, and it was careful not to break it. The dust it left clings to your tail. Every machine you break now leaves some static there.' },
 };
 
 // The six parcel stickers from the hall of lost parcels, and a bag of nuts.
@@ -90,6 +100,7 @@ K.STOKER = {
   after: 'Up the chimney with you, then. I\'ll light the big one.',
   about: 'Be gentle with the one upstairs. It used to be the funny one.',
 };
+K.LEAK = 'You landed on this ship rather hard, and it cracked the glass. Weld all three cracks before the air is gone!';
 K.RUMBLE = 'Far below, somebody very helpful has lit the big one.';
 
 K.FIRST_LAMP = 'Lamplight mends you. Far above, something heavy turns its head.';
@@ -108,7 +119,7 @@ K.LOKERO = {
   thanks: ['Stamped, sealed, yours.', 'No refunds. I have lost the form.', 'A pleasure. Do come again. Please.'],
   poor: 'That costs more nuts than you have. The rusty ones out there are full of them.',
   gone: 'Sold out! I have never said that before.',
-  nose: 'The courier before you had a brass nose that smelled where every letter wanted to go. It is still up in the Observatory. Nobody has collected it.',
+  nose: 'Our old postman had a brass nose that smelled where every letter wanted to go. He left it up in the Observatory when he went to bed. Nobody has collected it.',
   voice: 'That voice? That is the Warden. It used to read bedtime stories over those loudspeakers.',
   after: 'A letter going OUT? I have practised for a hundred years. ...Where does the stamp go?',
 };
@@ -171,6 +182,11 @@ K.SPEAKER = {
   post: 'NO POST TODAY EITHER. SHE SAID IT WOULD NOT BE LONG. I HAVE COUNTED. IT IS LONG.',
   heating: 'THE HEATING IS NOT MY DEPARTMENT. WE HAVE NOT SPOKEN SINCE HE STOPPED SINGING.',
   night: 'THE NIGHT SHIFT WEARS RED, SO THAT IT IS SEEN IN TIME. IT HAS BEEN ON DUTY FOR A VERY LONG NIGHT.',
+  bilge: 'PLEASE DO NOT TURN THE RED WHEEL AT THE BOTTOM. THE OTHER THREE ARE A LONG WAY FROM IT.',
+  clocking: 'WHOEVER CLOCKS IN STAYS UNTIL THE BELL. THEY COME FASTER TOWARDS THE END. THEY WANT TO GO HOME TOO.',
+  window: 'THE LONG WINDOW IS CLOSED. I SWITCHED OFF THE GRAVITY, SO THAT NOBODY WOULD SIT DOWN THERE AND WAVE AT THEM.',
+  tight: 'THE AIR STAYS IN AGAIN. I NO LONGER KNOW WHO IT IS FOR, BUT SOMEBODY WILL WANT IT. THANK YOU. ...NOW PUT OUT THAT TAIL.',
+  bus: 'THE POT ON LEGS IS THE SCHOOL BUS. PLEASE DO NOT SHAKE IT. THEY ALL GET OFF AT ONCE.',
   singing: 'THE STOKER IS SINGING. THAT IS NOT ALLOWED. ...HOW DOES THE SECOND VERSE GO?',
   knock: 'SOMEBODY KNOCKED ON THIS HATCH ONCE. I DID NOT OPEN. THAT IS ALSO THE RULE.',
   fourteen: 'FOURTEEN LAMPS. PUT THEM OUT. ...YOU MAY LEAVE ONE ON. SOMEBODY ASKED ME, ONCE.',
@@ -217,6 +233,8 @@ K.LESSONS = {
   dash: '{dash} to dash',
   flare: '{jump}, then {jump} again in the air',
   again: '{jump} again!',
+  float: '{steer} to float',
+  push: '{jump} at a wall to push off',
   dazzle: '{spark} at a lamp. Quick!',
 };
 // On a touch screen the buttons already carry the names of the moves.
@@ -252,13 +270,14 @@ K.BACKSTAGE = {
   played: 'A test player made of code. In one run it found everything on the ship, lit every lamp, beat both guardians and reached the ending, in nine and a half minutes of play. It knows where things are and thinks as long as it likes between steps, so expect to need longer. In the two big fights it reacts slowly and cannot see what comes. No person has played this version from start to end yet, so whether it is fair, and fun, is for you to say.',
   wrong: 'Late in the night the test player, wearing every sticker, landed the last blow on a guardian and the rules stopped dead. Blood named the exact line, and a test now guards it. The first fire tail looked bad enough that a person asked for a fox tail instead. A review found touch buttons that vanished and music that stayed silent on phones. Phones and controllers have only been tested in a simulated browser.',
   list: [
-    ['Rules', '3,100 lines of Blood and a map drawn in 670 lines of text. Together they are a 100 KB WebAssembly file.'],
-    ['Tests', '74. The largest search in them goes through 14 million situations.'],
-    ['Page', '5,500 lines of plain JavaScript, with no libraries.'],
-    ['Pictures', '102 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
+    ['Rules', '3,900 lines of Blood and a map drawn in 790 lines of text. Together they are a 117 KB WebAssembly file.'],
+    ['Tests', '99. The largest search in them goes through 16 million situations.'],
+    ['Difficulty', 'Three made-up players fight every machine thousands of times, and a search called CMA-ES moves its numbers until the fights go as planned.'],
+    ['Page', '6,000 lines of plain JavaScript, with no libraries.'],
+    ['Pictures', '130 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
     ['Music', '33 pieces ordered from lyria-4. 19 are in the game.'],
     ['Sound effects', 'No recordings. Each one is a few lines of code.'],
-    ['Price', 'About 45 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],
+    ['Price', 'About 53 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],
   ],
   full: 'This device has no room for a search that large.',
   start: 'Press a button to watch the rules of the game look for a way through the ship. This shows the whole map.',

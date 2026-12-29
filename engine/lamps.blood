@@ -2,7 +2,7 @@
 /// lamps, which stay lit. Lamplight is what mends.
 namespace kipina
 
-const CHARGE_MAX: u8 = 9
+pub const CHARGE_MAX: u8 = 9
 const LAMP_COST: u8 = 3
 /// Every nine lamps the ship gives something back.
 const LAMPS_EACH: u8 = 9
@@ -23,6 +23,8 @@ pub fn Game.in_reach(g: Game) -> (u8, u64, Mark) {
     let best: (u8, u64, Mark) = (0, 0, Mark { what: 0, col: 0, row: 0 })
     let lamp: u64 = 0
     let bed: u64 = 0
+    let valve: u64 = 0
+    let crack: u64 = 0
     for m in g.world.marks {
         let nth: u64 = 0
         let ready = false
@@ -31,12 +33,15 @@ pub fn Game.in_reach(g: Game) -> (u8, u64, Mark) {
             'g' => { nth = bed; bed += 1; ready = g.bed_ready(nth) }
             'R' => ready = g.echo != LISTENING,
             'Q' => ready = g.wave == 0,
+            VALVE => { nth = valve; valve += 1; ready = g.valve_ready(nth) }
+            CLOCK => ready = g.shift == 0,
+            CRACK => { nth = crack; crack += 1; ready = g.crack_open(nth) }
             'N' => ready = true,
             _ => {}
         }
         if !ready { continue }
         let (mx, my) = m.middle()
-        if distance(x - mx) < (if m.what == 'N' { 40.0 } else { 17.0 }) && distance(y - my) < 26.0 { best = (m.what, nth, m) }
+        if distance(x - mx) < (if m.what == 'N' { 40.0 } else if m.what == CRACK { 24.0 } else { 17.0 }) && distance(y - my) < 26.0 { best = (m.what, nth, m) }
     }
     // A dark lamp beside the Warden comes first, or it could not be lit at all.
     if best.0 == 0 { if g.warden_in_reach() is .Some(m) { return ('W', 0, m) } }
@@ -73,6 +78,9 @@ pub fn Game.give_spark(mut g: Game) {
         'g' => g.tend(nth, m),
         'R' => g.listen(m),
         'Q' => g.spin(),
+        VALVE => g.turn_valve(nth, m),
+        CLOCK => g.clock_in(),
+        CRACK => g.seal(nth, m),
         'N' => g.say(VISITED, 0),
         'W' => g.deliver(),
         PARCEL => g.choose_parcel(nth),

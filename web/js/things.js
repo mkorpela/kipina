@@ -32,6 +32,8 @@
     }
     return out;
   };
+  // What floats about at the long window: the picture, where it is in the room in tiles, how high, how fast.
+  const ADRIFT = [['deckchair', 35, 5.5, 34, 1], ['teacup', 43.5, 9, 20, 1.7], ['suitcase', 44.5, 12.5, 28, 0.8], ['deckchair', 54, 9, 34, -0.9], ['teacup', 15.5, 5, 20, -1.4], ['suitcase', 9, 12.5, 28, 1.1], ['teacup', 23, 12.5, 20, 1.2]];
   // The kiosk stands a little to the left of its mark, or it would hang over the edge of the lift shaft.
   // Its picture is measured in the units of the drawing: the middle of its feet is at KIOSK.x, KIOSK.y.
   const KIOSK = { x: 383, y: 886, scale: 0.106, aside: -8 };
@@ -135,6 +137,9 @@
       this.drawPost(s);
       this.drawTapes(s);
       this.drawWheel(s);
+      this.drawValves(s);
+      this.drawClock(s);
+      this.drawWindow(s);
       this.drawOldFox(s);
     },
 
@@ -559,6 +564,35 @@
       if (!(s.taken & (1 << i))) this.place('envelope', x + 14, y - 26 + Math.sin(this.time * 0.05) * 2, { wide: 14, mid: true });
     },
 
+    // The stuck valve is the last one. Once the water is out they are all turned.
+    drawValves(s) {
+      const done = !!(s.abilities & 262144);
+      this.engine.valves.forEach((m, i) => {
+        const x = m.col * 16 + 8;
+        const y = m.row * 16 + 17;
+        if (!this.sees(x - 40, y - 60, 80, 60)) return;
+        const open = done || (s.flood && (i === 3 || s.valves & (1 << i)));
+        const since = this.turned?.nth === i ? this.time - this.turned.at : 99;
+        const shake = since < 24 ? Math.sin(since * 1.4) * (1 - since / 24) * 1.6 : 0;
+        const wanted = s.flood ? !open : i === 3 && !done;
+        if (wanted) this.glow(x, y - 20, 36 + 5 * Math.sin(this.time * 0.12), 'rgba(255,110,80,.42)');
+        this.place(open ? 'valve1' : 'valve0', x + shake, y, { high: 42 });
+        if (i !== 3 || !s.flood) return;
+        // The burst pipe.
+        this.fx.add(2, () => ({ kind: 'dot', x: x + 6, y: y - 12, vx: 1 + Math.random() * 2.4, vy: -1.6 - Math.random() * 1.6, fall: 0.14, size: 1.4 + Math.random(), life: 26, color: Math.random() < 0.5 ? '#bff4ec' : '#5cc7bd' }));
+      });
+    },
+
+    drawClock(s) {
+      const m = this.engine.clock;
+      const x = m.col * 16 + 8;
+      const y = m.row * 16 + 17;
+      if (!this.sees(x - 40, y - 80, 80, 80)) return;
+      const late = s.shift && s.shift < 600;
+      if (s.shift) this.glow(x, y - 30, 58, late && this.time % 30 < 15 ? 'rgba(255,90,60,.5)' : 'rgba(255,200,110,.4)');
+      this.place(late ? 'clock1' : 'clock0', x + (late ? Math.sin(this.time * 1.9) * 0.7 : 0), y, { high: 52 });
+    },
+
     // ── In front ───────────────────────────────────────────────────────────
 
     drawHeat(s) {
@@ -598,6 +632,113 @@
       if (this.time % 3 === 0) this.fx.burst(cam.x + Math.random() * 400, y, 1, 1.4, ['#ffd257', '#ff8a3a'], 2, -0.06, 50);
     },
 
+    // The bilge fills up. When it is over the water runs out faster than it came.
+    drawFlood(s) {
+      const r = K.RECTS[17];
+      const floor = r.y + 15 * 16;
+      if (s.flood) this.water = s.flood;
+      else if (this.water && s.room === 17) { this.water += 2.6; if (this.water > floor + 20) this.water = 0; } else this.water = 0;
+      const y = this.water;
+      if (!y || y > floor + 12) return;
+      const g = this.g;
+      const [left, right] = [Math.max(r.x + 32, this.cam.x - 4), Math.min(r.x + r.w - 32, this.cam.x + 404)];
+      const wave = (x, k) => Math.sin(x * 0.05 + this.time * 0.05 * k) * 1.7 + Math.sin(x * 0.13 - this.time * 0.07 * k) * 1.1;
+      g.save();
+      g.beginPath();
+      g.rect(r.x + 32, r.y, r.w - 64, 15 * 16);
+      g.clip();
+      for (const [lift, color, k] of [[3, 'rgba(120,226,208,.34)', 0.7], [0, 'rgba(30,132,128,.52)', 1]]) {
+        g.beginPath();
+        g.moveTo(left, floor + 4);
+        for (let x = left; x <= right; x += 8) g.lineTo(x, y - lift + wave(x, k));
+        g.lineTo(right, floor + 4);
+        g.closePath();
+        g.fillStyle = color;
+        g.fill();
+      }
+      g.beginPath();
+      for (let x = left; x <= right; x += 8) g.lineTo(x, y + wave(x, 1));
+      g.strokeStyle = '#d8fff4';
+      g.lineWidth = 1.6;
+      g.stroke();
+      g.restore();
+      if (this.time % 9 === 0) this.fx.burst(left + Math.random() * (right - left), y + 14 + Math.random() * 30, 1, 0.4, ['#bff4ec'], 1.6, -0.05, 26);
+    },
+
+    // What was left behind at the long window goes round and round, and the cracks wait in the glass.
+    drawWindow(s) {
+      const r = K.RECTS[19];
+      if (!this.sees(r.x, r.y, r.w, r.h)) return;
+      const t = this.time;
+      for (const [name, col, row, high, k] of ADRIFT) {
+        const x = r.x + col * 16 + Math.sin(t * 0.006 * k + col) * 14;
+        const y = r.y + row * 16 + Math.cos(t * 0.008 * k + row) * 9;
+        if (this.sees(x - 30, y - 30, 60, 60)) this.place(name, x, y, { high, mid: true, turn: Math.sin(t * 0.004 * k + col * 2) * 0.7, alpha: 0.8 });
+      }
+      const done = !!(s.abilities & 1048576);
+      this.engine.cracks.forEach((m, i) => {
+        const x = m.col * 16 + 8;
+        const y = m.row * 16 + 8;
+        if (!this.sees(x - 50, y - 50, 100, 100)) return;
+        const shut = done || s.sealed & (1 << i);
+        const since = this.welded?.nth === i ? t - this.welded.at : 999;
+        if (!shut && s.air) this.glow(x, y, 40 + 6 * Math.sin(t * 0.16), 'rgba(150,200,255,.5)');
+        if (since < 150) this.glow(x, y, 44, `rgba(255,150,60,${0.6 * (1 - since / 150)})`);
+        const shake = !shut && s.air ? Math.sin(t * 1.7) * 0.5 : 0;
+        this.place(shut ? 'crack1' : 'crack0', x + shake, y, { high: 38, mid: true });
+      });
+    },
+
+    // The air on its way out: streaks and frost, all drawn to the open cracks.
+    drawWind(s) {
+      if (!s.air || s.room !== 19) return;
+      this.engine.cracks.forEach((m, i) => {
+        if (s.sealed & (1 << i)) return;
+        const x = m.col * 16 + 8;
+        const y = m.row * 16 + 8;
+        if (!this.sees(x - 130, y - 130, 260, 260)) return;
+        this.fx.add(1, () => {
+          const a = Math.random() * 7;
+          const far = 50 + Math.random() * 75;
+          const life = 26;
+          return { kind: 'dot', x: x + Math.cos(a) * far, y: y + Math.sin(a) * far, vx: (-Math.cos(a) * far) / life, vy: (-Math.sin(a) * far) / life, drag: 1, size: 0.8 + Math.random() * 0.9, life, color: Math.random() < 0.5 ? '#ffffff' : '#bcdcff' };
+        });
+      });
+    },
+
+    // Where the valves or cracks are that still need somebody, at the edge of the view.
+    drawWaySigns(s) {
+      const wanted = s.flood ? this.engine.valves.filter((_, i) => i !== 3 && !(s.valves & (1 << i)))
+        : s.air ? this.engine.cracks.filter((_, i) => !(s.sealed & (1 << i))) : [];
+      const g = this.g;
+      wanted.forEach((m) => {
+        const x = m.col * 16 + 8;
+        const y = m.row * 16 + (s.air ? 8 : -6);
+        const [l, t] = [this.cam.x + 16, this.cam.y + 52];
+        const [w, h] = [K.VIEW_W - 32, K.VIEW_H - 74];
+        const px = Math.min(l + w, Math.max(l, x));
+        const py = Math.min(t + h, Math.max(t, y));
+        if (px === x && py === y) return;
+        const way = Math.atan2(y - py, x - px);
+        const k = Math.sqrt(this.small);
+        g.save();
+        g.translate(px, py);
+        g.rotate(way);
+        g.beginPath();
+        g.moveTo(15 * k, 0);
+        g.lineTo(6 * k, -7 * k);
+        g.lineTo(6 * k, 7 * k);
+        g.closePath();
+        g.fillStyle = '#ff6a55';
+        g.strokeStyle = K.INK;
+        g.lineWidth = 1.8;
+        g.fill();
+        g.stroke();
+        g.restore();
+        this.place(s.air ? 'crack0' : 'valve0', px, py, { high: 21 * k, mid: true });
+      });
+    },
+
     // Lamplight, laid over the dark.
     drawLamplight(s) {
       this.engine.lamps.forEach((m, i) => {
@@ -617,7 +758,7 @@
       const g = this.g;
       const k = Math.sqrt(this.small);
       const what = String.fromCharCode(s.near);
-      const lift = { l: 58, N: 65, R: 64, Q: 66, g: 66, '%': 58, W: 66 }[what] || 50;
+      const lift = { l: 58, N: 65, R: 64, Q: 66, V: 58, C: 70, A: 34, g: 66, '%': 58, W: 66 }[what] || 50;
       const bed = what === 'g' ? this.engine.beds.findIndex((m) => near(m.col * 16 + 8, s.nearX, 9)) : -1;
       const x = what === 'N' ? s.nearX + KIOSK.aside : bed >= 0 ? bedX(this.engine.beds[bed], bed) : s.nearX;
       const y = s.nearY + 8 - lift + Math.sin(this.time * 0.1) * 1.2;
@@ -677,7 +818,7 @@
       const wide = parts.reduce((n, p) => n + p.wide + gap, -gap) / 2 + size * 0.7;
       const high = size * 1.05;
       const cx = Math.min(Math.max(m.x, this.cam.x + wide + 5), this.cam.x + K.VIEW_W - wide - 5);
-      const cy = Math.max(m.y - high - 9, this.cam.y + high + 30) + Math.sin(this.time * 0.09) * 1.6;
+      const cy = (m.under ? m.y + high + 11 : Math.max(m.y - high - 9, this.cam.y + high + 30)) + Math.sin(this.time * 0.09) * 1.6;
       m.box = [cx - wide - this.cam.x, cy - high - this.cam.y, wide * 2, high * 2];
       g.translate(cx, cy);
       g.scale(pop, pop);
@@ -685,9 +826,15 @@
       g.beginPath();
       g.roundRect(-wide, -high, wide * 2, high * 2, 4);
       // The same way round as the box, see drawBubble.
-      g.moveTo(tip + 6, high - 1);
-      g.lineTo(tip, high + 9);
-      g.lineTo(tip - 6, high - 1);
+      if (m.under) {
+        g.moveTo(tip - 6, 1 - high);
+        g.lineTo(tip, -high - 9);
+        g.lineTo(tip + 6, 1 - high);
+      } else {
+        g.moveTo(tip + 6, high - 1);
+        g.lineTo(tip, high + 9);
+        g.lineTo(tip - 6, high - 1);
+      }
       g.strokeStyle = K.INK;
       g.lineWidth = 3;
       g.stroke();

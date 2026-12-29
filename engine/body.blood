@@ -39,6 +39,11 @@ pub const STICKERS: u32 = 64512
 /// Grown in the garden: a spare cell, and a tail that charges twice as fast.
 pub const ROSE: u32 = 65536
 pub const LIVELY: u32 = 131072
+/// What the three rooms against the clock give: one more bulb, a last bulb that holds once, and static
+/// from every machine that breaks.
+pub const DIVER: u32 = 262144
+pub const OVERTIME: u32 = 524288
+pub const DUST: u32 = 1048576
 
 pub const BODY_W: f32 = 10.0
 pub const BODY_H: f32 = 14.0
@@ -64,6 +69,13 @@ const AIRMAIL_REST: u8 = 13
 /// Outside, everything falls this much slower.
 const LIGHT: f32 = 0.4
 const LIGHT_FALL_MAX: f32 = 2.4
+/// Without any weight: the push of the paws, how much of the speed stays, how fast that may get, the
+/// speed of a kick off a wall, and the hop out into the next room.
+const PADDLE: f32 = 0.11
+const COAST: f32 = 0.985
+const DRIFT_MAX: f32 = 2.4
+const PUSH_OFF: f32 = 3.6
+const HOP_OUT: f32 = 6.2
 /// How fast a draft carries, and how quickly it takes hold.
 const DRAFT_SPEED: f32 = 3.4
 const DRAFT_PULL: f32 = 0.6
@@ -197,6 +209,8 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
         b.vx = b.face * DASH_SPEED
         b.vy = 0.0
         if b.dash == 0 && !in_static { b.vx = b.face * run }
+    } else if floating(b.x, b.y + BODY_H * 0.5) {
+        did = b.float(w, input, steer, abilities)
     } else {
         if b.lock == 0 {
             let gain = if b.grounded { RUN_GAIN } else { AIR_GAIN }
@@ -263,6 +277,55 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
         b.flare_ready = true
     }
     if b.grounded && !was_grounded && fall_speed > 2.5 && did == .Nothing { did = .Landed }
+    did
+}
+
+/// No floor, no fall. Every direction is a gentle push, and nothing stops by itself. Whoever touches
+/// a wall can kick off it, in any direction.
+priv fn Body.float(mut b: Body, w: World, input: u32, steer: f32, abilities: u32) -> Move {
+    let rise: f32 = 0.0
+    if input & DOWN != 0 { rise += 1.0 }
+    if input & UP != 0 { rise -= 1.0 }
+    if steer != 0.0 { b.face = steer }
+    b.sliding = false
+    b.lock = 0
+    b.coyote = 0
+    b.vx = b.vx * COAST + steer * PADDLE
+    b.vy = b.vy * COAST + rise * PADDLE
+    let speed = std.f32.sqrt(b.vx * b.vx + b.vy * b.vy)
+    if speed > DRIFT_MAX {
+        // Too fast to paddle, so it wears off.
+        let less = std.num.max(DRIFT_MAX, speed * 0.96) / speed
+        b.vx *= less
+        b.vy *= less
+    }
+    let below = w.bars(b.x, b.y + 3.0, BODY_W, BODY_H, false)
+    let above = w.bars(b.x, b.y - 3.0, BODY_W, BODY_H, false)
+    let left = w.bars(b.x - 3.0, b.y, BODY_W, BODY_H, false)
+    let right = w.bars(b.x + 3.0, b.y, BODY_W, BODY_H, false)
+    let holds = below || above || left || right
+    if holds { b.flare_ready = true }
+    b.dash_ready = true
+    let did: Move = .Nothing
+    let flare = !holds && abilities & FLARE != 0 && b.flare_ready
+    if b.buffer > 0 && (holds || flare) {
+        b.buffer = 0
+        let (dx, dy) = (steer, rise)
+        if dx == 0.0 && dy == 0.0 {
+            // Straight away from the wall, or on ahead.
+            if below { dy = -1.0 } else if above { dy = 1.0 } else if left { dx = 1.0 } else if right { dx = -1.0 } else { dx = b.face }
+        }
+        let both: f32 = if dx != 0.0 && dy != 0.0 { 0.7 } else { 1.0 }
+        b.vx = dx * PUSH_OFF * both
+        b.vy = dy * PUSH_OFF * both
+        if flare { b.flare_ready = false }
+        did = if flare { .Flared } else { .Jumped }
+    }
+    // The weight comes back at the hatch, so the way out takes a hop.
+    if b.vy < 0.0 && !floating(b.x, b.y + BODY_H * 0.5 + b.vy) {
+        b.vy = -HOP_OUT
+        b.spring = 30
+    }
     did
 }
 

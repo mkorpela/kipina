@@ -27,7 +27,7 @@ K.Lessons = class {
   event(e, s) {
     const E = K.EV;
     switch (e.what) {
-      case E.JUMPED: if (s.x > 35 * 16) this.learn('jump'); break;
+      case E.JUMPED: if (s.room === 19) this.learn('push'); else if (s.x > 35 * 16) this.learn('jump'); break;
       case E.BEAT: this.learn('swipe'); break;
       case E.LIT: this.learn('run'); this.learn('spark'); break;
       case E.RESTED: this.learn('rest'); break;
@@ -74,7 +74,13 @@ K.Lessons = class {
       const near = dark.reduce((a, b) => (Math.abs(b.col * 16 - s.x) < Math.abs(a.col * 16 - s.x) ? b : a));
       return { id: s.charge < cost ? 'run' : 'dazzle', ...lampOf(near) };
     }
-    if (s.fighting || s.wave || s.heat) return null;
+    if (s.fighting || s.wave || s.heat || s.flood || s.shift || s.air) return null;
+    if (s.room === 19) {
+      if (!this.knows('float') && s.vy < -1.2) this.learn('float');
+      // It is high up in the room, so the signs hang under Kipinä there, clear of the meters.
+      const sign = !this.knows('float') ? me('float') : !this.knows('push') ? me('push') : null;
+      return sign && { ...sign, y: s.y + 16, under: true };
+    }
     if (s.abilities & 1 && !this.knows('kick')) { if (s.sliding) return me('kick'); if (s.room === 1 || (s.room === 3 && s.x < 15 * 16)) return me('cling'); }
     if (s.abilities & 2 && !this.knows('dash')) return me('dash');
     if (s.abilities & 4 && !this.knows('flare')) return me(s.grounded ? 'flare' : 'again');
@@ -125,7 +131,7 @@ K.Speaker = class {
   }
 
   step(s) {
-    const busy = s.fighting || s.heat || s.dead || s.wave;
+    const busy = s.fighting || s.heat || s.dead || s.wave || s.flood || s.shift || s.air;
     if (this.id) {
       if (busy) { this.yield(); return; }
       this.age++;

@@ -14,6 +14,9 @@ export async function engine() {
   for (const f of ['story', 'wasm', 'engine']) vm.runInContext(readFileSync(`${js}/${f}.js`, 'utf8'), ctx);
   const K = vm.runInContext('K', ctx);
   const e = await K.Engine.open();
+  // Room for the most crowded fight, made now by a second game that is given back at once.
+  const pair = [e.e.kip_new(0, 1), e.e.kip_new(0, 2)];
+  for (const g of pair) { e.game = g; e.drop(); }
   // A game is a stretch of memory, so copying that stretch copies the game.
   const from = 1040384;
   let size = 0;
@@ -22,6 +25,8 @@ export async function engine() {
     size = e.e.memory.buffer.byteLength;
     return new Uint8Array(e.e.memory.buffer);
   };
+  // Between two games there are no copies, so it may have grown then.
+  e.settle = () => { size = 0; };
   e.copy = () => all().slice(from);
   e.paste = (m) => all().set(m, from);
   // Thousands of copies that differ little are kept as the pages that differ from `base`.
@@ -104,7 +109,7 @@ export class Pilot {
     if (!s.openA) shut.add(T.SHUTTER_A);
     if (!s.openB) shut.add(T.SHUTTER_B);
     if (!s.lit) shut.add(T.SHUTTER_EYE);
-    if (s.fighting || s.wave) shut.add(T.GATE);
+    if (s.fighting || s.wave || s.flood || s.shift || s.air) shut.add(T.GATE);
     for (let i = 0; i < queue.length; i++) {
       for (const d of [1, -1, K.MAP_W, -K.MAP_W]) {
         const q = queue[i] + d;
@@ -126,19 +131,23 @@ export class Pilot {
     const first = this.s;
     const moves = [];
     for (const steer of [0, B.LEFT, B.RIGHT]) for (const act of [0, B.JUMP, ...(first.abilities & 2 ? [B.DASH] : []), ...(steer ? [B.STRIKE] : [B.DOWN | B.JUMP])]) moves.push(steer | act);
+    // Where there is no weight, up and down are ways to go too.
+    const floating = [];
+    for (const steer of [0, B.LEFT, B.RIGHT]) for (const rise of [0, B.UP, B.DOWN]) for (const act of [0, B.JUMP]) floating.push(steer | rise | act);
+    if (first.abilities & 2) floating.push(B.LEFT | B.DASH, B.RIGHT | B.DASH);
     const far = this.spread(goals);
     const W = this.K.MAP_W;
     const ahead = (x, y) => { const d = far[Math.floor((y + 7) / 16) * W + Math.floor((x + 5) / 16)]; return d < 0 ? 900 : d * 6; };
     const start = e.copy();
     const base = ahead(first.x, first.y);
     // Costs are whole frames, so a list per frame does as a queue.
-    const queue = [[{ mem: [], from: null, bits: 0, spent: 0, hp: first.hp }]];
+    const queue = [[{ mem: [], from: null, bits: 0, spent: 0, hp: first.hp, light: first.room === 19 }]];
     const known = new Set();
     let looked = 0;
     for (let cost = 0; cost < queue.length; cost++) {
       for (const n of queue[cost] || []) {
         if (++looked > most) { e.paste(start); if (process.env.PILOT_DEBUG) console.log(`stopped at ${looked} looks, cost ${cost}`); return null; }
-        for (const bits of moves) {
+        for (const bits of n.light ? floating : moves) {
           e.pasteOver(start, n.mem);
           for (let i = 0; i < HOLD; i++) e.tick(bits);
           const s = this.look();
@@ -155,7 +164,7 @@ export class Pilot {
           known.add(key);
           const spent = n.spent + HOLD + Math.max(0, n.hp - s[at.hp]) * 180;
           const when = Math.max(cost, spent + ahead(s[at.x], s[at.y]) - base);
-          (queue[when] ||= []).push({ mem: e.copyFrom(start), from: n, bits, hp: s[at.hp], spent });
+          (queue[when] ||= []).push({ mem: e.copyFrom(start), from: n, bits, hp: s[at.hp], spent, light: s[at.room] === 19 });
         }
         n.mem = null;
       }
@@ -174,12 +183,12 @@ export class Pilot {
     return null;
   }
 
-  goTo(won, goals, most = 250000) {
+  goTo(won, goals, most = 250000, wait = 6) {
     const found = this.seek(won, goals, most);
     if (!found) return 0;
     for (const bits of found.list) this.play(bits, HOLD);
     // Let go of everything for a moment, as anybody would when a picture comes up.
-    this.play(0, 6);
+    this.play(0, wait);
     return found.looked;
   }
 
@@ -414,6 +423,53 @@ export class Pilot {
     this.log(`won round ${this.s.round} in the hall with health ${this.s.hp}. Stickers: ${names.join(', ')}`);
   }
 
+  // The stuck valve, and then the other three before the water comes.
+  bilge() {
+    const { e } = this;
+    const turn = (nth) => {
+      if (!this.goTo((t, i) => t[i.near] === 86 && t[i.nearNth] === nth && t[i.grounded], [e.valves[nth]], 900000)) throw new Error(`could not reach valve ${nth}`);
+      this.spark();
+    };
+    turn(3);
+    const n = this.run.length;
+    if (!this.s.flood) throw new Error('the pipe did not burst');
+    for (const nth of [0, 2, 1]) turn(nth);
+    if (!(this.s.abilities & 262144)) throw new Error('the bilge is still full');
+    this.log(`the bilge is dry after ${((this.run.length - n) / 60).toFixed(0)} s, health ${this.s.hp}/${this.s.maxHp}`);
+    this.play(0, 90);
+  }
+
+  // Down to the long window, and all three cracks before the air is gone.
+  leak() {
+    const { e } = this;
+    const seal = (nth) => {
+      if (!this.goTo((t, i) => t[i.near] === 65 && t[i.nearNth] === nth, [e.cracks[nth]], 900000, 0)) throw new Error(`could not reach crack ${nth}`);
+      this.play(this.B.SPARK, 1);
+      if (!(this.s.sealed & (1 << nth)) && !(this.s.abilities & 1048576)) throw new Error(`crack ${nth} is still open, with ${this.s.air.toFixed(0)} left`);
+    };
+    const r = this.K.RECTS[19];
+    if (!this.goTo((t, i) => t[i.air] > 0, [{ col: r.x / 16 + 33, row: r.y / 16 + 4 }], 900000)) throw new Error('could not reach the long window');
+    const n = this.run.length;
+    for (const nth of [2, 1, 0]) seal(nth);
+    if (!(this.s.abilities & 1048576)) throw new Error('the window still leaks');
+    this.log(`the window is tight after ${((this.run.length - n) / 60).toFixed(0)} s, health ${this.s.hp}/${this.s.maxHp}`);
+    this.play(0, 90);
+  }
+
+  // Clock in, and hold out until the bell.
+  shift() {
+    if (!this.goTo((t, i) => t[i.near] === 67 && t[i.grounded], [this.e.clock], 900000)) throw new Error('could not reach the time clock');
+    this.spark();
+    if (!this.s.shift) throw new Error('the shift did not start');
+    const r = this.K.RECTS[18];
+    const inside = (f) => f.hp > 0 && f.x > r.x && f.x < r.x + r.w && f.y > r.y;
+    const hurts = this.hurts;
+    const how = this.fight((t) => t.foes.filter(inside), (t) => !t.shift, { weight: 7, plans: 60 });
+    if (how !== 'won' || !(this.s.abilities & 524288)) throw new Error(`the shift: ${how}`);
+    this.log(`the bell rang, health ${this.s.hp}/${this.s.maxHp}, ${this.hurts - hurts} knocks`);
+    this.play(0, 90);
+  }
+
   garden() {
     const { e, B } = this;
     this.log(`${this.s.seeds} seeds for the garden`);
@@ -516,9 +572,13 @@ const STAGES = {
       p.gather(index('2'));
       p.gather(all(4, 5));
       p.sorting();
+      p.leak();
       p.rest();
       p.gather(all(6, 7));
-      p.rest();
+      p.rest(p.e.stations.find((m) => p.inRoom(m, 10)));
+      p.bilge();
+      p.shift();
+      p.rest(p.e.stations.find((m) => p.inRoom(m, 10) && m.col > 120));
       p.boss(6, true);
       p.gather(index('3'));
       p.gather(index('6'));
@@ -565,6 +625,9 @@ const STAGES = {
   sorting: { save: (at, has) => [2, 0, has(1), at(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.sorting(); } },
   hall: { save: (at, has) => [2, 0, has(3), at(8), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.hall(); p.hall(); p.hall(); } },
   echoes: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.muistola(); } },
+  leak: { save: (at, has) => [2, 0, has(3), at(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.leak(); p.rest(); } },
+  bilge: { save: (at, has) => [2, 0, has(3), at(10), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.bilge(); } },
+  shift: { save: (at, has) => [2, 0, has(3), at(10, 120), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.shift(); p.rest(); } },
   garden: { save: (at, has) => [2, 0, has(3), at(2, 0), 0, 0, 0, 0, 0, 200, 0, 4, 0, 0, 0], run(p) { p.shop(); p.garden(); } },
   lamps: { save: (at, has) => [2, 0, has(7), at(0), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([0, 1, 3, 14]); } },
   lamps2: { save: (at, has) => [2, 0, has(7), at(2), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([2, 7, 15]); } },

@@ -3,7 +3,7 @@
 namespace kipina
 
 const WAVES: u8 = 3
-const PARCEL_NUTS: u32 = 10
+pub const PARCEL_NUTS: u32 = 10
 /// From this round on, some of the machines are from the night shift.
 const NIGHT_ROUND: u32 = 3
 /// An offer that is only a bag of nuts.
@@ -59,36 +59,39 @@ priv fn Game.lay_out(mut g: Game) {
     }
 }
 
-/// Send in the machines of this wave, never right next to the player.
+/// Send in the machines of this wave.
 priv fn Game.drop_in(mut g: Game) {
-    let r = ROOMS[LOST_ROOM]
-    let (px, _) = g.middle()
     let many = 1 + g.wave.to_u32() + std.num.min(g.round, 4) / 2
     if g.sturdy && many > 1 { many -= 1 }
-    for _ in 0..many {
-        for _ in 0..20 {
-            let what = COMERS[(random(mut g.rng) % 8).to_u64()]
-            // Carriers come with the night shift.
-            if what == 'p' && g.round < NIGHT_ROUND { what = 'c' }
-            let col = r.col * SCREEN_W + 3 + (random(mut g.rng) % 24).to_u64()
-            let row = 3 + (random(mut g.rng) % 9).to_u64()
-            if distance(col.to_f32() * TILE + 8.0 - px) < 90.0 { continue }
-            if what != 'f' {
-                // Down to whatever there is to stand on.
-                for _ in row..FLOOR {
-                    let under = g.world.tiles[(row + 1) * MAP_W + col]
-                    if under == LEDGE || under == HULL { break }
-                    row += 1
-                }
+    for _ in 0..many { g.drop_one(LOST_ROOM, if g.round >= NIGHT_ROUND { 20 } else { 0 }) }
+}
+
+/// Send in one machine, never right next to the player. `night` in 60 of them are from the night shift.
+pub fn Game.drop_one(mut g: Game, room: u64, night: u32) {
+    let r = ROOMS[room]
+    let (px, _) = g.middle()
+    for _ in 0..20 {
+        let what = COMERS[(random(mut g.rng) % 8).to_u64()]
+        // Carriers come with the night shift.
+        if what == 'p' && night == 0 { what = 'c' }
+        let col = r.col * SCREEN_W + 3 + (random(mut g.rng) % 24).to_u64()
+        let row = r.row * SCREEN_H + 3 + (random(mut g.rng) % 9).to_u64()
+        if distance(col.to_f32() * TILE + 8.0 - px) < 90.0 { continue }
+        if what != 'f' {
+            // Down to whatever there is to stand on.
+            for _ in row..r.row * SCREEN_H + FLOOR {
+                let under = g.world.tiles[(row + 1) * MAP_W + col]
+                if under == LEDGE || under == HULL { break }
+                row += 1
             }
-            let .Some(f) = Foe.from_mark(Mark { what, col, row }) else { continue }
-            let (wide, high) = f.size()
-            if g.world.blocked(f.x, f.y, wide, high, false) { continue }
-            if !g.sturdy && g.round >= NIGHT_ROUND && random(mut g.rng) % 3 == 0 { g.world.call_up(mut f) }
-            g.foes.push(f)
-            g.events.push(Event { what: DROPPED_IN, x: f.x + wide * 0.5, y: f.y + high * 0.5, value: f.kind.to_u32() })
-            break
         }
+        let .Some(f) = Foe.from_mark(Mark { what, col, row }) else { continue }
+        let (wide, high) = f.size()
+        if g.world.blocked(f.x, f.y, wide, high, false) { continue }
+        if !g.sturdy && random(mut g.rng) % 60 < night { g.world.call_up(mut f) }
+        g.foes.push(f)
+        g.events.push(Event { what: DROPPED_IN, x: f.x + wide * 0.5, y: f.y + high * 0.5, value: f.kind.to_u32() })
+        break
     }
 }
 

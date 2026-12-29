@@ -10,8 +10,9 @@ A comic-book metroidvania for the browser. Kipinä, a courier the size of a fox,
 starship Revontuli with a letter that is far too late. The lights are out, nine thousand people are
 asleep, and somebody on board is still awake.
 
-Seventeen rooms, two guardians, puzzle rooms, a post office, a garden, a hall that is never the same
-twice, and a story told in panels and letters. The rules of the game are written in
+Twenty rooms, two guardians, puzzle rooms, a bilge that floods while you work in it, a night shift that
+comes in faster and faster, a hall without gravity whose air is running out, a post office, a garden, a hall
+that is never the same twice, and a story told in panels and letters. The rules of the game are written in
 [Blood](https://github.com/anomalyco/blood), a new programming language, and compiled to WebAssembly;
 the page around them is plain JavaScript with no libraries.
 
@@ -58,7 +59,8 @@ The game saves in the browser's own storage. It sends nothing anywhere.
 | `engine/` | The rules, in Blood: movement, machines, guardians, puzzles, rooms, saving, and their tests |
 | `web/` | The page: drawing on a canvas, sound, input, the words of the story, pictures and music |
 | `tools/art/` | The orders for every picture and track, and the scripts that made, cut and packed them |
-| `tools/play/` | A player made of code that finishes the game, and scripts that check the page |
+| `tools/play/` | A player made of code that finishes the game, scripts that check the page, and the search for difficulty |
+| `.claude/skills/` | What making this taught us, written for the next agent: the rules in Blood, difficulty, prices, the coded player, art, publishing |
 
 The engine knows nothing about pictures. The page asks it for one step sixty times a second, and reads
 back a flat sheet of numbers and a list of events. Because a step depends only on the state and the
@@ -78,7 +80,7 @@ strikes, how long it rests. `tools/play/tune.mjs` looks for those numbers by its
 new to games like this, one used to them and one sharp, fight each machine many times. They react 200 to 400
 milliseconds late, press the wrong thing now and then, and cannot see what comes. A table in the same file says
 how such fights should go at that point in the story: how many knocks they cost, how long they last, and how
-often a guardian is beaten on the first try. [CMA-ES](https://arxiv.org/abs/1604.00772), a search for things that
+often a guardian or a room against the clock is beaten on the first try. [CMA-ES](https://arxiv.org/abs/1604.00772), a search for things that
 can only be tried out, then moves the numbers towards that table. New numbers are kept only if they do clearly
 better in fights the search never used. This happens while the game is built, so it does not change as you play.
 

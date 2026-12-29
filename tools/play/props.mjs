@@ -25,6 +25,8 @@ const seen = await page.evaluate((shoot) => {
     { kind: 'bed', at: e.beds, size: foot('bed', 27.5) },
     { kind: 'tape', at: e.tapes, size: foot('tape0', K.ATLAS.tape0[2] * 0.165) },
     { kind: 'wheel', at: [e.wheel], size: foot('wheel0', 44) },
+    { kind: 'valve', at: e.valves, size: foot('valve0', (K.ATLAS.valve0[2] / K.ATLAS.valve0[3]) * 42) },
+    { kind: 'clock', at: [e.clock], size: foot('clock0', (K.ATLAS.clock0[2] / K.ATLAS.clock0[3]) * 52) },
     { kind: 'wreck', at: [e.start41], size: [-30, 2, 25] },
     { kind: 'oldFox', at: e.finds.filter((f) => f.what === 'L'), size: [-10, 10, 25] },
   ];
@@ -68,6 +70,7 @@ const seen = await page.evaluate((shoot) => {
         rows.push({ kind: `${kind}-${d.kind}`, col: d.x / 16, row: d.y / 16, looks: true, held: 1, inWall: 0, picture: shot(d.x + d.w / 2, d.y + d.h / 2 + 25) });
       }
     }
+    for (const m of e.cracks) rows.push({ kind: 'crack', col: m.col, row: m.row, looks: true, held: 1, inWall: 0, picture: shot(m.col * 16 + 8, m.row * 16 + 30) });
     for (const f of e.finds) if (!once.has(f.what)) { once.add(f.what); rows.push({ kind: `find-${f.what === '*' ? 'page' : f.what === '+' ? 'cell' : f.what}`, col: f.col, row: f.row, looks: true, held: 1, inWall: 0, picture: shot(f.col * 16 + 8, f.row * 16 + 30) }); }
   }
   return rows;

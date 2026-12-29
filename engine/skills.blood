@@ -14,8 +14,9 @@ pub struct Skill {
     span: u32
 }
 
-/// For every kind of machine its ordinary self, then the night shift.
-pub const SKILLS: [Skill; 22] = [
+/// For every kind of machine its ordinary self, then the night shift. Last the three rooms against
+/// the clock, which read the numbers in their own way.
+pub const SKILLS: [Skill; 25] = [
     // the crawler
     Skill { hp: 3, warn: 26, speed: 2.1, rest: 70, span: 42 },
     Skill { hp: 5, warn: 18, speed: 2.76, rest: 40, span: 46 },
@@ -49,6 +50,12 @@ pub const SKILLS: [Skill; 22] = [
     // the mites inside it
     Skill { hp: 1, warn: 16, speed: 1.9, rest: 50, span: 0 },
     Skill { hp: 1, warn: 13, speed: 2.3, rest: 36, span: 0 },
+    // the flood: frames the water sinks after each valve, how fast it moves, how far down it starts
+    Skill { hp: 1, warn: 636, speed: 0.109, rest: 42, span: 1 },
+    // the night shift's shift: machines at once, the first gap and the last one in frames, seconds until the bell
+    Skill { hp: 10, warn: 95, speed: 1.0, rest: 30, span: 45 },
+    // the leak: how fast the air runs out for every open crack, how much each weld gives back
+    Skill { hp: 1, warn: 1, speed: 0.047, rest: 22, span: 1 },
 ]
 
 /// The numbers a machine goes by.

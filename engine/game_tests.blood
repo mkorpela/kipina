@@ -1456,3 +1456,283 @@ test "resting mends a carrier and takes its mites away" {
     g.restock(999)
     assert g.foes.len() == many && g.foes[at].hp > 0 && mites(g) == 0
 }
+
+// ── Against the clock ──────────────────────────────────────────────────────
+
+/// Did this happen in the last frame?
+priv fn Game.saw(g: Game, what: u8) -> bool {
+    for e in g.events { if e.what == what { return true } }
+    false
+}
+
+priv fn Game.valve(g: Game, nth: u64) -> Mark {
+    let n: u64 = 0
+    for m in g.world.marks {
+        if m.what != VALVE { continue }
+        if n == nth { return m }
+        n += 1
+    }
+    Mark { what: 0, col: 0, row: 0 }
+}
+
+/// Stand at a mark and press the spark button.
+priv fn Game.spark_at(mut g: Game, m: Mark) {
+    g.body = Body.new(m.col.to_f32() * TILE + 3.0, (m.row + 1).to_f32() * TILE - BODY_H)
+    let (x, y) = g.middle()
+    g.room = room_at(x, y)
+    g.freeze = 0
+    g.tick(0)
+    g.tick(SPARK)
+}
+
+test "the stuck valve is the lowest, and the only one that can be turned while it is dry" {
+    let g = fresh()
+    for nth in 0..3u64 { assert g.valve(nth).row < g.valve(3).row }
+    g.spark_at(g.valve(0))
+    assert g.flood == 0.0 && g.valves == 0
+    g.spark_at(g.valve(3))
+    assert g.flood > 0.0 && g.world.shut
+}
+
+test "the water rises, sinks for a while after a valve, and gives whoever it reaches a shock and a new start" {
+    let g = fresh()
+    g.world.power = true
+    g.spark_at(g.valve(3))
+    let first = g.flood
+    for _ in 0..60 { g.tick(0) }
+    assert g.flood < first
+    g.spark_at(g.valve(0))
+    let then = g.flood
+    for _ in 0..20 { g.tick(0) }
+    assert g.flood > then && g.valves == 1
+    // Now stay on the floor until it comes.
+    g.body = Body.new(g.valve(3).col.to_f32() * TILE, (g.valve(3).row + 1).to_f32() * TILE - BODY_H)
+    let hp = g.hp
+    let wet = false
+    for _ in 0..4000 {
+        g.tick(0)
+        if g.saw(DRENCHED) { wet = true; break }
+    }
+    assert wet && g.hp == hp - 1 && g.flood == 0.0 && g.valves == 0 && !g.world.shut
+    for _ in 0..60 { g.tick(0) }
+    let (x, _) = g.middle()
+    let (vx, _) = g.valve(3).middle()
+    assert distance(x - vx) < 17.0 && g.valve_ready(3)
+}
+
+test "three valves empty the bilge for good and leave one more bulb" {
+    let g = fresh()
+    let max = g.max_hp()
+    g.spark_at(g.valve(3))
+    for nth in [2u64, 1, 0] { g.spark_at(g.valve(nth)) }
+    assert g.abilities & DIVER != 0 && g.flood == 0.0 && !g.world.shut
+    assert g.max_hp() == max + 1 && g.hp == g.max_hp()
+    assert !g.valve_ready(3) && !g.valve_ready(0)
+    let save = g.save()
+    if Game.load(save, 5) is .Some(h) { assert h.abilities & DIVER != 0 && h.max_hp() == max + 1 } else { assert false }
+}
+
+/// Where the time clock stands.
+priv fn Game.clock(g: Game) -> Mark {
+    for m in g.world.marks { if m.what == CLOCK { return m } }
+    Mark { what: 0, col: 0, row: 0 }
+}
+
+test "the shift brings more and more machines, and the bell sends them home" {
+    let g = fresh()
+    g.world.power = true
+    g.spark_at(g.clock())
+    assert g.shift > 0 && g.world.shut
+    let came: [u32; 2] = [0, 0]
+    let all = g.shift_length()
+    let rang = false
+    for i in 0..all + 5 {
+        // Nobody is there long, so the room never fills up.
+        g.mercy = 9
+        g.tick(0)
+        if g.saw(DROPPED_IN) {
+            came[if i < all / 2 { 0 } else { 1 }] += 1
+            for n in 0..g.foes.len() { if room_at(g.foes[n].home_x, g.foes[n].home_y) == SHIFT_ROOM { g.foes[n].hp = 0 } }
+        }
+        if g.saw(CLOCKED_OUT) { rang = true }
+    }
+    assert rang && came[0] > 1 && came[1] > came[0]
+    assert g.abilities & OVERTIME != 0 && !g.world.shut
+    for f in g.foes { assert f.hp == 0 || room_at(f.home_x, f.home_y) != SHIFT_ROOM }
+}
+
+test "the hall never holds more machines than it should, and dying ends the shift" {
+    let g = fresh()
+    g.world.power = true
+    g.spark_at(g.clock())
+    let most: u32 = 0
+    for _ in 0..g.shift_length() - 10 {
+        g.mercy = 9
+        g.tick(0)
+        let here: u32 = 0
+        for f in g.foes { if f.hp > 0 && room_at(f.home_x, f.home_y) == SHIFT_ROOM { here += 1 } }
+        most = std.num.max(most, here)
+    }
+    assert most == SKILLS[SHIFT_SKILL].hp.to_u32()
+    g.wake()
+    assert g.shift == 0 && !g.world.shut && g.abilities & OVERTIME == 0
+    for f in g.foes { assert room_at(f.home_x, f.home_y) != SHIFT_ROOM }
+}
+
+test "with the time card the last bulb holds once between two rests" {
+    let g = fresh()
+    g.world.power = true
+    g.abilities |= OVERTIME
+    g.hp = 1
+    g.lose_bulb()
+    assert g.hp == 1 && g.borrowed
+    g.lose_bulb()
+    assert g.hp == 0
+    g.wake()
+    assert !g.borrowed
+}
+
+// ── The long window ────────────────────────────────────────────────────────
+
+/// The `nth` crack in the glass.
+priv fn Game.crack(g: Game, nth: u64) -> Mark {
+    let n: u64 = 0
+    for m in g.world.marks {
+        if m.what != CRACK { continue }
+        if n == nth { return m }
+        n += 1
+    }
+    Mark { what: 0, col: 0, row: 0 }
+}
+
+/// Float just behind the gate, with the leak begun.
+priv fn at_the_window() -> Game {
+    let g = fresh()
+    g.world.power = true
+    let r = ROOMS[WINDOW_ROOM]
+    g.body = Body.new((r.col * SCREEN_W + 36).to_f32() * TILE, (r.row * SCREEN_H + 5).to_f32() * TILE)
+    g.room = WINDOW_ROOM
+    g.freeze = 0
+    g.tick(0)
+    g
+}
+
+test "without weight nothing falls, every direction is a push, and it goes on by itself" {
+    let g = at_the_window()
+    g.abilities |= DUST
+    let (x, y) = (g.body.x, g.body.y)
+    for _ in 0..60 { g.tick(0) }
+    assert distance(g.body.y - y) < 1.0 && distance(g.body.x - x) < 1.0
+    for _ in 0..20 { g.tick(UP) }
+    assert g.body.y < y
+    let speed = g.body.vy
+    for _ in 0..10 { g.tick(0) }
+    assert speed < -1.0 && g.body.vy < speed * 0.7
+    for _ in 0..60 { g.tick(DOWN | RIGHT) }
+    assert g.body.vy > 0.0 && g.body.x > x
+}
+
+test "whoever touches a wall can kick off it in any direction" {
+    let g = at_the_window()
+    g.abilities |= DUST
+    for _ in 0..200 { g.tick(UP) }
+    let y = g.body.y
+    g.tick(0)
+    g.tick(JUMP)
+    assert g.body.vy > 3.0
+    for _ in 0..20 { g.tick(JUMP) }
+    assert g.body.y > y + 40.0
+    // In the middle of the hall there is nothing to kick.
+    g.tick(0)
+    let speed = g.body.vy
+    g.tick(JUMP)
+    assert g.body.vy <= speed
+}
+
+test "the leak begins behind the gate, and the air runs slower with every crack that is welded" {
+    let g = at_the_window()
+    assert g.air > 0.0 && g.world.shut
+    let lost: [f32; 3] = [0.0; 3]
+    for nth in 0..3u64 {
+        let before = g.air
+        for _ in 0..30 { g.tick(0) }
+        lost[nth] = before - g.air
+        if nth < 2 { g.spark_at(g.crack(nth)) }
+    }
+    assert g.sealed == 3
+    assert lost[0] > lost[1] && lost[1] > lost[2] && lost[2] > 0.0
+}
+
+test "when the air is gone the wind throws you into the airlock, and what is welded holds" {
+    let g = at_the_window()
+    let hp = g.hp
+    g.spark_at(g.crack(1))
+    let gone = false
+    for _ in 0..6000 {
+        g.mercy = 9
+        g.tick(0)
+        if g.saw(BLOWN_OUT) { gone = true; break }
+    }
+    assert gone && g.hp == hp - 1 && g.air == 0.0 && !g.world.shut && g.sealed == 2
+    for _ in 0..120 { g.tick(0) }
+    // Nothing leaks in there, and nobody is inside a wall.
+    assert g.air == 0.0 && g.room == WINDOW_ROOM && !g.world.blocked(g.body.x, g.body.y, BODY_W, BODY_H, false)
+    // Back in, only two are left.
+    let r = ROOMS[WINDOW_ROOM]
+    g.body = Body.new((r.col * SCREEN_W + 36).to_f32() * TILE, (r.row * SCREEN_H + 5).to_f32() * TILE)
+    g.tick(0)
+    assert g.air > 0.0 && !g.crack_open(1) && g.crack_open(0) && g.crack_open(2)
+    g.spark_at(g.crack(0))
+    g.spark_at(g.crack(2))
+    assert g.abilities & DUST != 0 && g.air == 0.0 && !g.world.shut && g.hp == g.max_hp()
+    // Now it holds for good, in a save too.
+    g.body = Body.new((r.col * SCREEN_W + 36).to_f32() * TILE, (r.row * SCREEN_H + 5).to_f32() * TILE)
+    for _ in 0..30 { g.tick(0) }
+    assert g.air == 0.0
+    if Game.load(g.save(), 5) is .Some(h) { assert h.abilities & DUST != 0 } else { assert false }
+}
+
+test "the gentle way to play leaves more time for the leak" {
+    let lost: [f32; 2] = [0.0; 2]
+    for i in 0..2u64 {
+        let g = at_the_window()
+        g.sturdy = i == 1
+        let before = g.air
+        for _ in 0..60 { g.tick(0) }
+        lost[i] = before - g.air
+    }
+    assert lost[1] > 0.0 && lost[1] < lost[0] * 0.7
+}
+
+test "the wind pulls whoever floats by a crack, but not so hard that nobody gets away" {
+    let g = at_the_window()
+    let (x, y) = g.crack(2).middle()
+    g.body = Body.new(x - 70.0, y - 5.0)
+    for _ in 0..30 {
+        g.mercy = 9
+        g.tick(0)
+    }
+    assert g.body.vx > 0.2
+    let away = false
+    for _ in 0..90 {
+        g.mercy = 9
+        g.tick(LEFT)
+        if g.body.vx < -0.5 { away = true }
+    }
+    assert away
+}
+
+test "with dust in the tail every broken machine gives static" {
+    for (dust, charge) in [(0u32, 0u8), (DUST, 2)] {
+        let g = fresh()
+        g.abilities |= dust
+        g.charge = 0
+        for i in 0..g.foes.len() {
+            if g.foes[i].kind != CRAWLER { continue }
+            g.hit_foe(i, 99, 9, false)
+            assert g.foes[i].hp == 0
+            break
+        }
+        assert g.charge == charge
+    }
+}

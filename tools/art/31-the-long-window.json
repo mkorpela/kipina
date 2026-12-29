@@ -1,0 +1,59 @@
+{
+ "style": "",
+ "jobs": [
+  {
+   "name": "draft-window",
+   "prompt": "A long promenade deck on the outside edge of a gigantic old starship, wide panorama: one single enormous curved window of many tall arched panes in brass and iron frames runs along the whole back wall, with deep space, pale stars and a faint blue-violet nebula behind it. The gravity is switched off: a few wicker deck chairs, tea cups, a parasol and an open umbrella float weightless and far away in the hall. Frost flowers grow along the frames. On two of the panes there are large soft silvery smudges of dust, like the print of two enormous wings that once leaned against the glass from outside. Nobody is there. Palette: deep night blue, frosty lilac, pale silver, a little aged brass.\n\nThis is a background layer for a side-scrolling game, seen straight from the side with a level horizon. Match the reference image's modern European science-fiction comic album look: black ink outlines, flat cel colours, one shadow tone, halftone dots in the shadows. Keep it atmospheric and calm: medium-low contrast, distant shapes paler and hazier, nothing sharp or bright in the lower middle, so that small characters in front stay readable. No characters, no creatures, no text, no letters, no numbers, no frame, no border.",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  },
+  {
+   "name": "props-11",
+   "prompt": "Sheet of exactly 6 separate game props in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow around the shapes. Row 1: 1 a round star-shaped hole broken in a thick pane of pale blue ship's glass, about as wide as it is high, jagged splinters round a black middle, a few long cracks reaching outwards, a little white frost on the rim; 2 exactly the same broken star of glass, now covered by a round riveted brass and copper patch plate with a glowing orange fresh weld seam around it; 3 a round brass air pressure dial with a cream face without any numbers or letters, one red needle and a small whistle on top. Row 2: 4 an old wicker deck chair with a striped cushion, floating at a tilt; 5 a white tea cup with a saucer, floating apart, with one round floating blob of tea; 6 an open leather suitcase from which a striped sock and a teddy bear float out.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, warm brass with rivets, crisp clean silhouettes. These are shown small on a screen, so: big simple shapes, thick outlines, few details, strong contrast. Seen perfectly straight from the front. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "props-5",
+    "props-3"
+   ],
+   "plain": true
+  },
+  {
+   "name": "draft-dust",
+   "prompt": "The small fox robot of the reference image floats weightless in front of an enormous old ship's window that has just been mended with a round brass patch, and looks in wonder at its own tail, which is covered in glittering silver dust that sparkles like tiny stars and crackles with little blue sparks. On the outside of the glass behind it there is the large soft silvery print of two gigantic wings. Tea cups and a teddy bear float around. Bold comic action background of radiating lilac and night-blue speed lines.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, dramatic light, warm and readable for children. One single full-bleed illustration, no panel borders, no frame. No text, no letters, no numbers, no logos, no watermark, no speech bubbles, no captions.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "get-express"
+   ],
+   "plain": true
+  },
+  {
+   "name": "bg-window",
+   "prompt": "Redraw the FIRST reference image exactly: the same composition, the same lines, the same colours, the same light and every object in the same place. Change only one thing: on the window, the wing print is not from a bird. It is the soft silvery dust print of the two spread wings of a gigantic friendly MOTH like the one in the SECOND reference image: two broad, smooth, rounded upper wings and two smaller rounded lower wings, no feathers at all, scalloped edges, a few fine veins and one large round eye spot on each upper wing. The left and the right wing belong to one single moth that leaned against the glass, so they mirror each other with a gap between them. Keep it faint and calm. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "draft-window",
+    "foe-moth"
+   ],
+   "plain": true
+  },
+  {
+   "name": "get-dust",
+   "prompt": "Redraw the FIRST reference image exactly: the same composition, the same lines, the same colours, the same light and every object in the same place. Change only one thing: on the round window, the wing print is not from a bird. It is the soft silvery dust print of the two spread wings of a gigantic friendly MOTH like the one in the SECOND reference image: two broad, smooth, rounded upper wings and two smaller rounded lower wings, no feathers at all, scalloped edges, a few fine veins and one large round eye spot on each upper wing. The brass patch sits in the middle between the wings. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "draft-dust",
+    "foe-moth"
+   ],
+   "plain": true
+  }
+ ]
+}

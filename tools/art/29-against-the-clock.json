@@ -1,0 +1,59 @@
+{
+ "style": "",
+ "jobs": [
+  {
+   "name": "bg-bilge",
+   "prompt": "The bilge at the very bottom of a gigantic starship, wide panorama: a long low vaulted hall of riveted iron ribs like the inside of a whale, huge rusty pipes and big silent pump engines with flywheels along the back wall, old high-water stains in even horizontal bands on the walls, a few hanging caged work lamps glowing faint green, thin drips of water. Palette: deep bottle green, wet slate blue, rust orange accents, pale mint light.\n\nThis is a background layer for a side-scrolling game, seen straight from the side with a level horizon. Match the reference image's modern European science-fiction comic album look: black ink outlines, flat cel colours, one shadow tone, halftone dots in the shadows. Keep it atmospheric and calm: medium-low contrast, distant shapes paler and hazier, nothing sharp or bright in the lower middle, so that small characters in front stay readable. No characters, no creatures, no text, no letters, no numbers, no frame, no border.",
+   "aspect": "21:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  },
+  {
+   "name": "bg-shift",
+   "prompt": "The clocking-in hall for the night shift of an old steam-age starship: a tall square hall with long rows of empty lockers and coat hooks with red work coats and caps, a balcony with railings, one gigantic round brass clock face without any numbers or letters high on the back wall with its two hands standing still, brass bells on brackets, long pipes. Quiet and a little eerie, as if everybody had left a moment ago. Palette: oxblood red, dark plum, aged brass, dusty cream light.\n\nThis is a background layer for a side-scrolling game, seen straight from the side with a level horizon. Match the reference image's modern European science-fiction comic album look: black ink outlines, flat cel colours, one shadow tone, halftone dots in the shadows. Keep it atmospheric and calm: medium-low contrast, distant shapes paler and hazier, nothing sharp or bright in the lower middle, so that small characters in front stay readable. No characters, no creatures, no text, no letters, no numbers, no frame, no border.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  },
+  {
+   "name": "props-10",
+   "prompt": "Sheet of exactly 6 separate game props in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow around the shapes. Row 1: 1 a big round red valve wheel with five spokes on a short stout rusty iron pipe that stands on the ground, a small dark lamp on the pipe; 2 exactly the same valve on exactly the same pipe, the wheel now turned a little and painted bright mint-white, the small lamp shining white; 3 a tall old time clock for factory workers standing on the ground: a wooden and brass cabinet on a stout foot with a round cream clock face without numbers, a slot for cards below it and one brass bell on top. Row 2: 4 exactly the same time clock with the bell swinging and shaking hard, small motion lines beside it; 5 a fat round light bulb inside a brass diver's cage with a ring on top, shining warm yellow; 6 a small cream-coloured cardboard time card with two rows of round punched holes and a brass clip on top, one big red ink stamp of a smiling moth on it.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, warm brass with rivets, crisp clean silhouettes. These are shown small on a screen, so: big simple shapes, thick outlines, few details, strong contrast. Seen perfectly straight from the front. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "props-5",
+    "props-3"
+   ],
+   "plain": true
+  },
+  {
+   "name": "get-diver",
+   "prompt": "The small fox robot of the reference image stands dripping wet on top of a huge iron pump and holds up a fat round light bulb in a brass diver's cage, which shines warm yellow over its happy face. Below it dark green water swirls away down a drain in a big spiral, carrying a rubber boot and a few letters in round loops. Bold comic action background of radiating mint and teal speed lines.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, dramatic light, warm and readable for children. One single full-bleed illustration, no panel borders, no frame. No text, no letters, no numbers, no logos, no watermark, no speech bubbles, no captions.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "get-express"
+   ],
+   "plain": true
+  },
+  {
+   "name": "get-card",
+   "prompt": "The small fox robot of the reference image leans, tired and proud, against a tall old brass-and-wood time clock with a ringing bell on top, and holds up a cream-coloured cardboard time card with round punched holes and a big red ink stamp of a smiling moth. Around it on the floor sit many small crimson-and-brass robots of the night shift, all of them fast asleep. Bold comic action background of radiating oxblood red and cream speed lines.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, dramatic light, warm and readable for children. One single full-bleed illustration, no panel borders, no frame. No text, no letters, no numbers, no logos, no watermark, no speech bubbles, no captions.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "get-express",
+    "night-crawler"
+   ],
+   "plain": true
+  }
+ ]
+}

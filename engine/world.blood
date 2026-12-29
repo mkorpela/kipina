@@ -4,7 +4,7 @@ namespace kipina
 pub const TILE: f32 = 16.0
 /// The whole ship, in tiles.
 pub const MAP_W: u64 = 180
-pub const MAP_H: u64 = 85
+pub const MAP_H: u64 = 102
 
 pub const AIR: u8 = 0
 pub const HULL: u8 = 1
@@ -44,7 +44,7 @@ pub struct World {
     tiles: Vec<u8>
     marks: Vec<Mark>
     /// How hard the machines are, by kind. Only tools/play/tune.mjs ever changes them.
-    skills: [Skill; 22]
+    skills: [Skill; 25]
     /// The gentle way to play.
     gentle: bool
     /// The gates of the room being fought in are shut.
@@ -81,7 +81,10 @@ pub const CHIMNEY_ROOM: u64 = 12
 pub const OUTSIDE_ROOM: u64 = 13
 pub const SORTING_ROOM: u64 = 14
 pub const LOST_ROOM: u64 = 16
-pub const ROOMS: [Room; 17] = [
+pub const BILGE_ROOM: u64 = 17
+pub const SHIFT_ROOM: u64 = 18
+pub const WINDOW_ROOM: u64 = 19
+pub const ROOMS: [Room; 20] = [
     Room { col: 1, row: 3, wide: 1, high: 1 },
     Room { col: 0, row: 3, wide: 1, high: 1 },
     Room { col: 2, row: 1, wide: 1, high: 3 },
@@ -99,6 +102,9 @@ pub const ROOMS: [Room; 17] = [
     Room { col: 0, row: 4, wide: 2, high: 1 },
     Room { col: 0, row: 0, wide: 1, high: 2 },
     Room { col: 1, row: 0, wide: 1, high: 1 },
+    Room { col: 2, row: 5, wide: 2, high: 1 },
+    Room { col: 4, row: 5, wide: 1, high: 1 },
+    Room { col: 0, row: 5, wide: 2, high: 1 },
 ]
 
 /// The room holding a point, or the first one for a point outside every room.
@@ -178,6 +184,13 @@ pub fn World.tile(w: World, col: i64, row: i64) -> u8 {
 pub fn weightless(x: f32, y: f32) -> bool {
     let r = ROOMS[OUTSIDE_ROOM]
     x >= (r.col * SCREEN_W).to_f32() * TILE && y < ((r.row + r.high) * SCREEN_H).to_f32() * TILE
+}
+
+/// At the long window there is none at all.
+@inline
+pub fn floating(x: f32, y: f32) -> bool {
+    let r = ROOMS[WINDOW_ROOM]
+    y >= (r.row * SCREEN_H).to_f32() * TILE && x < ((r.col + r.wide) * SCREEN_W).to_f32() * TILE
 }
 
 /// Which tile column or row a coordinate falls in.

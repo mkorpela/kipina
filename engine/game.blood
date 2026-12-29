@@ -34,7 +34,7 @@ pub const DAWN: u8 = 25
 pub const FLUFFED: u8 = 26
 pub const BATTED: u8 = 27
 pub const SIZZLED: u8 = 28
-/// The heat starts to rise in the chimney, and is outrun.
+/// The heat starts to rise in the chimney (or the water in the bilge, value 1), and is outrun.
 pub const RUMBLED: u8 = 29
 pub const ESCAPED: u8 = 30
 /// A plate went down or the lamp-eye lit up: 0 and 1 for the plates, 2 for the eye.
@@ -74,6 +74,22 @@ pub const POWERED: u8 = 52
 pub const SPILLED: u8 = 61
 /// Lamplight dazzles the Warden.
 pub const DAZZLED: u8 = 53
+/// The bilge: a valve is turned (value: which), the water gets the player, and it all runs out.
+pub const TURNED: u8 = 54
+pub const DRENCHED: u8 = 55
+pub const DRAINED: u8 = 56
+/// The clocking-in hall: the shift starts, a machine goes home, and the bell (value 1 the first time).
+pub const CLOCKED_IN: u8 = 57
+pub const WENT_HOME: u8 = 58
+pub const CLOCKED_OUT: u8 = 59
+/// The long window: the air starts to leak, a crack is welded (value: which), all of them are, and the
+/// air has run out.
+pub const LEAKING: u8 = 62
+pub const SEALED: u8 = 63
+pub const AIRTIGHT: u8 = 64
+pub const BLOWN_OUT: u8 = 65
+/// The last bulb held, on overtime.
+pub const HELD: u8 = 60
 
 @derive(Copy)
 pub struct Event {
@@ -195,6 +211,19 @@ pub struct Game {
     /// How high the heat has risen in the chimney, or 0.0 when there is none.
     heat: f32
     escaped: bool
+    /// How high the water has risen in the bilge, or 0.0 when there is none, the valves turned so far,
+    /// and the frames it still sinks.
+    flood: f32
+    valves: u8
+    still: u32
+    /// Frames left of the shift in the clocking-in hall, and until the next machine comes.
+    shift: u32
+    next: u32
+    /// The air left at the long window, or 0.0 while nothing leaks, and the cracks welded so far.
+    air: f32
+    sealed: u8
+    /// The last bulb has held once since the last rest.
+    borrowed: bool
     /// The recorder: what it is doing, what it remembers, and where it is in playing it.
     echo: u8
     track: Vec<Trace>
@@ -277,6 +306,14 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
         nuts: 0,
         heat: 0.0,
         escaped: false,
+        flood: 0.0,
+        valves: 0,
+        still: 0,
+        shift: 0,
+        next: 0,
+        air: 0.0,
+        sealed: 0,
+        borrowed: false,
         echo: SILENT,
         track: [],
         echo_at: 0,
@@ -293,6 +330,7 @@ pub fn Game.max_hp(g: Game) -> u8 {
     }
     if g.abilities & SPARE != 0 { max += 1 }
     if g.abilities & ROSE != 0 { max += 1 }
+    if g.abilities & DIVER != 0 { max += 1 }
     if g.bright >= 2 { max += 1 }
     max
 }
@@ -371,6 +409,9 @@ pub fn Game.duel(mut g: Game, letter: u8, night: bool, col: u32, row: u32, at_co
         if night { g.world.call_up(mut f) }
         g.foes.push(f)
     }
+    if letter == VALVE { g.turn_valve(3, Mark { what: VALVE, col: at_col.to_u64(), row: at_row.to_u64() }) }
+    if letter == CLOCK { g.clock_in() }
+    if letter == CRACK { g.run_air() }
 }
 
 /// A moth for every lamp that is lit.
@@ -413,6 +454,11 @@ pub fn Game.wake(mut g: Game) {
     g.fighting = false
     g.world.shut = false
     g.heat = 0.0
+    g.dry_out()
+    g.shift = 0
+    g.air = 0.0
+    g.sealed = 0
+    g.borrowed = false
     g.forget_puzzle()
     g.wave = 0
     g.again = false
@@ -489,6 +535,9 @@ pub fn Game.tick(mut g: Game, input: u32) {
     g.rest()
     g.change_room()
     g.raise_heat()
+    g.raise_water()
+    g.run_shift()
+    g.run_air()
     g.rub_static()
     g.mend_by_lamps()
     g.grow_garden()
@@ -651,6 +700,7 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
         } else {
             g.freeze = 6
             g.nuts += nuts_in(f)
+            g.dust_charge()
             g.events.push(Event { what: BEAT, x: at_x, y: at_y, value: f.kind.to_u32() })
         }
     }
@@ -858,10 +908,11 @@ priv fn Game.stamp_out(mut g: Game, press: Foe) {
     }
 }
 
-/// The brass nuts a machine leaves behind. Those in the hall of lost parcels never run out, and the
-/// parcel is what they are beaten for, so they leave only one.
+/// The brass nuts a machine leaves behind. Those in the hall of lost parcels and on the night shift's
+/// shift never run out, and it is not them that anybody goes there for, so they leave only one.
 pub fn nuts_in(f: Foe) -> u32 {
-    if room_at(f.home_x, f.home_y) == LOST_ROOM { return if f.kind == MITE { 0 } else { 1 } }
+    let home = room_at(f.home_x, f.home_y)
+    if home == LOST_ROOM || home == SHIFT_ROOM { return if f.kind == MITE { 0 } else { 1 } }
     if f.kind == MITE { return 1 }
     let more: u32 = if f.night { 2 } else { 0 }
     more + match f.kind { WISP => 2, CRAWLER => 3, SENTRY | CARRIER => 4, _ => 5 }
@@ -950,8 +1001,14 @@ priv fn Game.settle_contact(mut g: Game) {
     }
 }
 
-/// One bulb less. Until the first lamp is lit everything is practice, and the last bulb holds.
-priv fn Game.lose_bulb(mut g: Game) {
+/// One bulb less. Until the first lamp is lit everything is practice, and the last bulb holds. With
+/// the time card it holds once more after every rest.
+pub fn Game.lose_bulb(mut g: Game) {
+    if g.hp == 1 && g.abilities & OVERTIME != 0 && !g.borrowed {
+        g.borrowed = true
+        g.say(HELD, 0)
+        return
+    }
     if g.hp > 1 || g.world.power { g.hp -= 1 }
 }
 
@@ -971,7 +1028,7 @@ priv fn Game.take_hit(mut g: Game, from_x: f32) {
     g.body.lock = 12
 }
 
-priv fn Game.die(mut g: Game) {
+pub fn Game.die(mut g: Game) {
     g.deaths += 1
     g.dead = DEATH_FRAMES
     g.say(DIED, 0)
@@ -1054,6 +1111,7 @@ priv fn Game.rest(mut g: Game) {
         g.pod = i
         g.stops |= 1u32 << i.to_u32()
         g.hp = g.max_hp()
+        g.borrowed = false
         g.restock(g.room)
         g.say(RESTED, i.to_u32())
     }
@@ -1086,7 +1144,7 @@ pub const SAVE_VERSION: u32 = 2
 pub const SAVE_LEN: u64 = 15
 const OLD_SAVE_LEN: u64 = 8
 /// Abilities that no find explains: bought, won or grown.
-const EARNED: u32 = CHART | FAST | THRIFTY | SPARE | STICKERS | ROSE | LIVELY
+const EARNED: u32 = CHART | FAST | THRIFTY | SPARE | STICKERS | ROSE | LIVELY | DIVER | OVERTIME | DUST
 
 pub fn Game.save(g: Game) -> [u32; 15] {
     let flags: u32 = 0

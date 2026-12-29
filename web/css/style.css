@@ -215,7 +215,7 @@ button.big { font: 400 26px/1 Bangers, Impact, sans-serif; background: var(--lam
 }
 @keyframes slam { from { opacity: 0; transform: translateX(45%) scale(1.25); } }
 
-#map-view { width: min(100%, calc((100dvh - 330px) * 2.086)); min-width: min(100%, 320px); aspect-ratio: 2920 / 1400; background: var(--deep); border: 4px solid var(--ink); }
+#map-view { width: min(100%, calc((100dvh - 330px) * 1.746)); min-width: min(100%, 320px); aspect-ratio: 2920 / 1672; background: var(--deep); border: 4px solid var(--ink); }
 #log-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; width: 100%; }
 .leaf { padding: 0; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 4px; font: 400 44px Bangers, Impact, sans-serif; }
 .leaf img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -336,8 +336,8 @@ input[type=checkbox] { width: 26px; height: 26px; margin: 0; accent-color: var(-
   #story[data-kind=letter] #panel-text { grid-area: 1 / 1 / 3 / 2; justify-self: center; max-width: 620px; padding: .8em 1.3em; gap: .4em; font-size: clamp(13px, 4.4vh, 16px); rotate: 0deg; }
   /* The map is as large as it can be, with its words and the way back in one row below. */
   #map .sheet { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  #map-view, #map .sheet:has(#tubes:not([hidden])) #map-view { grid-column: 1 / -1; justify-self: center; min-width: 0; width: min(100%, calc((100dvh - 126px) * 2.086)); }
-  #map .sheet:has(#tubes:not([hidden])) #map-view { width: min(100%, calc((100dvh - 186px) * 2.086)); }
+  #map-view, #map .sheet:has(#tubes:not([hidden])) #map-view { grid-column: 1 / -1; justify-self: center; min-width: 0; width: min(100%, calc((100dvh - 126px) * 1.746)); }
+  #map .sheet:has(#tubes:not([hidden])) #map-view { width: min(100%, calc((100dvh - 186px) * 1.746)); }
   #tubes { grid-column: 1 / -1; margin: 0; }
   #map-goal { font-size: 14px; line-height: 1.25; }
   #map h2, #map-count, #map-tubes { display: none; }
@@ -360,7 +360,7 @@ input[type=checkbox] { width: 26px; height: 26px; margin: 0; accent-color: var(-
 
 /* ── The tube post, on the map ── */
 /* The map gives up some room for the buttons. */
-@media (min-height: 461px), (orientation: portrait) { #map .sheet:has(#tubes:not([hidden])) #map-view { width: min(100%, calc((100dvh - 440px) * 2.086)); } }
+@media (min-height: 461px), (orientation: portrait) { #map .sheet:has(#tubes:not([hidden])) #map-view { width: min(100%, calc((100dvh - 440px) * 1.746)); } }
 #map-tubes { margin: .4em 0 .2em; font-weight: 700; }
 #tubes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: .5em; }
 #tubes[hidden] { display: none; }

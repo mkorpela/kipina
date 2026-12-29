@@ -208,6 +208,8 @@ K.Input = class {
 
   // The same, short enough for a key cap in the game.
   short(what) {
+    // The same, where up and down are ways to go as well.
+    if (what === 'steer') return this.device !== 'keys' ? this.short('move') : K.options.keys?.left || K.options.keys?.right ? `${K.NAMES.keys.move}, ${K.NAMES.keys.up} and ${K.NAMES.keys.down}` : '← ↑ ↓ →';
     if (what === 'move' && /^(deck|steam)/.test(this.kind)) return this.name(what).split(' or ')[0];
     if (what === 'move') return { keys: K.options.keys?.left || K.options.keys?.right ? K.NAMES.keys.move : '← →', touch: 'Left pad', pad: 'Left stick' }[this.device];
     return this.name(what).split(' or ')[0];
