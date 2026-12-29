@@ -294,7 +294,7 @@ K.App = class {
       case E.CLICKED:
         play(e.value === 2 ? 'lamp' : 'click');
         play('shutter');
-        fx.ring(e.x, e.y, 18, ['#35c2b4', '#ee6b9b', '#f3b73c'][e.value]);
+        fx.ring(e.x, e.y, 18, ['#4cbccb', '#ee6b9b', '#f3b73c'][e.value]);
         break;
       case E.LISTENED:
         play('listen');

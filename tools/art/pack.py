@@ -35,7 +35,11 @@ SHEETS = {
     'props-5': (3, 2, 330, ['station0', 'station1', 'bed', 'wheel0', 'wheel1', 'can']),
     'props-6': (3, 2, 200, ['sticker0', 'sticker1', 'sticker2', 'sticker3', 'sticker4', 'sticker5']),
     'props-7': (2, 2, 230, ['stamper', 'stamped', 'capsule', 'postmark']),
-    'props-8': (2, 2, 330, ['flare', None, None, None]),
+    'flare-2': (1, 1, 330, ['flare']),
+    'kiosk': (1, 1, 560, ['kiosk']),
+    'doors': (3, 2, 330, ['shutterA', 'shutterB', 'shutterEye', 'furnaceDoor', 'gate', 'bulkhead']),
+    'hatches': (2, 2, 280, ['hatchA', 'hatchB', 'hatchGate', 'hatchFurnace']),
+    'props-9': (3, 2, 230, ['button0', 'button1', 'seed', 'flapBox', 'strip', 'plaque']),
     'foe-doorman': (3, 2, 300, ['door1', None, 'doorWind', 'doorSlam', 'doorOpen', 'doorTurn']),
     'plants': (4, 4, 230, [f'plant{kind}{step}' for kind in range(4) for step in range(1, 5)]),
 }
@@ -53,6 +57,20 @@ def key_out(im):
     c[..., 1] = np.minimum(c[..., 1], np.maximum(c[..., 0], c[..., 2]))
     c = np.clip(c, 0, 255)
     return np.dstack([c * alpha[..., None], alpha * 255])  # premultiplied
+
+
+# Lamps drawn with a soft halo, which keeps some of the green behind it.
+LAMPLIT = {'station1', 'wheel1'}
+
+
+def amber(im):
+    """Give the see-through light round a lamp the colour of lamplight."""
+    a = np.asarray(im).astype(np.float32).copy()
+    r, g, b, alpha = (a[..., i] for i in range(4))
+    halo = (alpha < 245) & (a[..., :3].max(2) - a[..., :3].min(2) > 22) | (g > r - 6) & (g > b + 50)
+    light = np.maximum(r, g)
+    a[halo, 0], a[halo, 1], a[halo, 2] = light[halo], light[halo] * 0.74, light[halo] * 0.36
+    return Image.fromarray(a.round().astype(np.uint8), 'RGBA')
 
 
 def shrink(pm, size):
@@ -85,13 +103,15 @@ def sprites():
         owner = owner[near[0], near[1]]
         for i, name in enumerate(names):
             if not name: continue
-            mine = pm * (owner == i)[..., None]
-            rows_used = np.where(mine[..., 3].max(1) > 20)[0]
-            cols_used = np.where(mine[..., 3].max(0) > 20)[0]
+            here = owner == i
+            seen = here & (pm[..., 3] > 20)
+            rows_used = np.where(seen.any(1))[0]
+            cols_used = np.where(seen.any(0))[0]
             y0, y1 = max(rows_used[0] - 6, 0), min(rows_used[-1] + 7, im.height)
             x0, x1 = max(cols_used[0] - 6, 0), min(cols_used[-1] + 7, im.width)
             size = (round((x1 - x0) * k), round((y1 - y0) * k))
-            small = shrink(mine[y0:y1, x0:x1], size)
+            small = shrink(pm[y0:y1, x0:x1] * here[y0:y1, x0:x1, None], size)
+            if name in LAMPLIT: small = amber(small)
             at = (round((x0 - (i % cols) * cw) * k), round((y0 - (i // cols) * ch) * k))
             pieces.append((name, small, at, (round(cw * k), high)))
     pieces.sort(key=lambda p: -p[1].height)

@@ -494,42 +494,8 @@ K.Art = class {
           }
           g.restore();
         }
-        if (f.what === 's') this.drawSeed(x, y, i);
-        else this.place(look.name, x, y, { high: look.high, mid: true });
+        this.place(look.name, x, y, { high: look.high, mid: true, turn: f.what === 's' ? Math.sin(this.time * 0.05 + i) * 0.12 : 0 });
       });
-    }
-
-    // A seed: a small round pip with a sprout, in a paper cone.
-    drawSeed(x, y, i) {
-      const g = this.g;
-      g.save();
-      g.translate(x, y + 3);
-      g.rotate(Math.sin(this.time * 0.05 + i) * 0.15);
-      g.strokeStyle = K.INK;
-      g.lineWidth = 1.3;
-      g.beginPath();
-      g.moveTo(-6, -3);
-      g.lineTo(0, 9);
-      g.lineTo(6, -3);
-      g.closePath();
-      g.fillStyle = '#f3e6c4';
-      g.fill();
-      g.stroke();
-      g.beginPath();
-      g.ellipse(0, -5, 4.6, 5.4, 0, 0, 7);
-      g.fillStyle = '#b5713a';
-      g.fill();
-      g.stroke();
-      for (const side of [-1, 1]) {
-        g.beginPath();
-        g.moveTo(0, -10);
-        g.quadraticCurveTo(side * 2, -17, side * 8, -15);
-        g.quadraticCurveTo(side * 6, -9, 0, -10);
-        g.fillStyle = '#9cc04e';
-        g.fill();
-        g.stroke();
-      }
-      g.restore();
     }
 
     foePose(f) {
@@ -1088,7 +1054,7 @@ K.Art = class {
           for (let row = r.y / 16; row < (r.y + r.h) / 16; row++) {
             for (let c = r.x / 16; c < (r.x + r.w) / 16; c++) {
               const t = this.engine.tile(c, row);
-              const color = { 0: null, 3: '#d9c39a', 4: '#ff7d8f', 5: '#6ff0ff', 6: null, 7: 'rgba(255,214,170,.35)', 8: s.warm ? null : '#c4602f', 9: null, 10: null, 11: '#35c2b4', 12: '#ee6b9b', 13: null, 14: '#f3b73c', 15: '#c9d1d6', 16: s.power ? null : '#d99a2b' }[t];
+              const color = { 0: null, 3: '#d9c39a', 4: '#ff7d8f', 5: '#6ff0ff', 6: null, 7: 'rgba(255,214,170,.35)', 8: s.warm ? null : '#c4602f', 9: null, 10: null, 11: '#4cbccb', 12: '#ee6b9b', 13: null, 14: '#f3b73c', 15: '#c9d1d6', 16: s.power ? null : '#d99a2b' }[t];
               if (color === null) continue;
               g.fillStyle = color || 'rgba(10,12,24,.86)';
               g.fillRect(c * 16, row * 16, 16.6, t === 3 ? 6 : 16.6);

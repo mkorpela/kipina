@@ -1,0 +1,46 @@
+{
+ "style": "Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, sparse halftone dots in the shadows, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "kiosk",
+   "prompt": "One single game prop, centred and large, filling most of the height: the EMPTY post-office kiosk from the first reference image, now drawn as a small free-standing booth seen perfectly straight from the FRONT with no perspective, left-right symmetrical in its main shape, about four fifths as wide as it is tall, its underside perfectly flat and horizontal so that it stands on a floor. From bottom to top: a sturdy counter front of dark warm wood planks with patches of riveted blue-grey metal, taking up the lowest quarter, its thick wooden counter top a clean straight horizontal board that sticks out a little on both sides; above it one big open window between two upright timber posts, taking up the middle half and completely open, through which the dim warm back wall is seen, with small pigeonhole shelves full of letters at the far left and right edges and a plain empty dark-brown wall in the middle; two small glowing brass lanterns hanging in the upper corners of the window; above the window a short scalloped canvas awning with stripes of blue-teal and cream; on top of the awning a plain empty wooden sign board with metal corners. A brass bell and a small stack of parcels stand on the counter top at the far right. Nobody in it: no robot, no person, no figure. Background: perfectly flat pure green #00FF00, no floor, no shadow on the ground, no glow around the shape.",
+   "aspect": "4:5",
+   "size": "2K",
+   "refs": [
+    "shop",
+    "npc-lokero",
+    "props-5"
+   ]
+  },
+  {
+   "name": "doors",
+   "prompt": "Sheet of exactly 6 separate sliding doors of an old starship, in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, each seen perfectly straight from the front with no perspective, each a strict upright rectangle with straight edges and square corners, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow around the shapes. The first five doors are exactly the same size and shape, two units wide and three units high: a heavy roller shutter of five broad horizontal metal slats with rivets, a slim dark steel frame, and a plain empty round boss plate of dark steel in the exact middle; the paint is a little worn, with scratches and small rust stains at the edges. Only their paint differs. Row 1: 1 paint in blue-teal; 2 paint in raspberry pink; 3 paint in amber yellow. Row 2: 4 paint in burnt orange-red, with soot at the bottom; 5 bare dark grey steel, no paint; 6 a different, narrow door one unit wide and three units high: a dark steel bulkhead beam with slanted black and amber warning stripes and a plain empty round boss plate in the exact middle.",
+   "aspect": "1:1",
+   "size": "2K",
+   "refs": [
+    "props-5",
+    "wall-crash"
+   ]
+  },
+  {
+   "name": "hatches",
+   "prompt": "Sheet of exactly 4 separate halves of sliding floor hatches of an old starship, in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, each seen perfectly straight from the front with no perspective, each a strict rectangle with straight edges and square corners, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow around the shapes. Each is a heavy metal leaf of broad vertical ribs with rivets in a slim dark steel frame; the paint is a little worn, with scratches and small rust stains at the edges. Row 1: 1 a low wide leaf, exactly twice as wide as it is high, painted blue-teal; 2 exactly the same leaf painted raspberry pink. Row 2: 3 exactly the same low wide leaf in bare dark grey steel; 4 a big perfectly square leaf painted burnt orange-red, with soot at the bottom.",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "props-5",
+    "wall-crash"
+   ]
+  },
+  {
+   "name": "props-9",
+   "prompt": "Sheet of exactly 6 separate game props in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, all seen straight from the front with no perspective, on a perfectly flat pure green #00FF00 background with no floor, no shadow and no glow around the shapes. Row 1: 1 a low wide floor push-button of an old starship seen from the side: a flat dark riveted steel base with a thick domed blue-teal rubber pad on top, about three times as wide as high; 2 exactly the same floor push-button with a raspberry pink pad; 3 one plant seed for a game: a plump glossy chestnut-brown seed with a small curled two-leaf sprout in olive bronze-green on top, standing upright in a twisted cone of old cream paper. Row 2: 4 a low wide brass header box for a strip curtain, three times as wide as high, riveted, with a small roller along its lower edge; 5 one single long narrow hanging strip of thick grey rubber, five times as high as wide, straight edges, a brass eyelet at the top, the bottom edge worn and scuffed; 6 a round enamel sign, cream with a dark steel rim and four small screws, completely empty in the middle.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "props-5",
+    "props-3"
+   ]
+  }
+ ]
+}

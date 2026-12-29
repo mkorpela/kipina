@@ -1,0 +1,15 @@
+{
+ "style": "Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+ "jobs": [
+  {
+   "name": "flare-2",
+   "prompt": "One single game prop, centred, the whole of it well inside the picture with generous empty margin on every side: the burning signal flare from the top left of the first reference image, the same red metal cylinder with brass caps and a brass ring, tilted a little to the right. Its flame is drawn like a comic flame, as a compact solid shape about two thirds as tall as the cylinder: hard edges, a black ink outline all the way round, flat colours, white-yellow in the middle, then yellow, then orange. Exactly four small separate solid sparks near it, each with an ink outline. No glow, no haze, no smoke, no light around the flame, nothing soft or transparent. Background: perfectly flat pure green #00FF00 right up to the ink outline, no floor, no shadow.",
+   "aspect": "1:1",
+   "size": "1K",
+   "refs": [
+    "props-8",
+    "props-5"
+   ]
+  }
+ ]
+}

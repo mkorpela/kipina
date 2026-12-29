@@ -8,8 +8,8 @@ asleep, and somebody on board is still awake.
 
 Seventeen rooms, two guardians, puzzle rooms, a post office, a garden, a hall that is never the same
 twice, and a story told in panels and letters. The rules of the game are written in
-[Blood](https://github.com/anomalyco/blood) and compiled to WebAssembly; the page around them is plain
-JavaScript with no libraries.
+[Blood](https://github.com/anomalyco/blood), a new programming language, and compiled to WebAssembly;
+the page around them is plain JavaScript with no libraries.
 
 ## Play
 
@@ -89,6 +89,7 @@ node tools/play/preview.mjs                       # the picture shown when the l
 node tools/play/devices.mjs                       # phones, tablets, three controllers, saving
 node tools/play/music.mjs                         # which track plays where, looping, the first touch
 node tools/play/corners.mjs                       # endings seen twice, lost pictures and other corners
+node tools/play/props.mjs                         # everything that stands in the ship stands on floor
 node tools/play/slow.mjs                          # late pictures must not move or stretch any button
 node tools/play/monkey.mjs                        # random buttons from many saves
 ```

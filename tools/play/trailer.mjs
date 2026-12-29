@@ -11,8 +11,17 @@ const wide = Math.round((high * 16) / 9);
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 
 // Which run, from which step, for how many, and the words over it. `xray` turns that view on after so many steps.
+// A third number in the words lifts them, and they stay up beside the next ones. `code` shows lines of a file during `hold`.
 // `hold` stops the game at a step for so many pictures, so that the words can be read. Count on three words a second.
 const CLIPS = JSON.parse(readFileSync(new URL('./trailer.json', import.meta.url), 'utf8'));
+for (const { code } of CLIPS) {
+  if (!code) continue;
+  const all = readFileSync(code.file, 'utf8').split('\n');
+  const at = all.findIndex((l) => l.startsWith(code.from));
+  if (at < 0) throw new Error(`${code.file} has no line that starts with "${code.from}"`);
+  code.first = at + 1;
+  code.text = all.slice(at, at + code.lines).map((l) => l.slice(4));
+}
 
 const { page, problems, close } = await open({ width: wide, height: high });
 await page.evaluate(([wide, high]) => {
@@ -50,6 +59,45 @@ await page.evaluate(([wide, high]) => {
     g.textBaseline = 'middle';
     g.textAlign = 'left';
     g.fillText(text, size * 0.5, -size * 0.24);
+    g.restore();
+  };
+  // A few real lines of the rules, coloured like in an editor.
+  const listing = ({ file, first, text }, age, left) => {
+    const size = 25 * u;
+    const row = 39 * u;
+    const [x, y] = [70 * u, 50 * u];
+    const t = Math.min(1, age / 10, left / 8);
+    if (t <= 0) return;
+    g.save();
+    g.globalAlpha = t;
+    g.translate(0, (1 - t) * -40 * u);
+    g.font = `${size}px Menlo, Consolas, "DejaVu Sans Mono", monospace`;
+    g.textBaseline = 'middle';
+    g.textAlign = 'left';
+    const one = g.measureText('0').width;
+    const w = one * (Math.max(...text.map((l) => l.length)) + 5) + 56 * u;
+    const h = row * text.length + 92 * u;
+    g.fillStyle = K.INK;
+    g.fillRect(x + 10 * u, y + 12 * u, w, h);
+    g.fillStyle = '#121a2b';
+    g.fillRect(x, y, w, h);
+    g.fillStyle = '#ffd23f';
+    g.fillRect(x, y, w, 52 * u);
+    g.strokeStyle = K.INK;
+    g.lineWidth = 6 * u;
+    g.strokeRect(x, y, w, h);
+    g.fillStyle = K.INK;
+    g.fillText(file, x + 28 * u, y + 28 * u);
+    text.forEach((l, i) => {
+      const at = y + 52 * u + row * (i + 0.5) + 20 * u;
+      g.fillStyle = '#5b6885';
+      g.fillText(String(first + i), x + 24 * u, at);
+      for (const m of l.matchAll(/\/\/.*|\b[A-Z][A-Z_]+\b|\b(?:if|else|let|mut|for|in|return|fn|pub|true|false)\b|\.?\b[A-Z]\w+|\b\d[\d.]*\b|[^\s]/g)) {
+        const s = m[0];
+        g.fillStyle = s.startsWith('//') ? '#7f8ca8' : /^(if|else|let|mut|for|in|return|fn|pub|true|false)$/.test(s) ? '#ff9b6b' : /^[A-Z][A-Z_]+$/.test(s) ? '#8af0ff' : /^\.?[A-Z]/.test(s) ? '#ffd23f' : /^\d/.test(s) ? '#c9a2ff' : '#e9eefb';
+        g.fillText(s, x + 24 * u + one * (5 + m.index), at);
+      }
+    });
     g.restore();
   };
   // Clips change with a slanted sweep of ink, like turning a page.
@@ -187,9 +235,10 @@ await page.evaluate(([wide, high]) => {
         a.painter.frame(a.was, a.now, 1);
         g.drawImage($('view'), 0, 0, wide, high);
       } else if (clip.hunt !== undefined) drawHunt(); else title(age, left, clip);
-      const said = (clip.words || []).filter((w) => age >= w[0]).at(-1);
+      if (clip.code) listing(clip.code, age - clip.hold[0] - 6, clip.hold[0] + clip.hold[1] - age);
+      const said = (clip.words || []).filter((w) => age >= w[0]);
       // Above the guardian's name and strength, when there is one.
-      if (said) words(said[1], age - said[0], left + 1, 70 * u, high - (clip.fight ? 190 : 90) * u);
+      said.forEach(([from, text, up], i) => { if (up || i === said.length - 1) words(text, age - from, left + 1, 70 * u, high - ((clip.fight ? 190 : 90) + (up || 0)) * u); });
       // The video ends on its last words, because that is the picture most players stop on.
       if (!clip.open || age > 9) sweep(clip.open ? 99 : age, clip.close ? 99 : left);
       pictures.push(page.toDataURL('image/jpeg', 0.93).slice(23));

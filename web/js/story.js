@@ -149,14 +149,14 @@ K.SECRET_17 = '"Dear Earth. Thank you for your letters. The moths are very polit
 K.SECRET_UNTO = 'Unto still has no mouth. We checked. ';
 K.SECRET_HINT = 'One letter home still has to be written. The Warden wants its whole log first: {n} missing.';
 
-K.CREDITS = 'Kipinä is Finnish for "spark". The Finnish word for the northern lights, revontulet, means "fox fires": in an old story a fox paints them on the sky with its tail. The game runs on Blood, compiled to WebAssembly. Art and music were made with Gemini models.';
+K.CREDITS = 'Kipinä is Finnish for "spark". The Finnish word for the northern lights, revontulet, means "fox fires": in an old story a fox paints them on the sky with its tail. The rules of the game are written in Blood, a new programming language, and compiled to WebAssembly. Art and music were made with Gemini models.';
 
 // How each thing that can be picked up looks: picture, height and the colour of its light.
 K.FINDS = {
   1: { name: 'claws', high: 27, light: '255,150,70' }, 2: { name: 'dashgem', high: 28, light: '90,220,255' }, 3: { name: 'flare', high: 33, light: '255,190,70' },
   4: { name: 'stamp4', high: 25, light: '255,110,90' }, 5: { name: 'stamp5', high: 25, light: '255,215,110' }, 6: { name: 'stamp6', high: 25, light: '130,195,255' },
   '*': { name: 'page', high: 16, light: '255,240,200' }, '+': { name: 'cell', high: 17, light: '255,200,90' }, E: { name: 'chart', high: 17, light: '255,240,200' },
-  M: { name: 'crayon', high: 18, light: '215,170,255' }, n: { name: 'nuts', high: 17, light: '255,210,110' }, s: { light: '170,225,110' },
+  M: { name: 'crayon', high: 18, light: '215,170,255' }, n: { name: 'nuts', high: 17, light: '255,210,110' }, s: { name: 'seed', high: 23, light: '170,225,110' },
 };
 
 // What the Warden says over the loudspeakers, each once in a game.
@@ -244,10 +244,10 @@ K.BACKSTAGE = {
     ['Rules', '3,100 lines of Blood and a map drawn in 670 lines of text. Together they are a 99 KB WebAssembly file.'],
     ['Tests', '71. The largest search in them goes through 14 million situations.'],
     ['Page', '5,300 lines of plain JavaScript, with no libraries.'],
-    ['Pictures', '94 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
+    ['Pictures', '99 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
     ['Music', '33 pieces ordered from lyria-4. 19 are in the game.'],
     ['Sound effects', 'No recordings. Each one is a few lines of code.'],
-    ['Price', 'About 44 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],
+    ['Price', 'About 45 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],
   ],
   full: 'This device has no room for a search that large.',
   start: 'Press a button to watch the rules of the game look for a way through the ship. This shows the whole map.',

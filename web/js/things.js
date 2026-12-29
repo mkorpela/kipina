@@ -7,12 +7,12 @@
   const near = (a, b, by = 40) => Math.abs(a - b) < by;
   // Puzzle parts that belong together share a colour and a sign.
   const SIGNS = {
-    [T.SHUTTER_A]: { color: '#35c2b4', dark: '#146a66', sign: 'round' },
-    [T.SHUTTER_B]: { color: '#ee6b9b', dark: '#86294d', sign: 'peak' },
-    [T.SHUTTER_EYE]: { color: '#f3b73c', dark: '#8a5a12', sign: 'sun' },
-    [T.DOOR]: { color: '#b5552b', dark: '#4e2214', sign: 'flame' },
-    [T.GATE]: { color: '#565b63', dark: '#33373e', sign: null },
-    [T.BULKHEAD]: { color: '#d99a2b', dark: '#3a2c18', sign: 'bolt' },
+    [T.SHUTTER_A]: { color: '#4cbccb', dark: '#1c525c', sign: 'round', tall: 'shutterA', flat: 'hatchA', button: 'button0' },
+    [T.SHUTTER_B]: { color: '#ee6b9b', dark: '#86294d', sign: 'peak', tall: 'shutterB', flat: 'hatchB', button: 'button1' },
+    [T.SHUTTER_EYE]: { color: '#f3b73c', dark: '#8a5a12', sign: 'sun', tall: 'shutterEye' },
+    [T.DOOR]: { color: '#e0592b', dark: '#4e2214', sign: 'flame', tall: 'furnaceDoor', flat: 'hatchFurnace' },
+    [T.GATE]: { color: '#565b63', dark: '#33373e', sign: null, tall: 'gate', flat: 'hatchGate' },
+    [T.BULKHEAD]: { color: '#e0a02d', dark: '#3a2c18', sign: 'bolt', tall: 'bulkhead' },
   };
   const PLATE_OF = { [T.PLATE_A]: T.SHUTTER_A, [T.PLATE_B]: T.SHUTTER_B, [T.EYE]: T.SHUTTER_EYE };
 
@@ -32,6 +32,14 @@
     }
     return out;
   };
+  // The kiosk stands a little to the left of its mark, or it would hang over the edge of the lift shaft.
+  // Its picture is measured in the units of the drawing: the middle of its feet is at KIOSK.x, KIOSK.y.
+  const KIOSK = { x: 383, y: 886, scale: 0.106, aside: -8 };
+  // What stands in front of Lokero: the counter from its top down, the bell and the parcels.
+  const COUNTER = [[60, 636], [470, 636], [472, 624], [491, 611], [512, 626], [518, 640], [518, 624], [537, 618], [540, 596], [571, 587], [607, 598], [607, 624], [617, 628], [617, 640], [705, 640], [705, 900], [60, 900]];
+  // The first bed would stick into the hill, so the row stands a little closer together.
+  const bedX = (m, i) => m.col * 16 + 14 - i * 2;
+  K.PROPS_ASIDE = { post: () => KIOSK.aside, bed: (i) => 6 - i * 2 };
   const roomOf = (x, y) => K.RECTS.findIndex((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
 
   Object.assign(K.Painter.prototype, {
@@ -46,6 +54,7 @@
         p.to = this.doors.filter((d) => d.kind === PLATE_OF[p.kind] && roomOf(d.x, d.y) === room);
       }
       this.lampLight = e.lamps.map(() => 0);
+      for (const m of e.lamps) m.low = [T.HULL, T.SLICK].includes(e.tile(m.col, m.row - 1));
     },
 
     // The hall has a new floor: forget its old picture and look for its drafts again.
@@ -167,7 +176,7 @@
         const sign = SIGNS[PLATE_OF[p.kind]];
         for (const d of p.to) {
           const x0 = p.x + 8;
-          const y0 = p.y + 2;
+          const y0 = p.y + (p.kind === T.EYE ? 2 : 14); // out of the foot of the button
           const x1 = d.x + d.w / 2;
           const y1 = d.w > d.h ? d.y + 8 : d.y - 2;
           if (!this.sees(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0) + 60)) continue;
@@ -206,9 +215,15 @@
       g.strokeStyle = K.INK;
       g.lineWidth = 1.2;
       g.stroke();
+      // A steel rim, so that the sign belongs to the door it is on.
+      g.beginPath();
+      g.arc(x, y, r - 0.9, 0, 7);
+      g.strokeStyle = lit ? color : '#7b868f';
+      g.lineWidth = 0.9;
+      g.stroke();
       g.fillStyle = lit ? dark : color;
       g.beginPath();
-      const k = r * 0.62;
+      const k = r * 0.58;
       if (shape === 'round') g.arc(x, y, k * 0.85, 0, 7);
       else if (shape === 'peak') { g.moveTo(x, y - k); g.lineTo(x + k, y + k * 0.75); g.lineTo(x - k, y + k * 0.75); }
       else if (shape === 'flame') { g.moveTo(x, y - k * 1.1); g.quadraticCurveTo(x + k * 1.5, y + k * 0.4, x, y + k); g.quadraticCurveTo(x - k * 1.5, y + k * 0.4, x, y - k * 1.1); }
@@ -220,7 +235,6 @@
 
     drawDoor(d) {
       const g = this.g;
-      const { color, dark } = SIGNS[d.kind];
       const flat = d.w > d.h;
       g.save();
       g.beginPath();
@@ -229,15 +243,14 @@
       g.lineWidth = 2;
       g.strokeStyle = K.INK;
       // Tall shutters drop from above, flat ones close from both sides.
+      const wide = Math.max(d.w, 20);
       const leaves = flat
         ? [[d.x - (d.w / 2) * (1 - d.shut), d.y, d.w / 2, d.h], [d.x + d.w / 2 + (d.w / 2) * (1 - d.shut), d.y, d.w / 2, d.h]]
-        : [[d.x + 2, d.y - 2 - d.h * (1 - d.shut), d.w - 4, d.h + 2]];
+        : [[d.x + d.w / 2 - wide / 2 + 1, d.y - 2 - d.h * (1 - d.shut), wide - 2, d.h + 2]];
+      const [sx, sy, sw, sh] = K.ATLAS[SIGNS[d.kind][flat ? 'flat' : 'tall']];
       for (const [x, y, w, h] of leaves) {
-        g.fillStyle = dark;
-        g.fillRect(x, y, w, h);
-        g.fillStyle = color;
-        if (flat) for (let i = 3; i < w - 3; i += 9) g.fillRect(x + i, y + 3, 5.5, h - 6);
-        else for (let i = 4; i < h - 4; i += 9) g.fillRect(x + 3, y + i, w - 6, 5.5);
+        // Without the thin empty rim that every picture has.
+        g.drawImage(this.art.images.sprites, sx + 3, sy + 3, sw - 6, sh - 6, x, y, w, h);
         g.strokeRect(x, y, w, h);
       }
       if (d.shut > 0.5) this.sign(d.kind, d.x + d.w / 2, d.y + (flat ? d.h / 2 : d.h * (d.shut - 0.5)), flat ? 6.5 : 9, false);
@@ -249,7 +262,7 @@
       for (const p of this.plates) {
         if (!this.sees(p.x, p.y, 16, 16)) continue;
         const kind = PLATE_OF[p.kind];
-        const { color, dark } = SIGNS[kind];
+        const { color } = SIGNS[kind];
         const x = p.x + 8;
         if (p.kind === T.EYE) {
           if (s.lit) this.glow(x, p.y + 8, 60, 'rgba(255,205,100,.5)');
@@ -258,18 +271,7 @@
         }
         const left = p.kind === T.PLATE_A ? s.openA : s.openB;
         const down = left > 176;
-        g.strokeStyle = K.INK;
-        g.lineWidth = 1.4;
-        g.beginPath();
-        g.roundRect(p.x - 2, p.y + 13, 20, 4, 1.5);
-        g.fillStyle = dark;
-        g.fill();
-        g.stroke();
-        g.beginPath();
-        g.roundRect(p.x, p.y + (down ? 11.8 : 9), 16, down ? 2.4 : 5, 1.5);
-        g.fillStyle = color;
-        g.fill();
-        g.stroke();
+        this.place(SIGNS[kind].button, x, p.y + 17, { wide: 21, tall: down ? 0.62 : 1 });
         this.sign(kind, x, p.y - 9, 6, left > 0 && (left > 60 || this.time % 12 < 6));
         // How long the shutter will stay open.
         if (left > 0) {
@@ -283,33 +285,17 @@
     },
 
     drawFlaps() {
-      const g = this.g;
       for (const f of this.flaps) {
         if (!this.sees(f.x, f.y, f.w, f.h)) continue;
-        g.strokeStyle = K.INK;
-        g.lineWidth = 1.4;
-        for (let i = 0; i < 3; i++) {
-          const lean = Math.sin(this.time * 0.03 + i) * 1.2 + (f.swing || 0) * (26 + i * 3);
-          const x = f.x + 1 + i * 5;
-          g.beginPath();
-          g.moveTo(x, f.y);
-          g.lineTo(x + 4.6, f.y);
-          g.quadraticCurveTo(x + 4.6, f.y + f.h * 0.6, x + 4.6 + lean, f.y + f.h - 1 - Math.abs(lean) * 0.3);
-          g.lineTo(x + lean, f.y + f.h - 1 - Math.abs(lean) * 0.3);
-          g.quadraticCurveTo(x, f.y + f.h * 0.6, x, f.y);
-          g.fillStyle = i % 2 ? '#8b939b' : '#a9b1b8';
-          g.fill();
-          g.stroke();
+        const strip = K.ATLAS.strip;
+        for (const i of [0, 2, 1]) {
+          const lean = Math.sin(this.time * 0.03 + i) * 0.025 + (f.swing || 0) * (0.55 + i * 0.06);
+          const k = (f.h + 1) / strip[3];
+          K.sprite(this.g, this.art.images.sprites, 'strip', f.x + 2.6 + i * 5.4, f.y - 1, k, 1, strip[4] + strip[2] / 2, strip[5], { turn: -lean, wide: 6.6 / (strip[2] * k) });
         }
-        g.fillStyle = '#c9a24c';
-        g.fillRect(f.x - 3, f.y - 3, 22, 6);
-        g.strokeRect(f.x - 3, f.y - 3, 22, 6);
+        this.place('flapBox', f.x + 8, f.y - 1, { wide: 27, mid: true });
         // A sign with a little rolling machine on it.
-        g.beginPath();
-        g.arc(f.x + 8, f.y - 15, 9, 0, 7);
-        g.fillStyle = '#fdf6e3';
-        g.fill();
-        g.stroke();
+        this.place('plaque', f.x + 8, f.y - 16, { wide: 20, mid: true });
         this.place('ball1', f.x + 8, f.y - 15, { wide: 12, mid: true, turn: this.time * 0.03 });
       }
     },
@@ -348,7 +334,27 @@
       });
     },
 
-    lampAt(m) { return [m.col * 16 + 12, m.row * 16 - 11]; },
+    // Where the light is. Under a low ceiling there is no room for a post, so the lantern stands on the floor.
+    lampAt(m) { return m.low ? [m.col * 16 + 8, m.row * 16 + 8] : [m.col * 16 + 12, m.row * 16 - 11]; },
+
+    drawLampPost(x, y, lit) {
+      const g = this.g;
+      const post = new Path2D();
+      post.moveTo(x - 5, y);
+      post.lineTo(x - 5, y - 32);
+      post.quadraticCurveTo(x - 5, y - 40, x + 4, y - 39);
+      g.lineCap = 'round';
+      g.strokeStyle = K.INK;
+      g.lineWidth = 4;
+      g.stroke(post);
+      g.strokeStyle = lit > 0.5 ? '#b0843e' : '#56626c';
+      g.lineWidth = 1.9;
+      g.stroke(post);
+      g.fillStyle = K.INK;
+      g.fillRect(x - 10, y - 3.6, 10, 4.2);
+      g.fillStyle = lit > 0.5 ? '#8a6530' : '#3e4850';
+      g.fillRect(x - 9, y - 2.6, 8, 2.4);
+    },
 
     drawLamps(s) {
       const g = this.g;
@@ -357,30 +363,18 @@
         const y = m.row * 16 + 16;
         if (!this.sees(x, y - 44, 0, 44, 90)) return;
         const lit = this.lampLight[i];
-        const post = new Path2D();
-        post.moveTo(x - 5, y);
-        post.lineTo(x - 5, y - 32);
-        post.quadraticCurveTo(x - 5, y - 40, x + 4, y - 39);
-        g.lineCap = 'round';
-        g.strokeStyle = K.INK;
-        g.lineWidth = 4;
-        g.stroke(post);
-        g.strokeStyle = lit > 0.5 ? '#b0843e' : '#56626c';
-        g.lineWidth = 1.9;
-        g.stroke(post);
-        g.fillStyle = K.INK;
-        g.fillRect(x - 10, y - 3.6, 10, 4.2);
-        g.fillStyle = lit > 0.5 ? '#8a6530' : '#3e4850';
-        g.fillRect(x - 9, y - 2.6, 8, 2.4);
-        const sway = Math.sin(this.time * 0.03 + i * 2) * 0.05;
+        if (!m.low) this.drawLampPost(x, y, lit);
+        const sway = m.low ? 0 : Math.sin(this.time * 0.03 + i * 2) * 0.05;
         const a = K.ATLAS.lantern;
-        const hold = [a[4] + a[2] / 2, a[5] + 8];
-        K.sprite(g, this.art.images.sprites, 'lantern', x + 4, y - 38, 0.088, 1, ...hold, { turn: sway });
-        if (lit < 0.95) { g.globalAlpha = 1; K.sprite(g, this.shade(), 'lantern', x + 4, y - 38, 0.088, 1, ...hold, { turn: sway, alpha: 0.5 * (1 - lit) }); }
+        const hold = m.low ? K.foot('lantern') : [a[4] + a[2] / 2, a[5] + 8];
+        const at = m.low ? [x, y + 0.5] : [x + 4, y - 38];
+        const size = m.low ? 0.072 : 0.088;
+        K.sprite(g, this.art.images.sprites, 'lantern', ...at, size, 1, ...hold, { turn: sway });
+        if (lit < 0.95) { g.globalAlpha = 1; K.sprite(g, this.shade(), 'lantern', ...at, size, 1, ...hold, { turn: sway, alpha: 0.5 * (1 - lit) }); }
         if (lit > 0.05) {
           g.fillStyle = `rgba(255,236,170,${0.85 * lit})`;
           g.beginPath();
-          g.ellipse(x + 4, y - 28.5, 2.6, 4.6, 0, 0, 7);
+          if (m.low) g.ellipse(x, y - 6.6, 2.1, 3.7, 0, 0, 7); else g.ellipse(x + 4, y - 28.5, 2.6, 4.6, 0, 0, 7);
           g.fill();
         }
       });
@@ -404,11 +398,11 @@
     drawGarden(s) {
       const g = this.g;
       this.engine.beds.forEach((m, i) => {
-        const x = m.col * 16 + 8;
+        const x = bedX(m, i);
         const y = m.row * 16 + 17;
         if (!this.sees(x, y - 50, 0, 50)) return;
         const b = s.beds[i];
-        this.place('bed', x, y, { wide: 29 });
+        this.place('bed', x, y, { wide: 27.5 });
         if (b.stage) {
           const name = `plant${i}${b.stage}`;
           const sway = Math.sin(this.time * 0.035 + i) * 0.03;
@@ -439,47 +433,31 @@
     drawPost(s) {
       const m = this.engine.post;
       const g = this.g;
-      const x = m.col * 16 + 8;
-      const y = m.row * 16 + 16;
-      if (!this.sees(x - 40, y - 80, 80, 80)) return;
-      const close = near(s.x + 5, x, 46) && near(s.y + 14, y, 30);
-      this.glow(x, y - 34, 70, 'rgba(255,190,100,.3)');
-      g.lineJoin = 'round';
-      g.strokeStyle = K.INK;
-      g.lineWidth = 1.8;
-      g.fillStyle = '#3b2519';
-      g.fillRect(x - 31, y - 56, 62, 56);
-      g.fillStyle = '#5b3a24';
-      for (const side of [-33, 29]) { g.fillRect(x + side, y - 60, 4, 60); g.strokeRect(x + side, y - 60, 4, 60); }
+      const mark = m.col * 16 + 8;
+      const x = mark + KIOSK.aside;
+      const y = m.row * 16 + 17;
+      if (!this.sees(x - 40, y - 90, 80, 90)) return;
+      const at = (u, v) => [x + (u - KIOSK.x) * KIOSK.scale, y + (v - KIOSK.y) * KIOSK.scale];
+      const { sprites } = this.art.images;
+      const cell = K.ATLAS.kiosk[7] / 956; // the drawing was measured 956 high
+      const kiosk = () => K.sprite(g, sprites, 'kiosk', x, y, KIOSK.scale / cell, 1, KIOSK.x * cell, KIOSK.y * cell);
+      const close = near(s.x + 5, mark, 46) && near(s.y + 14, y, 30);
+      this.glow(x, y - 40, 74, 'rgba(255,190,100,.3)');
+      kiosk();
       const name = this.lokeroGlad > this.time ? 'lokeroYay' : close ? 'lokeroHi' : this.time % 500 < 320 ? 'lokeroSort' : 'lokero';
-      const k = 0.17;
       // Held by the wheel, which is in the same place in its cell in every drawing.
       const wheel = { lokero: 303, lokeroHi: 179, lokeroSort: 303, lokeroYay: 201 }[name];
-      K.sprite(g, this.art.images.sprites, name, x, y + 2 + Math.sin(this.time * 0.07) * 0.5, k, 1, wheel, 312);
-      // Counter.
-      g.fillStyle = '#7a4d2c';
-      g.fillRect(x - 35, y - 17, 70, 17);
-      g.strokeRect(x - 35, y - 17, 70, 17);
-      g.fillStyle = '#5f3a20';
-      for (let i = -24; i < 34; i += 12) g.fillRect(x + i, y - 13, 1.4, 12);
-      g.fillStyle = '#a56d3f';
-      g.fillRect(x - 38, y - 20, 76, 5);
-      g.strokeRect(x - 38, y - 20, 76, 5);
-      this.place('envelope', x - 22, y - 18.5, { wide: 13 });
-      this.place('nuts', x + 25, y - 18.5, { high: 11 });
-      // Awning.
-      for (let i = 0; i < 8; i++) {
-        g.fillStyle = i % 2 ? '#fdf6e3' : '#2f8a80';
-        g.beginPath();
-        g.moveTo(x - 32 + i * 8, y - 71);
-        g.lineTo(x - 24 + i * 8, y - 71);
-        g.lineTo(x - 40 + (i + 1) * 10, y - 58);
-        g.quadraticCurveTo(x - 40 + i * 10 + 5, y - 52, x - 40 + i * 10, y - 58);
-        g.closePath();
-        g.fill();
-        g.stroke();
-      }
-      this.text('LOKERO', x, y - 77, 13, '#ffd23f');
+      K.sprite(g, sprites, name, x, y - 5 + Math.sin(this.time * 0.07) * 0.5, 0.165, 1, wheel, 312);
+      // The counter once more, in front of him.
+      g.save();
+      g.beginPath();
+      for (const [u, v] of COUNTER) g.lineTo(...at(u, v));
+      g.clip();
+      kiosk();
+      g.restore();
+      // The lanterns breathe.
+      for (const [i, u] of [226, 539].entries()) this.glow(...at(u, 388), 15 + Math.sin(this.time * 0.05 + i * 2), 'rgba(255,214,130,.5)');
+      this.text('LOKERO', ...at(KIOSK.x, 143), 8.6, '#ffd98a');
     },
 
     drawTapes(s) {
@@ -639,8 +617,9 @@
       const g = this.g;
       const k = Math.sqrt(this.small);
       const what = String.fromCharCode(s.near);
-      const lift = { l: 58, N: 98, R: 64, Q: 66, g: 66, '%': 58, W: 66 }[what] || 50;
-      const x = s.nearX;
+      const lift = { l: 58, N: 65, R: 64, Q: 66, g: 66, '%': 58, W: 66 }[what] || 50;
+      const bed = what === 'g' ? this.engine.beds.findIndex((m) => near(m.col * 16 + 8, s.nearX, 9)) : -1;
+      const x = what === 'N' ? s.nearX + KIOSK.aside : bed >= 0 ? bedX(this.engine.beds[bed], bed) : s.nearX;
       const y = s.nearY + 8 - lift + Math.sin(this.time * 0.1) * 1.2;
       const size = 10 * k;
       const taught = this.lesson?.id === 'spark' || this.lesson?.id === 'run';
