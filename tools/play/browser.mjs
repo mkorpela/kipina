@@ -15,7 +15,17 @@ export async function open({ width = 1280, height = 720, phone = false, scale = 
     if (!path.startsWith(WEB)) { res.writeHead(403).end(); return; }
     try {
       const body = await readFile(path);
-      res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'application/octet-stream', 'content-length': body.length });
+      const type = TYPES[extname(path)] || 'application/octet-stream';
+      // Music can only be joined in the middle where a server answers for parts of a file.
+      const part = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
+      if (part) {
+        const from = +part[1];
+        const to = Math.min(part[2] ? +part[2] : body.length - 1, body.length - 1);
+        res.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${from}-${to}/${body.length}`, 'content-length': to - from + 1 });
+        res.end(body.subarray(from, to + 1));
+        return;
+      }
+      res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': body.length });
       res.end(body);
     } catch { res.writeHead(404).end(); }
   });

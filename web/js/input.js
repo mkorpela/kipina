@@ -40,11 +40,13 @@ K.Input = class {
 
   key(e, down) {
     if (e.metaKey || (e.ctrlKey && e.code !== 'ControlLeft') || e.altKey) return;
+    if (this.grab && down) { e.preventDefault(); if (!e.repeat) this.grab(e); return; }
     const menu = this.menuMode();
     // Let form controls and focused buttons keep their own keys.
     if (menu && e.target instanceof HTMLInputElement && /Arrow(Left|Right)/.test(e.code)) return;
     const bit = K.KEYS[e.code];
-    const word = K.MENU_KEYS[e.code];
+    // A key the player has chosen for a move does only that while playing.
+    const word = !menu && K.chosen(e.code) ? undefined : K.MENU_KEYS[e.code];
     if (!bit && !word) return;
     e.preventDefault();
     if (down) { this.keys.add(e.code); if (!e.repeat) this.taps |= bit || 0; this.use('keys'); } else this.keys.delete(e.code);
@@ -139,18 +141,35 @@ K.Input = class {
 
 {
   const { LEFT, RIGHT, UP, DOWN, JUMP, STRIKE, DASH, SPARK } = K.BUTTON;
-  // By place on the keyboard, so these also work on layouts other than QWERTY.
-  K.KEYS = {
-    ArrowLeft: LEFT, KeyA: LEFT, ArrowRight: RIGHT, KeyD: RIGHT, ArrowUp: UP, KeyW: UP, ArrowDown: DOWN, KeyS: DOWN,
-    Space: JUMP, KeyZ: JUMP, KeyK: JUMP, KeyX: STRIKE, KeyJ: STRIKE,
-    KeyC: DASH, KeyL: DASH, ShiftLeft: DASH, ShiftRight: DASH, KeyV: SPARK, KeyF: SPARK, KeyI: SPARK, KeyE: SPARK,
+  // By place on the keyboard, so these also work on layouts other than QWERTY. The first two are named in prompts.
+  const USUAL = {
+    left: [LEFT, 'ArrowLeft', 'KeyA'], right: [RIGHT, 'ArrowRight', 'KeyD'], up: [UP, 'ArrowUp', 'KeyW'], down: [DOWN, 'ArrowDown', 'KeyS'],
+    jump: [JUMP, 'Space', 'KeyZ', 'KeyK'], strike: [STRIKE, 'KeyX', 'KeyJ'], dash: [DASH, 'KeyC', 'ShiftLeft', 'ShiftRight', 'KeyL'], spark: [SPARK, 'KeyE', 'KeyF', 'KeyI', 'KeyV'],
+  };
+  K.MOVES = { left: 'Left', right: 'Right', up: 'Up', down: 'Down', jump: 'Jump', strike: 'Swipe', spark: 'Spark', dash: 'Dash, once found' };
+  const label = (code) => ({ ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }[code] || code.replace(/^(Key|Digit)|(Left|Right)$/g, ''));
+  K.keyLabel = (e) => (e.key.length === 1 && e.key !== ' ' ? e.key.toUpperCase() : label(e.code));
+  K.chosen = (code) => Object.values(K.options.keys || {}).some((k) => k.code === code);
+
+  // Put the usual keys in place, and over them the ones the player has chosen: { jump: { code, label } }.
+  K.setKeys = () => {
+    const mine = K.options.keys || {};
+    K.KEYS = {};
+    for (const [bit, ...codes] of Object.values(USUAL)) for (const c of codes) K.KEYS[c] = bit;
+    for (const [what, k] of Object.entries(mine)) if (USUAL[what]) K.KEYS[k.code] = USUAL[what][0];
+    const n = K.NAMES.keys;
+    for (const [what, [bit, ...codes]] of Object.entries(USUAL)) {
+      n[what] = mine[what]?.label || codes.filter((c) => K.KEYS[c] === bit).slice(0, 2).map(label).join(' or ') || 'nothing';
+    }
+    n.move = mine.left || mine.right ? `${n.left} and ${n.right}` : 'Arrow keys or A and D';
+    n.map = K.KEYS.KeyM ? 'Tab' : 'M';
   };
   K.MENU_KEYS = {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
     Enter: 'yes', Space: 'yes', KeyZ: 'yes', KeyX: 'yes', KeyJ: 'yes', KeyK: 'yes', Escape: 'no', Backspace: 'no', KeyP: 'pause', KeyM: 'map', Tab: 'map',
   };
   K.NAMES = {
-    keys: { move: 'Arrow keys or A and D', jump: 'Space or Z', strike: 'X or J', dash: 'C or Shift', spark: 'E or F', map: 'M', pause: 'Esc', ok: 'Enter' },
+    keys: { pause: 'Esc', ok: 'Enter' }, // the rest comes from K.setKeys
     touch: { move: 'The left pad', jump: 'Jump', strike: 'Swipe', dash: 'Dash', spark: 'Spark', map: 'Map', pause: 'Pause', ok: 'Tap' },
     xbox: { move: 'Left stick or D-pad', jump: 'A', strike: 'X', dash: 'B or RT', spark: 'Y or LT', map: 'View', pause: 'Menu', ok: 'A' },
     playstation: { move: 'Left stick or D-pad', jump: '✕', strike: '□', dash: '○ or R2', spark: '△ or L2', map: 'Create', pause: 'Options', ok: '✕' },

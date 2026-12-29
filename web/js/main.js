@@ -30,6 +30,7 @@ K.App = class {
     this.met = !!K.memory.get('met');
     this.bosses = K.memory.get('bosses') || 0;   // one bit for each guardian met
     Object.assign(K.options, K.memory.get('options') || {});
+    K.setKeys();
     this.input.menuMode = () => !!this.screen;
     this.input.onMenu = (word) => this.menu(word);
     this.input.onDevice = () => this.device();
@@ -555,6 +556,7 @@ K.App = class {
   open(id) {
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
     this.screen = id;
+    this.input.grab = null;
     this.pad.letGo();
     this.sound.duck(this.playing && ['pause', 'map', 'log', 'how', 'options'].includes(id));
     document.body.classList.toggle('open', true);
@@ -828,7 +830,60 @@ K.App = class {
       dd.append(k);
       $('how-list').append(dt, dd);
     }
+    $('keys-change').hidden = d !== 'keys';
+    $('keys-reset').hidden = true;
+    $('how-words').hidden = false;
+    this.input.grab = null;
+    this.changing = false;
     this.open('how');
+  }
+
+  // The keyboard list again, this time with a button for each key, to press a new one for it.
+  changeKeys(at) {
+    this.changing = true;
+    this.input.grab = null;
+    $('how-head').textContent = 'Change keys';
+    $('keys-change').hidden = true;
+    $('keys-reset').hidden = false;
+    $('how-words').hidden = true;
+    const list = $('how-list');
+    list.innerHTML = '';
+    let focus = null;
+    for (const [what, name] of Object.entries(K.MOVES)) {
+      const dt = document.createElement('dt');
+      const dd = document.createElement('dd');
+      const b = document.createElement('button');
+      dt.textContent = name;
+      b.className = 'key';
+      b.textContent = K.NAMES.keys[what];
+      b.setAttribute('aria-label', `${name}: ${K.NAMES.keys[what]}. Press to change`);
+      b.onclick = () => {
+        b.textContent = 'Press a key';
+        b.classList.add('wait');
+        this.input.grab = (e) => {
+          if (!e.code) return;
+          this.input.grab = null;
+          if (e.code !== 'Escape') {
+            const mine = { ...K.options.keys };
+            for (const other of Object.keys(mine)) if (mine[other].code === e.code) delete mine[other];
+            mine[what] = { code: e.code, label: K.keyLabel(e) };
+            K.options.keys = mine;
+            this.saveKeys();
+          }
+          this.changeKeys(what);
+        };
+      };
+      if (what === at) focus = b;
+      dd.append(b);
+      list.append(dt, dd);
+    }
+    (focus || list.querySelector('button')).focus();
+  }
+
+  saveKeys() {
+    K.setKeys();
+    K.memory.set('options', K.options);
+    this.painter.sparkKey = this.input.name('spark').split(' or ')[0];
   }
 
   settings() {
@@ -849,6 +904,7 @@ K.App = class {
       case 'boss': this.bossDone?.(); return;
       case 'end': return;
       case 'pause': case 'shop': this.close(); break;
+      case 'how': if (this.changing) this.controls(); else home(); break;
       case 'map': if (this.mapFrom === 'pause') this.open('pause'); else this.close(); break;
       default: home();
     }
@@ -918,6 +974,8 @@ K.App = class {
     on('leave', yes(() => this.quit()));
     for (const id of ['to-options', 'title-options']) on(id, yes(() => this.settings()));
     for (const id of ['to-how', 'title-how']) on(id, yes(() => this.controls()));
+    on('keys-change', yes(() => this.changeKeys()));
+    on('keys-reset', yes(() => { K.options.keys = {}; this.saveKeys(); this.changeKeys(); }));
     on('shop-leave', () => this.back());
     on('boss', () => this.bossDone?.());
     on('again', yes(() => this.goOn(this.saved)));
@@ -943,7 +1001,7 @@ K.App = class {
     document.body.dataset.device = this.input.device;
     this.painter.sparkKey = this.input.name('spark').split(' or ')[0];
     if (this.tipUntil && this.tipText) { $('tip').innerHTML = ''; $('tip').append(...this.rich(this.tipText)); }
-    if (this.screen === 'how') this.controls();
+    if (this.screen === 'how' && !this.changing) this.controls();
     this.fit();
   }
 

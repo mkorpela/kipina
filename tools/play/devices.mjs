@@ -131,7 +131,36 @@ async function keyboard() {
   await close();
 }
 
+// Choosing other keys: they work, are named in the prompts, survive a reload and can be undone.
+async function rekey() {
+  const { page, problems, close } = await open();
+  const press = async (...keys) => { for (const k of keys) { await page.keyboard.press(k); await page.waitForTimeout(90); } };
+  const change = async (nth, key) => { await page.click(`#how-list dd:nth-of-type(${nth}) button`); await page.waitForTimeout(60); await press(key); };
+  await page.click('#title-how'); await page.click('#keys-change');
+  await change(5, 'g'); await change(8, 'p');
+  check(await page.evaluate(() => document.activeElement.textContent) === 'P', 'keys: the changed key keeps the focus');
+  await page.screenshot({ path: `${out}/keys.jpg`, type: 'jpeg', quality: 80 });
+  await change(6, 'Escape');
+  check(await page.evaluate(() => K.NAMES.keys.strike) === 'X or J', 'keys: Escape changes nothing');
+  await press('Escape');
+  check(await page.evaluate(() => document.querySelector('#how-list kbd') && [...document.querySelectorAll('#how-list kbd')].map((k) => k.textContent).join()) === 'Arrow keys or A and D,G,X or J,E or F,P,M,Esc', 'keys: the list names them');
+  await page.reload(); await page.waitForFunction(() => K.app?.screen === 'title');
+  await page.evaluate(() => { K.app.goOn([2, 0, 3, 0, 1, 900, 0, 0, 0, 0, 0, 0, 0, 0, 1]); });
+  await page.waitForTimeout(500);
+  const y = (await state(page)).y;
+  await page.keyboard.down('g'); await page.waitForTimeout(180);
+  check((await state(page)).y < y - 12, 'keys: the new key jumps, also after a reload');
+  await page.keyboard.up('g'); await page.waitForTimeout(600);
+  await press('p');
+  check((await state(page)).screen === null, 'keys: a key taken from Pause no longer pauses');
+  await press('Escape'); await page.click('#to-how'); await page.click('#keys-change'); await page.click('#keys-reset');
+  check(await page.evaluate(() => K.NAMES.keys.jump) === 'Space or Z', 'keys: the usual keys come back');
+  check(!problems.length, `keys: no console errors ${problems.join(' | ')}`);
+  await close();
+}
+
 await Promise.all([
+  rekey(),
   phone('portrait', 390, 844), phone('small', 360, 640), phone('landscape', 844, 390), phone('tablet', 1024, 768),
   controller('Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)', 'xbox', 'A'),
   controller('DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'playstation', '✕'),

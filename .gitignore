@@ -7,3 +7,5 @@
 node_modules/
 /out/
 ._*
+# What the art and music have cost so far
+/tools/ledger.jsonl

@@ -265,3 +265,7 @@ input[type=checkbox] { width: 26px; height: 26px; margin: 0; accent-color: var(-
 #tubes { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: .5em; }
 #tubes[hidden] { display: none; }
 #tubes button { font-size: 15px; padding: .25em .8em; background: var(--lamp); }
+
+/* ── Changing keys ── */
+.key { font-size: 15px; padding: .15em .7em; min-width: 6.5em; }
+.key.wait { background: var(--lamp); }

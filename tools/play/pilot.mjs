@@ -226,8 +226,9 @@ export class Pilot {
       const hp = this.s.hp;
       const before = this.e.copy();
       const was = this.run.length;
+      const hurts = this.hurts;
       this.play(k % 2 ? B.LEFT : B.RIGHT, 40);
-      if (this.s.hp < hp || this.s.spiked || this.s.dead) { this.e.paste(before); this.run.length = was; this.s = this.e.read(); this.play(0, 4); }
+      if (this.s.hp < hp || this.s.spiked || this.s.dead) { this.e.paste(before); this.run.length = was; this.hurts = hurts; this.s = this.e.read(); this.play(0, 4); }
     }
     this.play(0, 6);
   }

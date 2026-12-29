@@ -1,0 +1,89 @@
+# Kipinä
+
+*A small fox. A dark ship. A very late letter.*
+
+A comic-book metroidvania for the browser. Kipinä, a courier the size of a fox, falls into the
+starship Revontuli with a letter that is far too late. The lights are out, nine thousand people are
+asleep, and somebody on board is still awake.
+
+Seventeen rooms, two guardians, puzzle rooms, a post office, a garden, a hall that is never the same
+twice, and a story told in panels and letters. The rules of the game are written in
+[Blood](https://github.com/anomalyco/blood) and compiled to WebAssembly; the page around them is plain
+JavaScript with no libraries.
+
+## Play
+
+Open `web/index.html` in a browser. There is nothing to install or build, and it works straight from
+the disk. To put it online, serve the `web` folder from any static host.
+
+| | Keyboard | Xbox | PlayStation | Nintendo | Touch |
+|---|---|---|---|---|---|
+| Walk | Arrows or A and D | Stick or D-pad | Stick or D-pad | Stick or D-pad | Left pad |
+| Jump (hold for higher) | Space or Z | A | ✕ | B | Jump |
+| Swipe (aim with up and down) | X or J | X | □ | Y | Swipe |
+| Dash, once found | C or Shift | B or RT | ○ or R2 | A or ZR | Dash |
+| Spark: light, start, water, talk, choose | E or F | Y or LT | △ or L2 | X or ZL | Spark |
+| Map | M | View | Create | Minus | Map |
+| Pause | Esc | Menu | Options | Plus | Pause |
+
+Every key can be changed under Controls. Running charges the fox's tail with static, and a spark from it lights lamps. Lit lamps mend you.
+Charging stations save the game. **Brave** is the intended difficulty; **Gentle** gives more health and
+slower dangers. The options have music, effects, screen shake, vibration and a clock for the hurried.
+
+The game saves in the browser's own storage. It sends nothing anywhere.
+
+## How it is made
+
+| Folder | What is in it |
+|---|---|
+| `engine/` | The rules, in Blood: movement, machines, guardians, puzzles, rooms, saving, and their tests |
+| `web/` | The page: drawing on a canvas, sound, input, the words of the story, pictures and music |
+| `tools/art/` | The orders for every picture and track, and the scripts that made, cut and packed them |
+| `tools/play/` | A player made of code that finishes the game, and scripts that check the page |
+
+The engine knows nothing about pictures. The page asks it for one step sixty times a second, and reads
+back a flat sheet of numbers and a list of events. Because a step depends only on the state and the
+buttons, the same code can be searched: `engine/route_tests.blood` checks that each new move
+opens the rooms it should and no others, and searches for spots where a player could get stuck.
+
+### Build and test
+
+You need Blood 0.0.26, and Clang with `wasm-ld` for `wasm32`.
+
+```sh
+sh tools/build.sh             # engine/*.blood -> web/js/wasm.js
+blood test --release engine   # rules, routes and saves
+blood lint
+```
+
+The page checks need Node and Playwright with a Chromium browser:
+
+```sh
+sh tools/play/all.sh                              # the coded player goes through every part of the game
+node tools/play/replay.mjs out/runs/story.json    # and its run is shown on the real page
+node tools/play/tour.mjs                          # pictures of every room and screen
+node tools/play/devices.mjs                       # phones, tablets, three controllers, saving
+```
+
+`KIPINA_CHROME` can point at the browser to use. `tools/mac.sh` runs the heavy steps on another machine.
+
+### Make the art and music again
+
+The pictures were made with `gemini-nano-banana-3` and the music with `lyria-4`, from the orders in
+`tools/art/*.json`. The full-size originals are not in the repository. To make new ones, set
+`GEMINI_API_KEY` and run `node tools/art/gen.mjs tools/art/<file>.json` or
+`node tools/art/audio.mjs tools/art/<file>.json`. **This costs money**; the scripts keep a ledger and stop
+at a limit. Then `python tools/art/pack.py` packs the pictures and `sh tools/art/master.sh` evens out the music.
+Sound effects are not recordings: the page plays them from a few lines of code each.
+
+## Credits
+
+- Art and music were made with Google's Gemini models, chosen, cut and corrected for the game.
+- Code, words, rooms and rules were written with [Claude Code](https://claude.com/claude-code).
+- Lettering: [Bangers](https://github.com/googlefonts/bangers) and
+  [Comic Neue](https://github.com/crozynski/comicneue), both under the SIL Open Font License, included in `web/fonts`.
+- *Kipinä* is Finnish for "spark". *Revontulet*, the northern lights, means "fox fires".
+
+## Licence
+
+Not chosen yet. Until a licence file is added, all rights are reserved.
