@@ -238,12 +238,12 @@ K.HUNTS = [
   { name: 'With the first move', moves: 1, what: '2' },
 ];
 K.BACKSTAGE = {
-  played: 'A test player made of code. It looks for its own way through the real game, solves the puzzle rooms, shops, gardens, lights every lamp and beats both guardians, up to the ending. In the two big fights it reacts slowly and cannot see what comes. No person has played this version from start to end yet, so whether it is fair, and fun, is for you to say.',
+  played: 'A test player made of code. In one run it found everything on the ship, lit every lamp, beat both guardians and reached the ending, in nine and a half minutes of play. It knows where things are and thinks as long as it likes between steps, so expect to need longer. In the two big fights it reacts slowly and cannot see what comes. No person has played this version from start to end yet, so whether it is fair, and fun, is for you to say.',
   wrong: 'Late in the night the test player, wearing every sticker, landed the last blow on a guardian and the rules stopped dead. Blood named the exact line, and a test now guards it. The first fire tail looked bad enough that a person asked for a fox tail instead. A review found touch buttons that vanished and music that stayed silent on phones. Phones and controllers have only been tested in a simulated browser.',
   list: [
     ['Rules', '3,100 lines of Blood and a map drawn in 670 lines of text. Together they are a 99 KB WebAssembly file.'],
     ['Tests', '71. The largest search in them goes through 14 million situations.'],
-    ['Page', '5,200 lines of plain JavaScript, with no libraries.'],
+    ['Page', '5,300 lines of plain JavaScript, with no libraries.'],
     ['Pictures', '94 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
     ['Music', '33 pieces ordered from lyria-4. 19 are in the game.'],
     ['Sound effects', 'No recordings. Each one is a few lines of code.'],

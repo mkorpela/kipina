@@ -57,9 +57,10 @@ boxes and numbers the rules work with.
 
 ### What was checked, and what was not
 
-- A player made of code finds its own way through the real game, solves the puzzles, lights the lamps,
-  shops, gardens, beats both guardians and reaches the ending. In the two big fights it reacts
-  slowly, like a person, and does not know what the guardian will do next.
+- A player made of code plays the real game from the first room to the ending in one run: it finds
+  everything, lights every lamp, solves the puzzles, shops, gardens and beats both guardians. It knows
+  where things are and may think between steps. In the two big fights it reacts slowly, like a person,
+  and does not know what the guardian will do next.
 - Phones, a tablet and three kinds of controller are simulated in a browser. No real ones were used.
 - No person has played this version from start to end yet.
 
@@ -78,6 +79,7 @@ The page checks need Node and Playwright with a Chromium browser:
 
 ```sh
 sh tools/play/all.sh                              # the coded player goes through every part of the game
+sh tools/play/all.sh 3000 whole                   # and all of it in one run, which takes a quarter of an hour
 node tools/play/replay.mjs out/runs/story.json    # and its run is shown on the real page
 node tools/play/opening.mjs                       # pictures of each lesson in the first rooms
 node tools/play/tour.mjs                          # pictures of every room and screen
