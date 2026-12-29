@@ -54,7 +54,8 @@ h1, h2 { margin: 0; line-height: 1; }
 #tip.show { opacity: 1; translate: -50% 0; }
 .open #tip, .open #caption, .open #toast { visibility: hidden; }
 [data-device=touch] #tip { left: 58%; max-width: 40vw; }
-[data-device=touch] #caption { top: 36%; font-size: clamp(11px, 4.1vh, 20px); }
+/* On a phone the left side is full of meters and signs, so the name of a room goes to the right, below Map and Pause. */
+[data-device=touch] #caption { left: auto; right: 8%; top: 20%; max-width: 36%; font-size: clamp(11px, 4.1vh, 20px); }
 #turn { display: none; }
 /* Upright: words about the turn go under the controls, and the name of a room beside the meters, clear of the signs. */
 .tall:not(.open) #turn { display: block; position: fixed; left: 8px; right: 8px; bottom: calc(var(--safe-b) + 1.5vh); margin: 0; text-align: center; font-size: 14px; opacity: .65; }
@@ -139,6 +140,7 @@ button.big { font: 400 26px/1 Bangers, Impact, sans-serif; background: var(--lam
   #buttons { scale: .86; }
   #corner button { min-height: 40px; }
 }
+@media (max-height: 260px) and (orientation: landscape) { [data-device=touch] #caption { right: 16.5%; max-width: 38%; } }
 @media (max-width: 350px) { #how-list { font-size: 15px; column-gap: 10px; } }
 #how-list kbd { white-space: normal; }
 

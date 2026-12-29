@@ -146,6 +146,22 @@ async function size(phone, [width, height, sides = 0, bottom = 0]) {
       await shot(`fox-${end}`);
     }
   }
+  // At the start the name of the room, the first sign and the meters are all there at once.
+  await page.evaluate(() => { K.app.start(false); K.app.close(); K.app.playing = true; });
+  await page.waitForFunction(() => K.app.painter.lesson?.box && K.app.painter.lesson.age > 8);
+  await page.waitForTimeout(450);
+  say('the first moment', await page.evaluate(() => {
+    const p = K.app.painter;
+    const st = $('stage').getBoundingClientRect();
+    const k = st.width / K.VIEW_W;
+    const box = ([x, y, w, h], by = k) => ({ left: st.left + x * by, top: st.top + y * by, right: st.left + (x + w) * by, bottom: st.top + (y + h) * by });
+    const name = $('caption').getBoundingClientRect();
+    const all = { 'the sign': box(p.lesson.box), 'the meters': box([0, 0, 88, 50], k * p.small), 'Map': $('t-map').getBoundingClientRect(), 'Pause': $('t-pause').getBoundingClientRect(), 'the stick': $('stick').getBoundingClientRect() };
+    const bad = +getComputedStyle($('caption')).opacity < 0.5 ? ['the name of the room is not shown'] : [];
+    for (const [n, b] of Object.entries(all)) if (b.right > b.left && Math.min(name.right, b.right) - Math.max(name.left, b.left) > 1 && Math.min(name.bottom, b.bottom) - Math.max(name.top, b.top) > 1) bad.push(`the name of the room lies on ${n}`);
+    return bad;
+  }));
+  await shot('first');
   say('page', problems);
   await close();
 }

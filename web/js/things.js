@@ -678,6 +678,7 @@
       const high = size * 1.05;
       const cx = Math.min(Math.max(m.x, this.cam.x + wide + 5), this.cam.x + K.VIEW_W - wide - 5);
       const cy = Math.max(m.y - high - 9, this.cam.y + high + 30) + Math.sin(this.time * 0.09) * 1.6;
+      m.box = [cx - wide - this.cam.x, cy - high - this.cam.y, wide * 2, high * 2];
       g.translate(cx, cy);
       g.scale(pop, pop);
       const tip = Math.min(Math.max(m.x - cx, -wide + 9), wide - 9);
