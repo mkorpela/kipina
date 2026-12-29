@@ -65,10 +65,10 @@ const seen = await page.evaluate((shoot) => {
         if (once.has(id)) continue;
         once.add(id);
         for (const q of p.doors) q.shut = 1;
-        rows.push({ kind: `${kind}-${d.kind}`, col: d.x / 16, row: d.y / 16, held: 1, inWall: 0, picture: shot(d.x + d.w / 2, d.y + d.h / 2 + 25) });
+        rows.push({ kind: `${kind}-${d.kind}`, col: d.x / 16, row: d.y / 16, looks: true, held: 1, inWall: 0, picture: shot(d.x + d.w / 2, d.y + d.h / 2 + 25) });
       }
     }
-    for (const f of e.finds) if (!once.has(f.what)) { once.add(f.what); rows.push({ kind: `find-${f.what === '*' ? 'page' : f.what === '+' ? 'cell' : f.what}`, col: f.col, row: f.row, held: 1, inWall: 0, picture: shot(f.col * 16 + 8, f.row * 16 + 30) }); }
+    for (const f of e.finds) if (!once.has(f.what)) { once.add(f.what); rows.push({ kind: `find-${f.what === '*' ? 'page' : f.what === '+' ? 'cell' : f.what}`, col: f.col, row: f.row, looks: true, held: 1, inWall: 0, picture: shot(f.col * 16 + 8, f.row * 16 + 30) }); }
   }
   return rows;
 }, !!out);
@@ -76,9 +76,11 @@ let bad = 0;
 for (const r of seen) {
   const wrong = r.held < 1 || r.inWall;
   if (wrong) bad++;
-  if (wrong || out) console.log(`${wrong ? 'FAIL' : 'ok  '} ${r.kind} at ${r.col},${r.row}: ${Math.round(r.held * 100)}% of its foot on floor${r.inWall ? ', partly inside a wall' : ''}`);
+  if (r.looks) console.log(`look ${r.kind} at ${r.col},${r.row}`);
+  else if (wrong || out) console.log(`${wrong ? 'FAIL' : 'ok  '} ${r.kind} at ${r.col},${r.row}: ${Math.round(r.held * 100)}% of its foot on floor${r.inWall ? ', partly inside a wall' : ''}`);
   if (out) writeFileSync(`${out}/${r.kind}-${r.col}-${r.row}.jpg`, Buffer.from(r.picture, 'base64'));
 }
-console.log(`${seen.length} props, ${bad} wrong. ${problems.length ? problems.join('\n') : 'no console errors'}`);
+const looks = seen.filter((r) => r.looks).length;
+console.log(`${seen.length - looks} props measured, ${bad} wrong${looks ? `, and ${looks} more pictures to look at` : ''}. ${problems.length ? problems.join('\n') : 'no console errors'}`);
 await close();
 process.exit(bad || problems.length ? 1 : 0);
