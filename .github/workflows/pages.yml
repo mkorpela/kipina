@@ -1,0 +1,23 @@
+# Puts the web folder on GitHub Pages. It only runs when started by hand, from the Actions tab.
+# First choose "GitHub Actions" as the source under Settings, Pages.
+name: Publish the game
+on: workflow_dispatch
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.put.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: put
+        uses: actions/deploy-pages@v4

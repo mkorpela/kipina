@@ -14,7 +14,8 @@ JavaScript with no libraries.
 ## Play
 
 Open `web/index.html` in a browser. There is nothing to install or build, and it works straight from
-the disk. To put it online, serve the `web` folder from any static host.
+the disk. To put it online, serve the `web` folder from any static
+host; for GitHub Pages, start the workflow "Publish the game" by hand.
 
 | | Keyboard | Xbox | PlayStation | Nintendo | Touch |
 |---|---|---|---|---|---|

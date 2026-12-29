@@ -241,7 +241,7 @@ K.App = class {
         } else this.soon(70, () => fx.say(K.WARDEN.freed, 'warden', 260));
         this.keep();
         break;
-      case E.ENTERED: this.caption(e.value); this.music(s); this.keep(); break;
+      case E.ENTERED: this.arrive(e.value, s); this.music(s); this.keep(); break;
       case E.BOUNCED: play('bounce'); p.squash = -0.24; fx.ring(mid, feet + 6, 16, '#ffffff', 10); break;
       case E.WARNED:
         play('warn');
@@ -455,6 +455,13 @@ K.App = class {
 
   // ── Little texts over the game ───────────────────────────────────────────
 
+  // Name a room when it is new, or when it has been a while: not at every step through a doorway.
+  arrive(room, s) {
+    const last = this.lastIn[room];
+    if (last === undefined || s.frames - last > 90 * 60) this.caption(room);
+    this.lastIn[this.was.room] = this.lastIn[room] = s.frames;
+  }
+
   caption(room) {
     const c = $('caption');
     c.querySelector('b').textContent = K.ROOMS[room].name;
@@ -541,6 +548,7 @@ K.App = class {
     this.painter.hadNuts = false;
     this.close();
     this.keep();
+    this.lastIn = { [this.now.room]: this.now.frames };
     this.caption(this.now.room);
     this.music(this.now);
     this.painter.frame(this.now, this.now, 1);
