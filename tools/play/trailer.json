@@ -1,6 +1,6 @@
 [
   { "open": true, "steps": 200, "lines": ["A small fox. A dark ship.", "A very late letter."] },
-  { "run": "story", "from": 535, "steps": 205, "signs": true, "words": [[20, "The lights are out. You carry a spark."]] },
+  { "run": "story", "from": 578, "steps": 165, "signs": true, "words": [[20, "The lights are out. You carry a spark."]] },
   { "run": "story", "from": 2490, "steps": 190, "words": [[15, "Find new moves. Reach new rooms."]] },
   { "run": "echoes", "from": 770, "steps": 175, "words": [[15, "Work with your own echo."]] },
   { "run": "hall", "from": 3560, "steps": 220, "words": [[15, "Collect stickers. Stack their tricks."]] },
