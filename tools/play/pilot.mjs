@@ -265,6 +265,9 @@ export class Pilot {
     this.play(0, 6);
   }
 
+  // After falling, until Kipinä stands at its station again.
+  wakeUp() { for (let i = 0; i < 600 && (this.s.dead || this.s.waking); i++) this.play(0); }
+
   healIfHurt(least = 2) {
     if (this.s.hp > least) return;
     if (this.goTo((t, i) => t[i.resting] && t[i.hp] === t[i.maxHp], this.e.stations)) this.log('hurt, so rested');
@@ -335,7 +338,7 @@ export class Pilot {
     this.log(`guardian ${kind}, try ${k + 1}: ${how} in ${((this.run.length - n) / 60).toFixed(0)} s with ${this.hurts - hurts} knocks`);
     if (how === 'won') { this.play(0, 200); return true; }
     if (how !== 'lost') throw new Error(how);
-    for (let i = 0; i < 400 && this.s.dead; i++) this.play(0);
+    this.wakeUp();
     this.play(0, 30);
     return false;
   }
@@ -371,15 +374,40 @@ export class Pilot {
     if (!this.goTo((t, i) => t[i.x] > 33 * 16, [{ col: 34, row: 82 }], 60000)) throw new Error('could not run through the shutter in time');
     this.log(`through the first shutter, health ${this.s.hp}`);
     if (!this.goTo((t, i) => t[i.grounded] && Math.abs(t[i.x] - 44 * 16 - 3) < 6 && t[i.y] < 75 * 16, [{ col: 44, row: 74 }])) throw new Error('could not climb to the orb ledge');
-    for (let k = 0; k < 900 && !this.s.lit; k++) {
-      const near = this.s.shots.some((o) => o.kind === 0 && o.x > this.s.x - 36 && o.x < this.s.x);
-      this.play(near ? B.JUMP : 0);
-      if (this.s.hp < 2 || this.s.dead || this.s.room !== 14) { this.play(0, 140); this.rest(); return this.sorting(); }
+    for (let k = 0; k < 60 && !this.s.lit; k++) {
+      const near = this.s.shots.some((o) => o.kind === 0 && o.x > this.s.x - 52 && o.x < this.s.x);
+      if (near) for (const bits of this.hop()) this.play(bits); else this.play(0, 12);
+      if (this.s.hp < 2 || this.s.dead || this.s.room !== 14) { this.wakeUp(); this.play(0, 10); this.rest(); return this.sorting(); }
       if (this.s.y > 76 * 16) { if (!this.goTo((t, i) => t[i.grounded] && Math.abs(t[i.x] - 44 * 16 - 3) < 6 && t[i.y] < 75 * 16, [{ col: 44, row: 74 }])) throw new Error('fell off the orb ledge'); }
     }
-    if (!this.s.lit) throw new Error('the lamp-eye stayed dark');
+    if (!this.s.lit) throw new Error(`the lamp-eye stayed dark, with ${this.s.foes.filter((f) => this.inRoom({ col: f.x / 16, row: f.y / 16 }, 14)).map((f) => `${f.kind}:${f.hp}@${f.x / 16 | 0},${f.y / 16 | 0}/${f.state}/${f.daze}`).join(' ')} at ${this.s.x / 16 | 0},${this.s.y / 16 | 0}, ${this.s.settled || 'no'} moth on the tail`);
     this.log(`the lamp-eye is lit, health ${this.s.hp}`);
     this.gather(e.finds.map((_, i) => i).filter((i) => this.inRoom(e.finds[i], 14)));
+  }
+
+  // Over a shot, but on the ground again when the next one is aimed: a hop that only avoids each shot can fall
+  // into step with the machine, and then every shot is aimed too high.
+  hop() {
+    const { B, e } = this;
+    const here = e.copy();
+    const { hp } = this.s;
+    let top = -Infinity;
+    let best = [0];
+    for (let wait = 0; wait < 24; wait += 3) for (const hold of [0, 2, 6, 10, 16]) {
+      const plan = [...Array(wait).fill(0), ...Array(hold).fill(B.JUMP), ...Array(56 - wait - hold).fill(0)];
+      let score = 0;
+      for (const bits of plan) {
+        e.tick(bits);
+        const t = e.read();
+        if (t.lit) score += 100;
+        if (t.events.some((o) => o.what === this.K.EV.FIRED) && !t.grounded) score -= 10;
+      }
+      const t = e.read();
+      score += (t.hp - hp) * 40 - (t.grounded ? 0 : 5);
+      if (score > top) { top = score; best = plan; }
+      e.paste(here);
+    }
+    return best;
   }
 
   inRoom(m, room) { const r = this.K.RECTS[room]; return m.col * 16 >= r.x && m.col * 16 < r.x + r.w && m.row * 16 >= r.y && m.row * 16 < r.y + r.h; }

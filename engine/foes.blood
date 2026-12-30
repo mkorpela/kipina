@@ -66,6 +66,12 @@ pub struct Foe {
     hurt: u8
     /// The last swing that hit it, so that one swing hits once.
     swing: u32
+    /// Its number on the map, from one, or 0 for one that was only sent in.
+    id: u8
+    /// Frames until it sees again after a flash.
+    daze: u8
+    /// A wisp only pretends to dive this time.
+    feint: u8
 }
 
 @derive(Copy)
@@ -127,6 +133,9 @@ pub fn Foe.plain(kind: u8) -> Foe {
         left: 0,
         hurt: 0,
         swing: 0,
+        id: 0,
+        daze: 0,
+        feint: 0,
     }
 }
 
@@ -166,8 +175,7 @@ pub fn Foe.at_ease(f: Foe) -> bool { f.state == KNEEL || f.state == WATCH || f.s
 pub fn Foe.alive(f: Foe) -> bool { f.kind == MOTH }
 
 /// How many bulbs a touch of it costs. The night shift and a guardian at full tilt hit twice as hard.
-pub fn Foe.weight(f: Foe, w: World) -> u8 {
-    if w.gentle { return 1 }
+pub fn Foe.weight(f: Foe) -> u8 {
     if f.night || ((f.kind == WARDEN || f.kind == STOKER) && f.state == RUSH) { 2 } else { 1 }
 }
 
@@ -177,6 +185,8 @@ pub fn Foe.flinch(mut f: Foe, w: World, way: f32) {
     if f.kind == WISP && f.state != WANDER {
         f.enter(RUSH)
         f.rest = 40
+        f.left = 0
+        f.feint = 0
     }
     if f.kind != CRAWLER && f.kind != SENTRY { return }
     if f.state == WIND_UP {
@@ -210,9 +220,13 @@ pub fn Foe.step(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, mu
         f.potter(w, px, py, mut events)
         return
     }
+    if f.daze > 0 {
+        f.reel(w)
+        return
+    }
     match f.kind {
         CRAWLER => f.crawl(w, px, py),
-        WISP => f.drift(w, px, py),
+        WISP => f.drift(w, px, py, mut rng),
         SENTRY => f.watch(w, px, py, mut shots, mut events),
         MOTH => f.glide(w, px, py, mut events),
         EEL => f.hunt_glow(w, px, py, mut events),
@@ -317,9 +331,18 @@ priv fn Foe.crawl(mut f: Foe, w: World, px: f32, py: f32) {
 /// How far from its prey a wisp hangs while it waits for its moment, and how high above.
 const HANG_X: f32 = 46.0
 const HANG_Y: f32 = 34.0
+/// Claws that come out this close to one that only hangs there find nothing but air.
+const SHY: f32 = 66.0
+const SHY_FRAMES: u32 = 12
+/// How far ahead of a running fox it aims, in frames of running.
+const LEADS: f32 = 9.0
+/// Frames of warning that are always left between a feint and the real thing.
+const FEINT_WARN: u32 = 15
 
-/// Come close, circle just out of reach, glare and dive. The night shift dives twice.
-priv fn Foe.drift(mut f: Foe, w: World, px: f32, py: f32) {
+/// Come close, circle just out of reach, glare and dive, and often dive once more. It never dives at the
+/// same moment every time: now and then it only starts to, and then comes from where it stopped. Whoever
+/// swipes too early sees it dart away, and has it coming while the claws are still down.
+priv fn Foe.drift(mut f: Foe, w: World, px: f32, py: f32, mut rng: u64) {
     let (wide, high) = f.size()
     let skill = w.skill(f)
     let mid_x = f.x + wide * 0.5
@@ -331,14 +354,26 @@ priv fn Foe.drift(mut f: Foe, w: World, px: f32, py: f32) {
     if f.state == WIND_UP {
         f.vx *= 0.8
         f.vy *= 0.8
-        if f.clock > (if f.left > 0 { skill.warn * 2 / 3 } else { skill.warn }) {
+        // `left` is 1 before the second dive of the night shift, and 2 right after a feint.
+        let warn = match f.left { 0 => skill.warn, 1 => skill.warn * 2 / 3, _ => std.num.max(skill.warn / 2, FEINT_WARN) }
+        if f.clock > warn {
             f.enter(LEAP)
-            f.vx = dx / away * skill.speed * 2.4
-            f.vy = dy / away * skill.speed * 2.4
+            let ahead = dx + std.num.clamp(w.run * LEADS, -26.0, 26.0)
+            let far = std.f32.sqrt(ahead * ahead + dy * dy) + 0.01
+            let speed = skill.speed * if f.feint > 0 { 1.3 } else { 2.4 }
+            f.vx = ahead / far * speed
+            f.vy = dy / far * speed
         }
     } else if f.state == LEAP {
-        if f.clock > skill.span {
-            if f.night && f.left == 0 && away < 110.0 {
+        if f.feint > 0 {
+            if f.clock > skill.span / 3 {
+                f.feint = 0
+                f.left = 2
+                f.enter(WIND_UP)
+            }
+        } else if f.clock > skill.span {
+            // The night shift always comes a second time, and the others the more often the deeper they live.
+            if f.left != 1 && away < 110.0 && (f.night || random(mut rng) % 4 < 1 + w.deck(f)) {
                 f.left = 1
                 f.enter(WIND_UP)
             } else {
@@ -347,11 +382,23 @@ priv fn Foe.drift(mut f: Foe, w: World, px: f32, py: f32) {
                 f.rest = skill.rest.to_u8()
             }
         }
+    } else if f.state == RECOVER {
+        f.vx *= 0.93
+        f.vy *= 0.93
+        if f.clock > SHY_FRAMES { f.enter(RUSH) }
     } else {
         if hunting != (f.state == RUSH) { f.enter(if hunting { RUSH } else { WANDER }) }
-        if hunting && f.rest == 0 && f.hurt == 0 && away < 90.0 && w.clear_line(mid_x, mid_y, px, py) { f.enter(WIND_UP) }
+        if hunting && w.claws && away < SHY && f.hurt == 0 {
+            f.enter(RECOVER)
+            f.vx = -dx / away * 3.0
+            f.vy = -dy / away * 1.6 - 0.8
+            f.rest = std.num.min(f.rest, SHY_FRAMES.to_u8())
+        } else if hunting && f.rest == 0 && f.hurt == 0 && away < 90.0 && w.clear_line(mid_x, mid_y, px, py) {
+            f.enter(WIND_UP)
+            f.feint = if random(mut rng) % 6 < 1 + w.deck(f) || f.night && random(mut rng) % 2 == 0 { 1 } else { 0 }
+        }
     }
-    if f.hurt == 0 && f.state != WIND_UP && f.state != LEAP {
+    if f.hurt == 0 && f.state != WIND_UP && f.state != LEAP && f.state != RECOVER {
         if hunting {
             // It changes sides now and then, so nobody can wait for it with raised claws.
             let side: f32 = if (f.clock / 100 + f.home_x.to_u32()) % 2 == 0 { 1.0 } else { -1.0 }
@@ -435,7 +482,7 @@ priv fn Foe.watch(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, 
 /// Is its door between it and somebody standing at `px`? After a slam it stands open for a while.
 pub fn Foe.shielded(f: Foe, px: f32) -> bool {
     let (wide, _) = f.size()
-    f.kind == DOORMAN && f.state != RECOVER && (px - f.x - wide * 0.5) * f.face > 0.0
+    f.kind == DOORMAN && f.state != RECOVER && f.daze == 0 && (px - f.x - wide * 0.5) * f.face > 0.0
 }
 
 /// Walk up behind the door, then slam it. It is slow to turn round. The night shift is quicker
@@ -813,7 +860,7 @@ pub fn Foe.over_floor(f: Foe, w: World, speed: f32, frames: u32) -> f32 {
 }
 
 /// One frame through the air. Answers whether it has come down on something.
-priv fn Foe.fall(mut f: Foe, w: World) -> bool {
+pub fn Foe.fall(mut f: Foe, w: World) -> bool {
     let (wide, high) = f.size()
     if w.blocked(f.x + f.vx, f.y, wide, high, false) { f.vx = 0.0 } else { f.x += f.vx }
     f.vy = std.num.min(f.vy + HOP_FALL, 6.0)

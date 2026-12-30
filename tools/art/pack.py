@@ -1,12 +1,12 @@
 """Turn the raw drawings into the small files the page loads.
 
     python tools/art/pack.py            everything
-    python tools/art/pack.py sprites    one part: sprites, tail, places, story
+    python tools/art/pack.py sprites    one part: sprites, glow, tail, places, story
 
 Reads art/raw, writes web/art. Sprite sheets are drawn on flat green, which is keyed out here.
 Where a frame's feet, neck and tail are is in web/js/poses.js, read off the drawings by eye.
 """
-import concurrent.futures, hashlib, json, os, pickle, sys
+import concurrent.futures, hashlib, json, os, pickle, re, sys
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
@@ -21,6 +21,8 @@ SHEETS = {
     'hero-strike': (3, 2, 256, ['wind', 'swipe', 'follow', 'up', 'down', 'hurt']),
     'hero-rest': (3, 2, 256, ['idle1', 'idle2', 'look', 'mend', 'sit', 'off']),
     'hero-water': (3, 2, 256, ['swim1', 'swim2', 'tread', 'tuck', None, 'push']),
+    # These have no eyes: js/body.js draws them in the colour that fits how it feels.
+    'hero-weary': (3, 2, 256, ['weary1', 'weary2', 'limp1', 'limp2', 'sink', 'rise']),
     'foe-crawler': (2, 2, 220, ['crawl1', 'crawl2', 'coil', 'charge']),
     'foe-wisp': (2, 2, 256, ['wisp1', 'wisp2', 'angry', 'dive']),
     'foe-sentry': (2, 2, 256, ['asleep', 'awake', 'aim', 'recoil']),
@@ -62,6 +64,7 @@ SHEETS = {
     'props-14': (3, 2, 230, ['ember', 'mothlamp', 'book', 'zapper', 'tubesign']),
     'props-15': (3, 1, 256, [None, None, 'lastbulb']),
     'props-18': (3, 1, 300, ['tank0', 'tank1', None]),
+    'props-19': (3, 1, 230, ['purse', 'drop', 'plate']),
     'props-17': (3, 1, 340, ['stop0', 'stop1', 'stop2']),
     'foe-curfew': (2, 2, 330, ['curfew', 'curfewSees', 'curfewRuns', 'curfewZzz']),
     'meter-bulbs': (2, 1, 190, ['bulb1', 'bulb0']),
@@ -207,6 +210,55 @@ def sprites():
             f.write(f'  {name}: {json.dumps(frames[name])},\n')
         f.write('};\n')
     print('atlas', atlas.size, len(frames), 'frames')
+    glow()
+
+
+def glow():
+    """What shines in the drawings of the machines, cut out of the atlas: their eyes and lamps as they are, and
+    everything red in the blue of a machine without orders. The page cannot do this by itself, since a browser
+    does not let it look at its own pictures when it is opened from a folder."""
+    sheet = np.asarray(Image.open(os.path.join(OUT, 'sprites.webp')).convert('RGBA')).astype(np.int32)
+    path = os.path.join(ROOT, 'web/js/atlas.js')
+    text = open(path, encoding='utf8').read().split('// What shines')[0]
+    where = {m[1]: json.loads(m[2]) for m in re.finditer(r'^  (\w+): (\[.*?\]),$', text, re.M)}
+    machines = [n for s, v in SHEETS.items() if s.startswith(('foe-', 'night-')) and s != 'foe-moth' for n in v[3] if n] + ['stamper', 'stamped']
+    pieces = []
+    for name in dict.fromkeys(machines):
+        x, y, w, h = where[name][:4]
+        px = sheet[y:y + h, x:x + w]
+        r, g, b, a = (px[..., i] for i in range(4))
+        shines = (a > 0) & (((r > 200) & (g < r * .5) & (b < r * .5)) | ((r > 238) & (g > 120) & (b < 130)) | ((b > 215) & (g > 190) & (r < 190)))
+        # Red light, but not copper and rust. The pale middle of a light has red on both sides of it.
+        red = (a > 0) & (r > 130) & (g < r * .46) & (b < r * .46) & (abs(g - b) < r * .2)
+        side = lambda axis, way: ndimage.maximum_filter1d(red.astype(np.uint8), 33, axis=axis, origin=way * 16, mode='constant') > 0
+        between = (side(1, 1) & side(1, -1)) | (side(0, 1) & side(0, -1))
+        change = red | ((a > 0) & (r > 170) & (g < r * .86) & (abs(g - b) < 56) & between)
+        blue = np.stack([g * .7, np.minimum(255, r * .62 + g * .35), np.minimum(255, r * 1.06), a], -1)
+        for kind, mask, colour in (('eyes', shines, px), ('calm', change, blue)):
+            if mask.sum() < 6: continue
+            ys, xs = np.where(mask)
+            x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+            cut = np.where(mask[..., None], colour, 0)[y0:y1, x0:x1].astype(np.uint8)
+            pieces.append((kind, name, Image.fromarray(cut, 'RGBA'), int(x0), int(y0)))
+    pieces.sort(key=lambda p: -p[2].height)
+    W, x, y, row = 1024, 0, 0, 0
+    spots = {'eyes': {}, 'calm': {}}
+    for kind, name, im, dx, dy in pieces:
+        if x + im.width + 2 > W: x, y, row = 0, y + row + 2, 0
+        spots[kind][name] = [x, y, im.width, im.height, dx, dy]
+        x += im.width + 2
+        row = max(row, im.height)
+    atlas = Image.new('RGBA', (W, y + row), (0, 0, 0, 0))
+    for kind, name, im, _, _ in pieces: atlas.paste(im, tuple(spots[kind][name][:2]))
+    atlas.save(os.path.join(OUT, 'glow.webp'), quality=90, method=6)
+    with open(path, 'w', newline='\n') as f:
+        f.write(text)
+        f.write('// What shines in the drawings of the machines: [x, y, w, h] in art/glow.webp, then where in the drawing.\n')
+        for kind, all in spots.items():
+            f.write(f'K.{"SHINES" if kind == "eyes" else "CALMED"} = {{\n')
+            for name in sorted(all): f.write(f'  {name}: {json.dumps(all[name])},\n')
+            f.write('};\n')
+    print('glow', atlas.size, len(pieces), 'pieces')
 
 
 def tail():
@@ -260,10 +312,11 @@ def story():
         if name in AGAIN: continue
         if name.startswith(('intro-', 'get-', 'end-')) or name in ('title-art', 'boss', 'boss-stoker', 'shop'): small(name, 1600, 80)
         if name.startswith('page-'): small(name, 1200, 80)
+        if name.startswith('choose-'): small(name, 900, 80)
 
 
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
-    parts = {'sprites': sprites, 'tail': tail, 'places': places, 'story': story}
+    parts = {'sprites': sprites, 'glow': glow, 'tail': tail, 'places': places, 'story': story}
     for part in sys.argv[1:] or parts:
         parts[part]()

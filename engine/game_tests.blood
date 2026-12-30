@@ -169,7 +169,7 @@ test "a sentry sees, warns and fires, and the orb hurts" {
     assert hurt >= 1
 }
 
-test "running fills the tail, a spark lights a lamp, and its light mends" {
+test "running fills the tail, a spark lights a lamp, and its drops of light mend" {
     let g = fresh()
     g.put(53, 65)
     g.foes.clear()
@@ -185,16 +185,25 @@ test "running fills the tail, a spark lights a lamp, and its light mends" {
     g.put(53, 65)
     assert g.hold(SPARK, 2, LIT) == 1
     assert g.charge == 1 && g.lamps != 0
-    assert g.hold(0, 100, MENDED) == 2
-    assert g.hp == 4 && g.hold(0, 60, MENDED) == 0
-    // It has two mendings in it, and gets them back at the next rest.
-    g.hp = 2
-    assert g.hold(0, 200, MENDED) == 0 && g.lamp_spent(g.lamps.trailing_zeros().to_u64())
-    g.mends = [0; 32]
-    assert g.hold(0, 100, MENDED) == 2
-    // It stays lit, also in a save.
+    // Three drops the first time, and what nobody needs stays where it is.
+    assert g.hold(0, 60, MENDED) == 2
+    assert g.hp == 4 && g.hold(0, 700, MENDED) == 0
+    let lamp = g.lamps.trailing_zeros().to_u64()
+    assert g.drops[lamp] == 1
+    // From then on there is one at a time, and always another one.
+    g.hp = 1
+    assert g.hold(0, 60, MENDED) == 1
+    for _ in 0..2 { assert g.hold(0, 610, MENDED) == 1 }
+    assert g.hp == 4
+    // Lighting it again after it went out does not bring the three back.
+    g.lamps = 0
+    g.tick(0)
+    g.charge = 9
+    g.hp = 1
+    assert g.hold(SPARK, 2, LIT) == 1 && g.hold(0, 60, MENDED) == 0
+    // It stays lit, also in a save, and somebody who comes back finds a drop.
     let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
-    assert back.lamps == g.lamps
+    assert back.lamps == g.lamps && back.poured == g.poured && back.drops[lamp] == 1
 }
 
 test "spikes cost health and put the player back on safe ground" {
@@ -224,7 +233,7 @@ test "losing all health wakes the player at the last pod with everything kept" {
     g.only('t', 38, 65)
     let died = g.hold(0, 1, DIED)
     assert died == 1
-    let woke = g.hold(0, 100, WOKE)
+    let woke = g.hold(0, 160, WOKE)
     assert woke == 1
     assert g.hp == 4 && g.deaths == 1
     assert g.abilities == CLAWS
@@ -474,7 +483,7 @@ test "dying in the fight opens the gate and heals the Warden" {
     g.foes[i].x = g.body.x
     let died = g.hold(0, 5, DIED)
     assert died == 1
-    let _ = g.hold(0, 100, WOKE)
+    let _ = g.hold(0, 160, WOKE)
     assert !g.fighting && !g.world.shut
     assert g.foes[warden_of(g)].hp == SKILLS[WARDEN.to_u64() * 2].hp
     assert g.foes[warden_of(g)].state == WATCH
@@ -708,7 +717,7 @@ test "the heat rises, burns, waits at the last foothold and is outrun once" {
     assert g.hold(0, 100, RUMBLED) == 0 && g.heat == 0.0
 }
 
-test "machines leave brass nuts, and Lokero sells each thing once" {
+test "Lokero sells each thing once" {
     let g = fresh()
     g.put(38, 65)
     g.nuts = 1100
@@ -738,10 +747,11 @@ test "the shelf costs more than is given once, but nobody has to fight for hours
     let once: u32 = 60 + 40
     for m in g.finds { if m.what == 'n' { once += 25 } }
     let machines: u32 = 0
-    for f in g.foes { if f.kind != STAMPER && f.kind != MOTH && f.kind != WARDEN && f.kind != STOKER { machines += nuts_in(f) } }
+    for f in g.foes { if f.kind != WARDEN && f.kind != STOKER { machines += nuts_in(f) } }
+    for m in g.world.marks { if m.what == PURSE { once += 15 } }
     let all: u32 = 0
     for thing in SHELF { all += thing.0 }
-    assert all > once + machines * 2 && all <= once + machines * 6
+    assert all > once + machines * 3 / 2 && all <= once + machines * 5
     // Nothing on it is small change, and the map, which everybody wants first, is no bargain.
     let cheaper: u32 = 0
     for thing in SHELF {
@@ -775,7 +785,7 @@ test "a machine in the hall of lost parcels leaves one nut" {
     assert g.foes[n].hp == 0 && g.nuts == had + 1
 }
 
-test "the stamps lengthen the swipe and quicken mending by lamplight" {
+test "the stamps lengthen the swipe and make light grow faster" {
     let g = fresh()
     g.put(38, 65)
     g.foes.clear()
@@ -786,7 +796,7 @@ test "the stamps lengthen the swipe and quicken mending by lamplight" {
     g.put(53, 65)
     g.hp = 2
     g.lamps = 0xffff_ffff
-    assert g.hold(0, 25, MENDED) == 1
+    assert g.hold(0, 290, MENDED) == 0 && g.hold(0, 25, MENDED) == 1
 }
 
 // ── The puzzle rooms ───────────────────────────────────────────────────────
@@ -1055,7 +1065,7 @@ test "the hall of lost parcels is laid out differently, and can be won or lost" 
     g.foes[g.foes.len() - 1].x = g.body.x
     g.foes[g.foes.len() - 1].y = g.body.y
     let _ = g.hold(0, 5, DIED)
-    let _ = g.hold(0, 100, WOKE)
+    let _ = g.hold(0, 160, WOKE)
     assert g.wave == 0 && !g.world.shut && g.round == 0
 }
 
@@ -1096,7 +1106,7 @@ test "the garden grows while Kipinä is away and gives something once" {
     assert g.max_hp() == hp + 1 && g.nuts > nuts
 }
 
-test "a guardian's lamps mend once and go out" {
+test "lamps are the same with a guardian in the room" {
     let g = enter_furnace()
     let _ = g.hold(RIGHT, 60, FIGHT)
     g.foes.clear()
@@ -1109,8 +1119,8 @@ test "a guardian's lamps mend once and go out" {
     }
     g.lamps = 1u32 << lamp
     g.hp = 1
-    assert g.hold(0, 200, MENDED) == 1
-    assert g.hp == 2 && g.lamps == 0
+    assert g.hold(0, 590, MENDED) == 0 && g.hold(0, 620, MENDED) == 2
+    assert g.hp == 3 && g.lamps == 1u32 << lamp
 }
 
 /// A bare floor to try moves on: the Crash Bay, whose floor is row 65.
@@ -1353,10 +1363,17 @@ test "the night shift starts on the deeper decks and spreads once the boilers ar
     assert g.nights(COOLANT_ROOM) > 0 && g.nights(CRYO_ROOM) > 0 && g.nights(OBSERVATORY_ROOM) > 0
     // Never where somebody learns to walk or solves a puzzle.
     for room in [0u64, 1, SORTING_ROOM] { assert g.nights(room) == 0 }
+    // It is the same ship for the gentle way to play.
     let gentle = Game.new(true, 7)
     gentle.world.warm = true
+    gentle.abilities = CLAWS | PHASE
     gentle.wake()
-    assert gentle.nights(999) == 0
+    assert gentle.nights(999) == g.nights(999) && gentle.foes.len() == g.foes.len()
+    for i in 0..g.foes.len() {
+        let (a, b) = (g.world.skill(g.foes[i]), gentle.world.skill(gentle.foes[i]))
+        assert a.speed == b.speed && a.rest == b.rest && b.warn >= a.warn && b.hp <= a.hp
+        assert g.foes[i].weight() == gentle.foes[i].weight()
+    }
 }
 
 /// How many times the only machine starts an attack before it lets somebody out of reach be.
@@ -1398,11 +1415,18 @@ test "each machine of the night shift knows one more trick" {
         }
         assert seen >= least && seen <= most
     }
-    // The wisp dives twice, and the stamp slides after whoever is below.
-    let slow = duel('f', false, 5)
-    let quick = duel('f', true, 5)
-    let once = slow.attacks(LEAP, 130)
-    assert once >= 1 && quick.attacks(LEAP, 130) > once
+    // The wisp always dives a second time, which it only does now and then by day.
+    let (by_day, by_night): (u32, u32) = (0, 0)
+    for seed in 1..13 {
+        for night in [false, true] {
+            let g = Game.new(false, seed)
+            g.duel('f', night, 100, 14, 105, 14)
+            let dives = g.attacks(LEAP, 130)
+            if night { by_night += dives } else { by_day += dives }
+        }
+    }
+    assert by_day > 12 && by_night > by_day
+    // The stamp slides after whoever is below.
     let still = fresh()
     let slides = fresh()
     // Under the low ceiling of the Cryo Gallery, since it needs one to slide along.
@@ -1439,7 +1463,7 @@ priv fn mites(g: Game) -> u64 {
 }
 
 test "a carrier bursts into mites, and the blow that opens it spares them" {
-    let cases: [(bool, bool, u64); 4] = [(false, false, 3), (false, true, 5), (true, false, 2), (true, true, 4)]
+    let cases: [(bool, bool, u64); 4] = [(false, false, 3), (false, true, 5), (true, false, 3), (true, true, 5)]
     for (gentle, night, inside) in cases {
         let g = Game.new(gentle, 5)
         g.duel('p', night, 97, 14, 105, 14)
@@ -1455,10 +1479,10 @@ test "a carrier bursts into mites, and the blow that opens it spares them" {
         }
         assert mites(g) == inside
         for f in g.foes { if f.kind == MITE { assert f.swing >= g.swing && f.state == STUNNED } }
-        // They pay for themselves, one nut each.
+        // Their nuts were in the pot.
         for i in 1..g.foes.len() { g.hit_foe(i, 90, 1, false) }
         assert mites(g) == 0
-        assert g.nuts == nuts + 4 + (if night { 2 } else { 0 }) + inside.to_u32()
+        assert g.nuts == nuts + 7 + (if night { 2 } else { 0 })
     }
 }
 
@@ -2445,8 +2469,8 @@ test "with the blue streak a dash hits what it goes through, once" {
     }
 }
 
-test "the night shift hits twice as hard, except in the gentle way to play" {
-    for (gentle, night, left) in [(false, false, 3u8), (false, true, 2), (true, true, 6)] {
+test "the night shift hits twice as hard, in the gentle way to play as well" {
+    for (gentle, night, left) in [(false, false, 3u8), (false, true, 2), (true, true, 5)] {
         let g = Game.new(gentle, 3)
         g.world.power = true
         g.put(38, 65)
@@ -2769,4 +2793,233 @@ test "a station on the line of the tube post opens its hatch for whoever is plug
     g.tick(0)
     g.bright = 1
     assert g.hold(SPARK, 2, BOARDING) == 1
+}
+
+// ── Light and nuts ─────────────────────────────────────────────────────────
+
+test "the third lamp teaches the flash, and holding the button lets go of it" {
+    let g = fresh()
+    g.put(53, 65)
+    g.foes.clear()
+    g.charge = 9
+    // Nobody knows about it yet.
+    g.body.x -= 80.0
+    assert g.hold(SPARK, 40, FLASHED) == 0 && g.charge == 9
+    let _ = g.hold(0, 2, FLASHED)
+    g.lamps = 0b11 << 20
+    g.put(53, 65)
+    assert g.hold(SPARK, 1, GAVE) == 1 && g.flash
+    let _ = g.hold(0, 4, FLASHED)
+    // A lamp in reach that is lit already is nothing in reach. A short press does nothing.
+    g.charge = 6
+    assert g.hold(SPARK, 10, FLASHED) == 0 && g.hold(0, 10, FLASHED) == 0 && g.charge == 6
+    assert g.hold(SPARK, 24, FLASHED) == 1 && g.charge == 0
+    // It takes a press of its own, and some static.
+    assert g.hold(SPARK, 60, FLASHED) == 0
+    let _ = g.hold(0, 2, FLASHED)
+    g.charge = 2
+    assert g.hold(SPARK, 40, FIZZLED) == 1 && g.charge == 2
+    let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
+    assert back.flash
+}
+
+test "a flash blinds machines, brings flyers down, and lasts longer with a full tail" {
+    let last: [u32; 2] = [0; 2]
+    for i in 0..2u64 {
+        let g = duel('d', false, 5)
+        g.flash = true
+        g.mercy = 0
+        g.charge = if i == 0 { 3 } else { 9 }
+        g.body.x = g.foes[0].x - 40.0
+        assert g.foes[0].shielded(g.body.x)
+        let _ = g.hold(SPARK, 22, FLASHED)
+        assert g.foes[0].daze > 0 && !g.foes[0].shielded(g.body.x)
+        // It can be walked into, and hit from in front.
+        g.body.x = g.foes[0].x - 4.0
+        while g.foes[0].daze > 1 {
+            assert g.hold(0, 1, HURT) == 0
+            last[i] += 1
+        }
+    }
+    assert last[0] > 60 && last[1] > last[0] + 50
+    let g = duel('f', false, 5)
+    g.flash = true
+    g.charge = 9
+    g.foes[0].x = g.body.x + 60.0
+    g.foes[0].y = g.body.y - 50.0
+    let _ = g.hold(SPARK, 22, FLASHED)
+    let high = g.foes[0].y
+    let _ = g.hold(0, 60, FLASHED)
+    assert g.foes[0].y > high + 8.0
+    // The Stoker looks into a furnace all day.
+    let k = enter_furnace()
+    let _ = k.hold(RIGHT, 60, FIGHT)
+    k.flash = true
+    k.charge = 9
+    k.mercy = 200
+    assert k.hold(SPARK, 24, FLASHED) == 1 && k.foes[stoker_of(k)].daze == 0 && k.foes[stoker_of(k)].state != STUNNED
+}
+
+test "an empty tail hides nobody, and a flash in the sleeping corridor wakes its warden" {
+    let g = fresh()
+    g.charge = 0
+    assert !g.covered()
+    g.put(153, 88)
+    g.flash = true
+    g.charge = 9
+    assert g.room == CURFEW_ROOM
+    assert g.hold(SPARK, 30, SPOTTED) == 1
+}
+
+test "a machine pays in full, then half, then nothing, and the save remembers" {
+    let g = fresh()
+    let nth: u64 = 0
+    for i in 0..g.foes.len() { if g.foes[i].kind == CRAWLER && g.foes[i].home_x > 28.0 * TILE && room_at(g.foes[i].home_x, g.foes[i].home_y) == GREEN_ROOM { nth = i } }
+    let id = g.foes[nth].id
+    let sums: [u32; 4] = [3, 5, 5, 5]
+    for i in 0..4u64 {
+        for n in 0..g.foes.len() { if g.foes[n].id == id { g.foes[n].hp = 1; g.hit_foe(n, 50 + i.to_u32(), 1, false) } }
+        assert g.nuts == sums[i]
+        g.restock(999)
+        let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
+        g = back
+    }
+    // Its night shift is somebody else.
+    for n in 0..g.foes.len() { if g.foes[n].id == id { g.foes[n].night = true; g.foes[n].hp = 1; g.hit_foe(n, 90, 1, false) } }
+    assert g.nuts == 10
+}
+
+test "nothing on the ship pays for ever" {
+    let g = fresh()
+    // The hall, over and over.
+    g.round = 6
+    g.duel('Q', false, 38, 14, 40, 14)
+    g.foes.clear()
+    if Foe.from_mark(Mark { what: 'c', col: 40, row: 14 }) is .Some(f) { g.foes.push(f) }
+    g.foes[0].hp = 1
+    g.hit_foe(0, 5, 1, false)
+    assert g.nuts == 0
+    let paid: u32 = 0
+    for _ in 0..40 {
+        g.offers = [NUTS; 3]
+        let had = g.nuts
+        g.choose_parcel(0)
+        paid = g.nuts - had
+    }
+    assert paid == 0 && g.nuts < 20
+    // The garden, too.
+    let bed = Mark { what: 'g', col: 0, row: 0 }
+    for m in g.world.marks { if m.what == 'g' { bed = m } }
+    for _ in 0..80 {
+        g.beds[2] = Bed { stage: 4, wet: 0, picked: true }
+        let had = g.nuts
+        g.tend(2, bed)
+        paid = g.nuts - had
+    }
+    assert paid == 0 && g.nuts < 200
+}
+
+test "a hidden purse is found once, and there are as many machines as the save can count" {
+    let g = fresh()
+    let many: u32 = 0
+    let at = Mark { what: 0, col: 0, row: 0 }
+    for m in g.world.marks { if m.what == PURSE { many += 1; at = m } }
+    assert many == 16
+    g.body = Body.new(at.col.to_f32() * TILE + 3.0, at.row.to_f32() * TILE + 1.0)
+    assert g.hold(0, 1, STASHED) == 1 && g.nuts == 15
+    g.body = Body.new(at.col.to_f32() * TILE + 3.0, at.row.to_f32() * TILE + 1.0)
+    assert g.hold(0, 1, STASHED) == 0
+    let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
+    assert back.purses == g.purses && back.purses != 0
+    for f in g.foes { assert f.id <= 64 }
+}
+
+test "going out takes its time, and a fresh press cuts it short once it has been seen" {
+    let g = fresh()
+    g.put(53, 65)
+    g.foes.clear()
+    g.die(BY_BLOW)
+    // Hammering at the end of a fight skips nothing.
+    for i in 0..40u32 { g.tick(if i % 4 < 2 { STRIKE } else { 0 }) }
+    assert g.dead > 100
+    let _ = g.hold(0, 10, WOKE)
+    assert g.hold(JUMP, 1, WOKE) == 0 || g.dead == 0
+    let _ = g.hold(JUMP, 1, WOKE)
+    assert g.dead == 0 && g.waking > 0 && g.hp == g.max_hp()
+    let x = g.body.x
+    // Held buttons do nothing while it wakes up. A new one ends that, too.
+    let _ = g.hold(JUMP, 20, WOKE)
+    assert g.waking > 0 && g.body.x == x
+    g.tick(RIGHT)
+    assert g.waking == 0
+    // The second time is quicker.
+    g.die(BY_WATER)
+    assert g.how == BY_WATER && g.death_frames() < 100
+    let frames: u32 = 0
+    while g.dead > 0 || g.waking > 0 {
+        g.tick(0)
+        frames += 1
+    }
+    assert frames < 170
+}
+
+test "a wisp darts away from claws that come too early, and always warns before it dives" {
+    let g = duel('f', false, 5)
+    g.mercy = 0
+    g.foes[0].x = g.body.x + 40.0
+    g.foes[0].y = g.body.y - 20.0
+    g.foes[0].enter(RUSH)
+    g.foes[0].rest = 60
+    let near = distance(g.foes[0].x - g.body.x)
+    let _ = g.hold(STRIKE, 12, STRUCK)
+    assert g.foes[0].hp == g.world.skill(g.foes[0]).hp && distance(g.foes[0].x - g.body.x) > near + 10.0
+    // Over many dives: some are only pretended, and no real one comes without a quarter of a second to see it.
+    for night in [false, true] {
+        let h = duel('f', night, 5)
+        let feints: u32 = 0
+        let dives: u32 = 0
+        let warned: u32 = 0
+        let was = WANDER
+        for _ in 0..9000 {
+            h.hp = 4
+            h.mercy = 9
+            h.body.x = 100.0 * TILE
+            h.tick(0)
+            let f = h.foes[0]
+            if f.state == WIND_UP { warned = if was == WIND_UP { warned + 1 } else { 1 } }
+            if f.state == LEAP && was != LEAP {
+                assert warned >= 14
+                if f.feint > 0 { feints += 1 } else { dives += 1 }
+            }
+            was = f.state
+        }
+        assert dives > 20
+        assert feints > 3
+        assert dives > feints
+    }
+}
+
+test "saves from before the flash still open, and know it if enough lamps are lit" {
+    let save: [u32; 15] = [3, 0, 1, 1, 7, 900, 2, 0, 0, 77, 0b111, 1, 0, 2, 3]
+    let .Some(g) = Game.load(save, 1) else { assert false; return }
+    assert g.flash && g.nuts == 77 && g.poured == 0b111 && g.purses == 0 && g.paid[0] == 0
+    let few = save
+    few[10] = 1
+    let .Some(h) = Game.load(few, 1) else { assert false; return }
+    assert !h.flash
+    // A save of today has more numbers, and none of them may be missing.
+    few[0] = 4
+    assert Game.load(few, 1) is .None
+}
+
+test "a save that knows of a finished shift but of no pay for it opens all the same" {
+    let g = fresh()
+    g.abilities |= OVERTIME
+    let save = g.save()
+    assert save[24] == 0
+    let .Some(h) = Game.load(save, 1) else { assert false; return }
+    assert h.abilities & OVERTIME != 0 && h.overtimes == 1
+    let old: [u32; 15] = [3, 0, 0, 1, 7, 900, 2, 0, OVERTIME, 0, 0b111, 1, 0, 0, 3]
+    let .Some(k) = Game.load(old, 1) else { assert false; return }
+    assert k.overtimes == 1
 }

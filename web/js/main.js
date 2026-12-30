@@ -4,7 +4,7 @@
 const $ = (id) => document.getElementById(id);
 const pick = (list) => list[(Math.random() * list.length) | 0];
 
-K.options = { music: 0.75, effects: 0.8, shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, rumble: true, swap: false, clock: false, xray: false, mute: false };
+K.options = { music: 0.75, effects: 0.8, shake: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1, rumble: true, swap: false, light: 0.5, clock: false, xray: false, mute: false };
 
 // What the player's browser remembers. Everything still works if it remembers nothing.
 K.memory = {
@@ -38,10 +38,16 @@ K.App = class {
     K.setKeys();
     this.remember();
     this.painter.onStop = (name) => this.sound.fxPlay(name);
+    this.painter.onNut = () => this.sound.fxPlay('nut');
+    // Every bulb in the ring has its own note, each higher than the one before.
+    this.painter.onBulb = (nth) => { this.sound.note(nth); this.input.rumble(0.1, 0.3, 60); };
+    this.painter.onBlaze = () => { this.sound.fxPlay('blaze'); this.painter.fx.bump(3); this.input.rumble(0.5, 0.7, 500); };
     this.painter.onCalm = () => this.sound.fxPlay('calm');
     this.input.menuMode = () => !!this.screen;
     this.input.onMenu = (word) => this.menu(word);
     this.input.onDevice = () => this.device();
+    if (location.hash.includes('nowords')) { K.wordless = true; document.documentElement.classList.add('wordless'); }
+    K.dress();
     this.wire();
     this.device();
     this.fit();
@@ -63,9 +69,9 @@ K.App = class {
     this.input.poll();
     this.sound.tick();
     if (!this.playing) return;
-    if (this.screen === 'map') this.painter.pulseMap($('map-view'), now);
+    if (this.screen === 'map' && !this.travel) this.painter.pulseMap($('map-view'), now);
     if (this.screen) { this.left = 0; return; }
-    const STEP = 1000 / 60;
+    const STEP = (1000 / 60) * this.painter.pace(this.now);
     this.left += passed;
     while (this.left >= STEP && !this.screen && this.playing) {
       this.left -= STEP;
@@ -87,20 +93,32 @@ K.App = class {
     this.speaker.step(s);
     this.painter.step(s);
     this.footsteps(s);
-    if (s.mending && s.mending % 9 === 1) this.sound.fxPlay('mending');
+    this.pulse(s);
     // Shutters tick before they fall shut.
     for (const left of [s.openA, s.openB]) if (left > 0 && left < 100 && left % (left < 50 ? 10 : 20) === 0) this.sound.fxPlay('tick');
-    if (s.nuts > this.was.nuts) { this.sound.fxPlay('nut'); this.painter.nutPop = this.painter.time + 8; }
+    // The nuts of a machine ring when they arrive.
+    if (s.nuts > this.was.nuts && !s.events.some((e) => e.what === K.EV.PAID)) { this.sound.fxPlay('nut'); this.painter.nutPop = this.painter.time + 8; }
     for (const l of this.later) l.wait--;
     const due = this.later.filter((l) => l.wait <= 0);
     this.later = this.later.filter((l) => l.wait > 0);
     for (const l of due) l.run();
     if (s.frames % 15 === 0) { this.tipsNow(s); this.lookAround(s); }
-    this.sound.under(s.wet);
+    this.sound.under(s.wet, K.plight(s) === 3 && !s.waking);
     if (s.frames % 6 === 0) {
       $('b-dash').hidden = !(s.abilities & 2);
       $('b-spark').classList.toggle('ready', !!s.near && (s.near !== 108 || s.charge >= (s.abilities & 128 ? 2 : 3)));
     }
+  }
+
+  // The heart of somebody who is low: heard and felt, quicker on the last bulb. It stops while anything is said.
+  pulse(s) {
+    const p = K.plight(s);
+    if (p < 2 || s.dead || s.waking || s.freeze) { this.beat = 0; return; }
+    const every = p === 3 ? 62 : 84;
+    this.beat = ((this.beat || 0) + 1) % every;
+    if (this.beat !== 1 && this.beat !== 13) return;
+    this.sound.fxPlay(this.beat === 1 ? 'pulse' : 'pulse2');
+    this.input.rumble(0, this.beat === 1 ? 0.22 : 0.12, 45);
   }
 
   // The rules should never stop. If they do, go on from the last save instead of freezing.
@@ -173,6 +191,7 @@ K.App = class {
         break;
       case E.HURT:
         play('hurt');
+        play('pop');
         fx.flash = 0.3;
         fx.word(pick(['ZRRT!', 'OUCH!', 'BZZAP!', 'YIPE!']), e.x, e.y - 22, 17, '#ff5a3c');
         fx.burst(e.x, e.y, 9, 2.6, ['#ffbf3d', '#fff3c4']);
@@ -182,6 +201,7 @@ K.App = class {
         break;
       case E.SPIKED:
         play(e.value ? 'sizzle' : 'spike');
+        play('pop');
         fx.flash = 0.3;
         fx.word(pick(e.value ? ['HOT HOT!', 'TSSSS!', 'YEOWCH!'] : ['SPOING!', 'YEOWCH!', 'POKE!']), e.x, e.y - 22, 17, '#ff5a3c');
         fx.shards(e.x, e.y, 7, ['#fdfaf0', '#ffbf3d']);
@@ -190,21 +210,22 @@ K.App = class {
         break;
       case E.DIED:
         play('die');
+        play('pop');
+        this.tipUntil = 0;
+        $('tip').classList.remove('show');
         fx.flash = 0.6;
-        fx.burst(e.x, e.y, 22, 3, ['#ffbf3d', '#ff8a3a', '#fff3c4'], 2.6, 0.03, 60);
-        fx.word('...FZZT', e.x, e.y - 24, 20, '#9fb4c4');
-        fx.bump(7);
+        fx.burst(e.x, e.y, 22, 3, e.value === 2 ? ['#d8fbff', '#8af0ff', '#ffffff'] : ['#ffbf3d', '#ff8a3a', '#fff3c4'], 2.6, 0.03, 60);
+        fx.shards(e.x, e.y, 9, ['#ffe9a8', '#ffffff', '#8a97a5'], 2.6);
+        fx.word(K.FELL[e.value] || '...FZZT', e.x, e.y - 24, 20, '#9fb4c4');
+        fx.bump(e.value === 4 ? 11 : 7);
         this.sound.play(null, 0.7);
         this.input.rumble(1, 1, 420);
         break;
       case E.WOKE:
         this.was = s;
         fx.clear();
-        play('wake');
-        fx.ring(mid, s.y + 5, 40, '#ffe08a', 26);
-        this.caption(s.room);
-        this.music(s);
-        this.ease(s);
+        play('arrive');
+        this.soon(Math.max(1, s.waking - 8), () => { this.caption(this.now.room); this.music(this.now); this.ease(this.now); });
         break;
       case E.TOOK: this.took(e, s); break;
       case E.RESTED:
@@ -212,15 +233,33 @@ K.App = class {
         fx.ring(mid, s.y + 4, 46, '#ffe08a', 28);
         fx.burst(mid, s.y, 12, 1.4, ['#ffe08a', '#fff3c4'], 1.6, -0.03, 50);
         this.keep();
-        this.toast('Rested and saved');
+        this.toast('Saved', 'check');
         fx.puff(mid - 10, s.y - 14, 5, 16, '#f1ece0');
         this.tip('station', K.TIPS.find((t) => t.id === 'station').text);
         if (s.bright) this.card('tube', 50);
         break;
       case E.MENDED:
         play('mend');
+        p.drink(e.value, s);
         fx.ring(mid, s.y + 6, 30, '#ffe9a0', 20);
-        fx.burst(mid, s.y + 6, 10, 1.8, ['#ffe08a', '#8af0ff'], 1.7, -0.04, 34);
+        fx.burst(mid, s.y + 6, 8, 1.6, ['#ffe08a', '#ffb347'], 1.6, -0.04, 30);
+        break;
+      case E.RIPENED: if (s.hp < s.maxHp) play('ripe'); break;
+      case E.PAID: p.pay(e.x, e.y, e.value); if (!e.value) { play('empty'); this.tip('empty', K.TIP_EMPTY); } break;
+      case E.STASHED:
+        play('harvest');
+        p.pay(e.x, e.y, 15);
+        fx.word(pick(['KLIRR!', 'JINGLE!', 'KA-CHING!']), e.x, e.y - 22, 20, '#ffe08a', '#7a4a20');
+        fx.ring(e.x, e.y, 34, '#ffe08a', 20);
+        this.keep();
+        break;
+      case E.FLASHED:
+        play('flash');
+        p.letFlash(mid, s.y + 6, e.value);
+        fx.flash = 0.85;
+        fx.bump(6);
+        fx.word(pick(['FWASH!', 'FLASH!', 'FOOMF!']), mid, s.y - 26, 24, '#ffffff', '#2f8fc4');
+        this.input.rumble(0.9, 0.9, 200);
         break;
       case E.FIRED:
         play('fire');
@@ -338,7 +377,7 @@ K.App = class {
       case E.LIT: this.lit(e, s); break;
       case E.FIZZLED:
         play('fizz');
-        p.tending = 10;
+        if (!e.value) p.tending = 10;
         fx.word('fzt', mid, s.y - 14, 11, '#9fd6e6');
         this.tip('fizz', K.TIP_FIZZ);
         break;
@@ -361,7 +400,7 @@ K.App = class {
         fx.say(pick(K.WARDEN.dazzled), 'warden', 80);
         this.input.rumble(0.8, 0.8, 260);
         break;
-      case E.PLANTED: play('plant'); p.tending = 18; fx.puff(e.x, e.y - 4, 6, 14, '#8a6a45'); this.toast(`${K.PLANTS[e.value].name}, planted`); this.keep(); break;
+      case E.PLANTED: play('plant'); p.tending = 18; fx.puff(e.x, e.y - 4, 6, 14, '#8a6a45'); this.toast(`${K.PLANTS[e.value].name}, planted`, 'seed'); this.keep(); break;
       case E.WATERED:
         play('water');
         p.tending = 18;
@@ -376,7 +415,7 @@ K.App = class {
         const first = !this.was.beds[e.value].picked;
         fx.burst(e.x, e.y - 24, 18, 2, ['#ffd257', '#fff3c4', '#9cc04e'], 2.2, 0.02, 40);
         // If a sticker came with it, that has just been named.
-        if (first && s.events.some((o) => o.what === E.CHOSE)) { /* said already */ } else if (first) this.note(plant.gift, 300); else this.toast('A handful of brass nuts');
+        if (first && s.events.some((o) => o.what === E.CHOSE)) { /* said already */ } else if (first) this.note(plant.gift, 300); else this.toast('Brass nuts', 'nuts');
         this.keep();
         break;
       }
@@ -435,7 +474,7 @@ K.App = class {
         this.input.rumble(0.5, 0.8, 500);
         this.music(s);
         this.keep();
-        if (e.value) this.prize('card'); else this.toast('Overtime paid: ten brass nuts');
+        if (e.value) this.prize('card'); else this.toast('Overtime', 'nuts');
         break;
       case E.LEAKING:
         play('escape');
@@ -517,7 +556,7 @@ K.App = class {
   overheard(room, s) {
     const say = (id) => this.speaker.say(id);
     if (s.done) { say('morning'); if (room === 3) say('water'); return; }
-    if (room === 13 && s.abilities & 4 && !s.freed && !this.hatchTold) { this.hatchTold = true; this.soon(40, () => this.note(this.goal(this.now), 480)); }
+    if (room === 13 && s.abilities & 4 && !s.freed && !this.hatchTold) { this.hatchTold = true; this.soon(40, () => this.note(this.goal(this.now), 480, K.goalDemo(this.now))); }
     if (room === 13) { this.soon(150, () => say('knock')); if (s.moths && !(s.abilities & K.GOT.FRIENDS)) this.soon(400, () => say('bigmoth')); }
     if (room === 2 && s.abilities & 4) say('dent');
     if (!s.sturdy && [6, 8, 10].includes(room)) say('night');
@@ -538,9 +577,10 @@ K.App = class {
     fx.ring(e.x + 4, e.y - 20, 54, '#ffe08a', 30);
     fx.burst(e.x + 4, e.y - 20, 14, 1.8, ['#ffd257', '#fff3c4'], 1.8, -0.02, 44);
     this.input.rumble(0.2, 0.6, 120);
-    let n = 0;
-    for (let i = 0; i < this.engine.lamps.length; i++) if (s.lamps & (1 << i)) n++;
-    if (n === 1) this.note(K.FIRST_LAMP, 300);
+    const n = K.count(s.lamps);
+    (this.painter.poured ||= [])[e.value] = this.painter.time;
+    this.painter.pulseRings(e.value, n);
+    if (n === 1) this.note(K.FIRST_LAMP, 300, 'drop');
     if (!s.done) this.speaker.say({ 1: 'first', 5: 'five', 14: 'fourteen' }[n]);
     this.keep();
   }
@@ -556,8 +596,8 @@ K.App = class {
     this.music(s);
     if (what > 5) return;
     const own = K.STICKERS.slice(0, 6).filter((_, i) => s.abilities & (1024 << i)).length;
-    if (own === 1) this.soon(24, () => this.tell([{ ...K.FIRST_STICKER, gift: true, boom: K.FIRST_STICKER.sound, head: it.name, text: `${it.text} ${K.FIRST_STICKER.text}` }]));
-    else this.note(`${it.name}: ${it.text}`, 260);
+    if (own === 1) this.soon(24, () => this.tell([{ ...K.FIRST_STICKER, demo: it.demo, gift: true, boom: K.FIRST_STICKER.sound, head: it.name, text: `${it.text} ${K.FIRST_STICKER.text}` }]));
+    else this.note(`${it.name}: ${it.text}`, 300, it.demo);
   }
 
   took(e, s) {
@@ -572,12 +612,12 @@ K.App = class {
       this.soon(16, () => this.tell([{ ...K.PAGES[n - 1], page: this.pageName(n) }]));
     } else if (f.what === '+') {
       this.sound.fxPlay('cell');
-      this.toast('A spare cell! You can take one more knock.');
+      this.toast('One more bulb', 'cell');
     } else if (f.what === 'n') {
-      this.toast('A stack of brass nuts');
+      this.toast('Brass nuts', 'nuts');
     } else if (f.what === 's') {
       this.sound.fxPlay('cell');
-      this.note('A seed! There is soil waiting in the Greenhouse.', 260);
+      this.note('A seed! There is soil waiting in the Greenhouse.', 260, 'seed');
     } else if (K.PAPERS[f.what]) {
       this.sound.fxPlay('page');
       this.soon(16, () => this.tell([{ ...K.PAPERS[f.what], page: 'Not in the log' }]));
@@ -592,7 +632,7 @@ K.App = class {
         if (f.what === 'i') { this.mapFrom = null; this.map(); }
         if (!(f.what <= 3)) return;
         // Where to go with it, and what the ship thinks of that.
-        this.note(this.goal(this.now), 460);
+        this.note(this.goal(this.now), 460, K.goalDemo(this.now));
         this.speaker.say({ 1: 'climb', 2: 'post', 3: 'singing' }[f.what]);
       }));
     }
@@ -669,32 +709,42 @@ K.App = class {
     this.captionUntil = this.painter.time + 252;
   }
 
-  toast(text) {
+  // `pic` is one from the atlas, or the name of a symbol.
+  toast(text, pic) {
     const t = $('toast');
-    t.textContent = text;
+    const w = document.createElement('span');
+    w.textContent = text;
+    t.replaceChildren(...(pic ? [K.ATLAS[pic] ? this.icon(pic) : K.glyph(pic)] : []), w);
     t.classList.remove('show');
     void t.offsetWidth;
     t.classList.add('show');
   }
 
   // A tip shows once in a lifetime, for long enough to read.
-  tip(id, text) {
+  tip(id, text, pic = K.TIP_PICTURES[id]) {
     if (this.tips.has(id) || this.tipUntil > this.painter.time || this.speaker.id) return;
     this.tips.add(id);
     K.memory.set('tips', [...this.tips]);
-    this.note(text, 380);
+    this.note(text, 380, pic);
   }
 
   // A longer remark, in the same place as the tips.
-  note(text, time) {
+  // `pic` is a little loop or a picture that says the same without them.
+  note(text, time, pic) {
     this.speaker.yield();
     this.tipText = text;
-    $('tip').innerHTML = '';
-    $('tip').append(...this.rich(text));
+    this.tipPic = !pic ? null : K.DEMOS[pic] ? K.demoCanvas(pic, this) : this.icon(pic);
+    this.fillTip();
     $('tip').classList.add('show');
     // Where it ends, for what is drawn at the same place.
     this.painter.noteEnds = $('tip').offsetTop + $('tip').offsetHeight;
     this.tipUntil = this.painter.time + time;
+  }
+
+  fillTip() {
+    const w = document.createElement('span');
+    w.append(...this.rich(this.tipText));
+    $('tip').replaceChildren(...(this.tipPic ? [this.tipPic] : []), w);
   }
 
   tipsNow(s) {
@@ -748,7 +798,7 @@ K.App = class {
   courage(gentle) {
     const save = this.engine.save();
     save[7] = gentle ? save[7] | 1 : save[7] & ~1;
-    if (this.goOn(save)) this.toast(gentle ? 'Gentle: seven bulbs' : 'Brave: four bulbs');
+    if (this.goOn(save)) this.toast(gentle ? 'Gentle: seven bulbs' : 'Brave: four bulbs', 'bulb1');
   }
 
   // Whoever falls often on a touch screen is offered the gentle way, once in a game.
@@ -775,7 +825,8 @@ K.App = class {
     Object.assign(this.painter, { pet: null, melted: this.now.thawed ? 1 : 0, tuuliAt: 'post', wokeUp: 0, stirred: null, floats: undefined, looseWas: null, stops: null, trip: null, eyes: null });
     this.painter.lights = [];
     this.painter.newHall();
-    Object.assign(this.painter, { hadNuts: false, bulbs: undefined, wentOut: undefined, held: undefined });
+    Object.assign(this.painter, { string: null, hadHp: undefined, loot: [], poured: [], pulse: null, dark: undefined, darkIn: undefined, reach: undefined, blaze: 0, burst: null, end: null, over: [] });
+    Object.assign(this.painter, { hadNuts: false, bulbs: undefined, wentOut: undefined, held: undefined, thought: null, shows: null });
     this.speaker.clear();
     $('tip').classList.remove('show');
     if (this.painter) this.painter.noteEnds = 0;
@@ -807,6 +858,8 @@ K.App = class {
       this.freshly = setTimeout(() => document.body.classList.remove('fresh'), 350);
     }
     for (const el of document.querySelectorAll('.screen')) el.hidden = el.id !== id;
+    if (id !== 'map') this.travel = null;
+    $('map').classList.toggle('travel', id === 'map' && !!this.travel);
     this.screen = id;
     this.input.grab = null;
     this.pad.letGo();
@@ -818,6 +871,7 @@ K.App = class {
 
   close() {
     for (const el of document.querySelectorAll('.screen')) el.hidden = true;
+    this.travel = null;
     this.screen = null;
     this.sound.duck(false);
     this.input.hush();
@@ -850,7 +904,7 @@ K.App = class {
   }
 
   title() {
-    $('mute').textContent = K.options.mute ? 'Turn sound on' : 'Turn sound off';
+    K.label($('mute'), K.options.mute ? 'mute' : 'sound', K.options.mute ? 'Turn sound on' : 'Turn sound off');
     $('full').hidden = !matchMedia('(pointer: coarse)').matches || !(document.fullscreenEnabled || K.barred());
     $('go-on').hidden = !this.savedGame();
     $('go-on').classList.toggle('first', !$('go-on').hidden);
@@ -858,9 +912,28 @@ K.App = class {
     this.sound.play('title');
   }
 
+  // The game that would be lost, as a small picture with a line through it.
+  replacing() {
+    const old = this.savedGame();
+    $('replace').hidden = !old;
+    if (!old) return;
+    const c = $('replace-pic');
+    const g = c.getContext('2d');
+    const { width: w, height: h } = c;
+    const room = old.length > 4 ? old[4] : 1;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#14303d';
+    g.fillRect(0, 0, w, h);
+    const k = w / 2920;
+    K.RECTS.forEach((r, i) => { const known = room & (1 << i); g.fillStyle = known ? '#5f9fb8' : '#22384a'; g.fillRect((r.x + 34) * k, (r.y + 34) * k, (r.w - 28) * k, (r.h - 28) * k); });
+    if (this.art.images.sprites) { const [x, y, sw, sh] = K.ATLAS.idle1; g.drawImage(this.art.images.sprites, x, y, sw, sh, w * 0.4, h * 0.1, h * 0.84 * (sw / sh), h * 0.84); }
+    g.lineCap = 'round';
+    for (const [color, wide] of [['#0a0c15', 13], ['#f0402c', 7]]) { g.strokeStyle = color; g.lineWidth = wide; for (const [x0, x1] of [[0.12, 0.88], [0.88, 0.12]]) { g.beginPath(); g.moveTo(w * x0, h * 0.12); g.lineTo(w * x1, h * 0.88); g.stroke(); } }
+  }
+
   savedGame() {
     const s = K.memory.get('save');
-    return Array.isArray(s) && (s.length === 8 || s.length === K.SAVE_LEN) ? s : this.saved || null;
+    return Array.isArray(s) && [8, 15, K.SAVE_LEN].includes(s.length) ? s : this.saved || null;
   }
 
   // Show comic panels one after another, then call `done`.
@@ -891,8 +964,9 @@ K.App = class {
       if (p.head) { const h = document.createElement('h2'); h.textContent = p.head; cap.append(h); }
       if (p.letter) K.LETTER.forEach((line) => { const q = document.createElement('p'); q.textContent = line; cap.append(q); });
       else { const q = document.createElement('p'); q.append(...this.rich(p.text)); cap.append(q); }
+      if (p.demo) cap.append(K.demoCanvas(p.demo, this));
       if (p.page) { const q = document.createElement('small'); q.textContent = p.page; cap.append(q); }
-      $('next').textContent = at < panels.length - 1 ? 'Next' : p.last || 'Go on';
+      K.label($('next'), 'play', at < panels.length - 1 ? 'Next' : p.last || 'Go on');
     };
     if (p.art) this.art.get(p.art).then(show); else show();
   }
@@ -954,25 +1028,13 @@ K.App = class {
   // At a charging station the tube post goes to every other one that has been used.
   posts(s) { return s.bright && s.resting && s.grounded && !s.fighting ? this.engine.stations.map((_, i) => i).filter((i) => s.stops & (1 << i) && i !== s.pod) : []; }
 
-  map() {
+  // `leave` is from inside a station: then it is the timetable of the tube post.
+  map(leave) {
     const s = this.now;
     const posts = this.posts(s);
-    this.painter.mapPick = undefined;
     // Only the nose knows where. The words are for everybody.
     this.painter.mapGoal = !this.has(s, 'i') ? null : this.owed(s) ? [111, 14] : K.goalAt(s, this.engine);
-    const box0 = $('tubes');
-    box0.innerHTML = '';
-    box0.hidden = !posts.length;
-    const redraw = () => this.painter.drawMap($('map-view'), s);
-    for (const i of posts) {
-      const b = document.createElement('button');
-      b.textContent = this.stopName(i);
-      b.onfocus = b.onmouseenter = () => { this.painter.mapPick = i; redraw(); };
-      b.onblur = b.onmouseleave = () => { this.painter.mapPick = undefined; redraw(); };
-      b.onclick = () => this.send(i);
-      box0.append(b);
-    }
-    $('map-tubes').hidden = !posts.length;
+    if (leave && posts.length) { this.openTravel(posts); return; }
     this.open('map');
     const c = $('map-view');
     const box = c.getBoundingClientRect();
@@ -980,11 +1042,20 @@ K.App = class {
     c.width = Math.max(1, Math.round(box.width * d));
     c.height = Math.max(1, Math.round(box.height * d));
     this.painter.drawMap(c, s);
-    $('map-goal').textContent = '';
-    $('map-goal').append(...this.rich(this.goal(s)));
-    const lamps = this.engine.lamps.filter((_, i) => s.lamps & (1 << i)).length;
-    const gift = s.bright < 3 ? ` At ${(s.bright + 1) * 9} the ship gives something back.` : '';
-    $('map-count').textContent = `Lamps lit ${lamps} of ${this.engine.lamps.length}.${gift} Log pages ${this.pages(s)} of 8. ${this.painter.mapGoal ? 'The ring is where your nose says to go next, a star something left behind.' : 'A star marks something left behind.'}`;
+    const words = document.createElement('span');
+    words.append(...this.rich(this.goal(s)));
+    const demo = K.goalDemo(s);
+    $('map-goal').replaceChildren(...(demo ? [K.demoCanvas(demo, this)] : []), words);
+    // What has been found, as pictures with numbers. Whoever cannot see them hears the words.
+    const count = (pic, n, all, says) => {
+      const e = document.createElement('span');
+      const w = document.createElement('b');
+      w.textContent = `${n}/${all}`;
+      w.setAttribute('aria-label', `${says}: ${n} of ${all}`);
+      e.append(this.icon(pic), w);
+      return e;
+    };
+    $('map-count').replaceChildren(count('lantern', K.count(s.lamps), this.engine.lamps.length, 'Lamps lit'), count('page', this.pages(s), 8, 'Log pages'));
   }
 
   // What to call a charging station: its room, and which one if there are two.
@@ -1001,6 +1072,7 @@ K.App = class {
   send(i) {
     if (this.painter.trip || !this.posts(this.now).includes(i)) return;
     const { stations } = this.engine;
+    this.travel = null;
     this.close();
     this.sound.fxPlay('tube');
     this.painter.fx.word('FWOOMP!', this.now.x + 5, this.now.y - 40, 22);
@@ -1034,6 +1106,7 @@ K.App = class {
     }
     $('shop-words').textContent = words;
     $('shop-nuts').textContent = s.nuts;
+    if (!$('till-nuts').querySelector('canvas')) $('till-nuts').prepend(this.icon('nut'));
     const list = $('shelf');
     list.innerHTML = '';
     K.SHELF.forEach((it, i) => {
@@ -1041,13 +1114,19 @@ K.App = class {
       const price = this.engine.price(i);
       const b = document.createElement('button');
       b.className = own ? (it.bit === K.GOT.DYES ? 'item' : 'item sold') : s.nuts < price ? 'item dear' : 'item';
-      b.append(this.icon(it.icon));
+      const pic = document.createElement('span');
+      pic.className = 'pic';
+      pic.append(K.demoCanvas(it.demo, this));
+      // Where the loop does not show the thing itself, it is in the corner.
+      if (!['chart', 'ring', 'coil'].includes(it.demo)) pic.append(this.icon(it.icon));
+      b.append(pic);
       const t = document.createElement('span');
       const n = document.createElement('b');
       n.textContent = it.name;
       t.append(n, it.text);
       const c = document.createElement('i');
-      c.textContent = !own ? price : it.bit === K.GOT.DYES ? 'Change' : 'Yours';
+      if (!own) c.append(this.icon('nut'), `${price}`); else c.append(K.glyph('check'));
+      c.setAttribute('aria-label', !own ? `${price} nuts` : it.bit === K.GOT.DYES ? 'Yours. Press to change the colour' : 'Yours');
       b.append(t, c);
       b.onclick = () => this.buy(i);
       list.append(b);
@@ -1118,22 +1197,23 @@ K.App = class {
     // Stickers and stamps collected so far.
     const own = $('log-own');
     own.innerHTML = '';
-    const add = (icon, name, text) => {
+    const add = (icon, name, text, demo) => {
       const d = document.createElement('div');
       const t = document.createElement('span');
       const b = document.createElement('b');
       b.textContent = name;
       t.append(b, text);
-      d.append(this.icon(icon), t);
+      d.append(demo ? K.demoCanvas(demo, this) : this.icon(icon), t);
       own.append(d);
     };
-    if (s.abilities & 262144) add('diver', K.PRIZES.diver.name, K.PRIZES.diver.text);
-    if (s.abilities & 524288) add('card', K.PRIZES.card.name, K.PRIZES.card.text);
-    if (s.abilities & 1048576) add('crack1', K.PRIZES.dust.name, K.PRIZES.dust.text);
-    for (const bit of [21, 22, 23, 25, 26, 30, 31]) if (s.abilities & (1 << bit) && !((bit === 25 || bit === 26) && s.abilities & K.GOT.STREAK)) { const it = K.GAVE[bit]; add({ 21: 'ember', 22: 'nightlight', 23: 'strip', 25: 'mainspring', 26: 'oilcan', 30: 'whistle', 31: 'lastbulb' }[bit], it.name || it.head, it.short || it.note); }
-    if (this.has(s, 'i')) add('nose', K.GIFTS.i.name, K.GIFTS.i.text);
-    for (const i of [4, 5, 6]) if (s.abilities & (1 << (i - 1))) add(`stamp${i}`, K.GIFTS[i].name, K.GIFTS[i].text);
-    K.STICKERS.slice(0, 6).forEach((k, i) => { if (s.abilities & (1024 << i)) add(`sticker${i}`, k.name, k.text); });
+    if (s.abilities & 262144) add('diver', K.PRIZES.diver.name, K.PRIZES.diver.text, 'more');
+    if (s.abilities & 524288) add('card', K.PRIZES.card.name, K.PRIZES.card.text, 'card');
+    if (s.abilities & 1048576) add('crack1', K.PRIZES.dust.name, K.PRIZES.dust.text, 'dust');
+    for (const bit of [21, 22, 23, 25, 26, 30, 31]) if (s.abilities & (1 << bit) && !((bit === 25 || bit === 26) && s.abilities & K.GOT.STREAK)) { const it = K.GAVE[bit]; add({ 21: 'ember', 22: 'nightlight', 23: 'strip', 25: 'mainspring', 26: 'oilcan', 30: 'whistle', 31: 'lastbulb' }[bit], it.name || it.head, it.short || it.note, it.demo); }
+    if (K.count(s.lamps) >= K.FLASH_LAMPS) add('drop', K.GAVE[32].name, K.GAVE[32].short, 'flash');
+    if (this.has(s, 'i')) add('nose', K.GIFTS.i.name, K.GIFTS.i.text, 'nose');
+    for (const i of [4, 5, 6]) if (s.abilities & (1 << (i - 1))) add(`stamp${i}`, K.GIFTS[i].name, K.GIFTS[i].text, K.GIFTS[i].demo);
+    K.STICKERS.slice(0, 6).forEach((k, i) => { if (s.abilities & (1024 << i)) add(`sticker${i}`, k.name, k.text, k.demo); });
     this.open('log');
   }
 
@@ -1141,7 +1221,7 @@ K.App = class {
     const d = this.input.kind;
     const n = K.NAMES[d];
     $('how-head').textContent = { keys: 'Keyboard', touch: 'Touch', xbox: 'Controller', playstation: 'PlayStation controller', nintendo: 'Nintendo controller' }[d] || 'Steam Deck';
-    const rows = [['Walk', n.move], ['Jump', n.jump], ['Swipe', n.strike], ['Spark: light, start, talk', n.spark], ['Dash, once found', n.dash], ['Map', n.map], ['Pause', n.pause]];
+    const rows = [['Walk', n.move], ['Jump', n.jump], ['Swipe', n.strike], ['Spark: light, start, talk', n.spark], ['Dash, once found', n.dash], ...(this.playing && K.count(this.now.lamps) >= K.FLASH_LAMPS ? [['Flash: hold', n.spark]] : []), ['Map', n.map], ['Pause', n.pause]];
     $('how-list').innerHTML = '';
     for (const [what, key] of rows) {
       const dt = document.createElement('dt');
@@ -1159,6 +1239,7 @@ K.App = class {
     $('keys-change').hidden = d !== 'keys';
     $('keys-reset').hidden = true;
     $('how-words').hidden = false;
+    $('how-demos').replaceChildren(...['walk', 'high', 'swipe', 'run', 'spark', 'rest'].map((id) => K.demoCanvas(id, this)));
     this.input.grab = null;
     this.changing = false;
     this.open('how');
@@ -1215,12 +1296,13 @@ K.App = class {
   settings() {
     $('o-music').value = K.options.music * 100;
     $('o-effects').value = K.options.effects * 100;
+    $('o-light').value = K.options.light * 100;
     $('o-shake').checked = K.options.shake > 0;
     $('o-rumble').checked = K.options.rumble;
     $('o-clock').checked = K.options.clock;
     $('o-rumble').parentNode.hidden = this.input.device === 'touch' && !navigator.vibrate;
     $('courage').hidden = !this.playing;
-    if (this.playing) $('o-courage').textContent = this.now.sturdy ? 'Switch to Brave' : 'Switch to Gentle';
+    if (this.playing) K.label($('o-courage'), 'bulb', this.now.sturdy ? 'Switch to Brave' : 'Switch to Gentle');
     this.open('options');
   }
 
@@ -1243,7 +1325,7 @@ K.App = class {
   pause() {
     const whistle = this.now.abilities & K.GOT.WHISTLE;
     $('blow').hidden = !whistle;
-    $('blow').textContent = this.now.longNight ? 'Send the night shift home' : "Blow the Warden's whistle";
+    K.label($('blow'), 'whistle', this.now.longNight ? 'Send the night shift home' : "Blow the Warden's whistle");
     this.open('pause');
   }
 
@@ -1256,6 +1338,12 @@ K.App = class {
       return;
     }
     if (this.screen === 'boss') { if (word === 'yes') this.bossDone?.(); return; }
+    if (this.travel) {
+      if (word === 'yes') this.send(this.travel.pick);
+      else if (['left', 'right', 'up', 'down'].includes(word)) this.lean(word);
+      else this.back();
+      return;
+    }
     const at = document.activeElement;
     if (word === 'yes') {
       if (this.screen === 'story') return this.nextPanel();
@@ -1297,7 +1385,7 @@ K.App = class {
     const on = (id, run) => $(id).addEventListener('click', () => { this.sound.wake(); run(); });
     const yes = (run) => () => { this.sound.fxPlay('yes'); run(); };
     on('go-on', yes(() => this.whenDrawn(() => { const s = this.savedGame(); if (!s || !this.goOn(s)) { this.toast('That save could not be read.'); K.memory.set('save', null); this.saved = null; this.title(); } })));
-    on('new', yes(() => { $('later').textContent = `${this.input.device === 'touch' ? 'Gentle is a good start on a touch screen. ' : ''}You can change this later under Options.`; $('replace').hidden = !this.savedGame(); this.open('choose'); }));
+    on('new', yes(() => { $('later').textContent = `${this.input.device === 'touch' ? 'Gentle is a good start on a touch screen. ' : ''}You can change this later under Options.`; this.replacing(); for (const el of document.querySelectorAll('[data-bulbs]')) el.replaceChildren(...Array.from({ length: Number(el.dataset.bulbs) }, () => this.icon('bulb1'))); this.open('choose'); }));
     on('brave', yes(() => this.fresh(false)));
     on('gentle', yes(() => this.fresh(true)));
     for (const b of document.querySelectorAll('.back')) b.addEventListener('click', () => this.back());
@@ -1306,6 +1394,9 @@ K.App = class {
     on('skip', () => { const st = this.story; this.story = null; st.done(); });
     on('resume', yes(() => this.close()));
     on('to-map', yes(() => { this.mapFrom = 'pause'; this.map(); }));
+    const chart = $('map-view');
+    chart.addEventListener('pointermove', (e) => { if (!this.travel) return; const i = this.under(e); if (i !== null) this.choose(i); });
+    chart.addEventListener('click', (e) => { if (!this.travel) return; const i = this.under(e); if (i !== null) { this.choose(i); this.send(i); } });
     on('to-log', yes(() => this.log()));
     on('to-book', yes(() => this.book()));
     on('blow', () => this.blow());
@@ -1335,6 +1426,7 @@ K.App = class {
     const option = (id, read) => $(id).addEventListener('input', () => { read($(id)); K.memory.set('options', K.options); this.sound.level(); });
     option('o-music', (e) => { K.options.music = e.value / 100; K.options.mute = false; });
     option('o-effects', (e) => { K.options.effects = e.value / 100; K.options.mute = false; this.sound.level(); this.sound.fxPlay('move'); });
+    option('o-light', (e) => { K.options.light = e.value / 100; if (this.playing) this.painter.frame(this.was, this.now, 1); });
     option('o-shake', (e) => { K.options.shake = e.checked ? 1 : 0; });
     option('o-xray', (e) => { K.options.xray = e.checked; });
     option('o-clock', (e) => { K.options.clock = e.checked; });
@@ -1351,7 +1443,7 @@ K.App = class {
   device() {
     document.body.dataset.device = this.input.device;
     this.painter.keyName = (what) => this.input.short(what);
-    if (this.tipUntil && this.tipText) { $('tip').innerHTML = ''; $('tip').append(...this.rich(this.tipText)); }
+    if (this.tipUntil && this.tipText) this.fillTip();
     if (this.screen === 'how' && !this.changing) this.controls();
     this.fit();
   }
@@ -1371,7 +1463,7 @@ K.App = class {
     this.painter.resize(px, Math.round((px * 9) / 16));
     this.covered();
     if (this.playing) this.painter.frame(this.now, this.now, 1);
-    if (this.screen === 'map') this.painter.drawMap($('map-view'), this.now);
+    if (this.screen === 'map' && !this.travel) this.painter.drawMap($('map-view'), this.now);
   }
 
   // How much of the picture lies under the touch controls on either side, in the units of the ship.
@@ -1389,7 +1481,7 @@ K.App = class {
   }
 };
 
-Object.assign(K.App.prototype, K.Meetings);
+Object.assign(K.App.prototype, K.Meetings, K.Travel);
 
 // An iPhone's browser keeps its bars. Only a game on the home screen has the whole screen to itself.
 K.barred = () => /iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
@@ -1404,7 +1496,7 @@ function failed(why) {
 
 {
   // The title needs one picture. The rest come in behind it, the first room before the others.
-  const names = [...new Set(['sprites', 'tail', ...K.ROOMS.flatMap((r) => [`bg-${r.bg}`, `wall-${r.wall}`])])];
+  const names = [...new Set(['sprites', 'glow', 'tail', ...K.ROOMS.flatMap((r) => [`bg-${r.bg}`, `wall-${r.wall}`])])];
   const start = async (kept) => {
     try {
       const art = new K.Art();

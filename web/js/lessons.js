@@ -36,6 +36,7 @@ K.Lessons = class {
       case E.FLARED: this.learn('flare'); break;
       case E.DAZZLED: this.learn('dazzle'); break;
       case E.SEALED: this.learn('plug'); break;
+      case E.FLASHED: this.learn('flash'); break;
     }
   }
 
@@ -96,6 +97,8 @@ K.Lessons = class {
     if (s.abilities & 1 && !this.knows('kick')) { if (s.sliding) return me('kick'); if (s.room === 1 || (s.room === 3 && s.x < 15 * 16)) return me('cling'); }
     if (s.abilities & 2 && !this.knows('dash')) return me('dash');
     if (s.abilities & 4 && !this.knows('flare')) return me(s.grounded ? 'flare' : 'again');
+    // The flash is worth trying once there is something in the tail, and not where the button does something else.
+    if (K.count(s.lamps) >= K.FLASH_LAMPS && !this.knows('flash') && s.charge >= cost && !s.near) return me('flash');
     return null;
   }
 

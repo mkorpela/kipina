@@ -21,7 +21,7 @@ const NAMES = USUAL;
 // this table too easy once the first deck was behind them, so all that comes later was raised by half.
 const WANT = {
   crawler: { knocks: [0.6, 0.3, 0.12], secs: 3 },
-  wisp: { knocks: [0.8, 0.4, 0.16], secs: 3 },
+  wisp: { knocks: [1.1, 0.55, 0.24], secs: 4 },
   sentry: { knocks: [0.9, 0.45, 0.18], secs: 3.5 },
   tumbler: { knocks: [1.3, 0.65, 0.26], secs: 4 },
   doorman: { knocks: [1.3, 0.65, 0.26], secs: 4.5 },
@@ -29,7 +29,7 @@ const WANT = {
   carrier: { knocks: [1.6, 0.8, 0.32], secs: 7 },
   eel: { knocks: [1.0, 0.5, 0.2], secs: 7 },
   'crawler night': { knocks: [2.0, 1.1, 0.45], secs: 4.5 },
-  'wisp night': { knocks: [2.0, 1.1, 0.45], secs: 4.5 },
+  'wisp night': { knocks: [2.3, 1.3, 0.55], secs: 5.5 },
   'sentry night': { knocks: [2.1, 1.1, 0.45], secs: 5 },
   'tumbler night': { knocks: [2.4, 1.3, 0.55], secs: 5.5 },
   'doorman night': { knocks: [2.4, 1.3, 0.55], secs: 6 },
@@ -44,7 +44,7 @@ const WANT = {
 // needs to see it and move, about a quarter of a second, and more by day.
 const REACH = {
   crawler: [[3, 3], [22, 40], [1.5, 2.6], [40, 110], [30, 54]],
-  wisp: [[1, 3], [24, 24], [0.8, 1.9], [90, 90], [26, 26]],
+  wisp: [[2, 4], [18, 34], [1.1, 2.4], [16, 90], [22, 44]],
   sentry: [[2, 4], [22, 46], [1.4, 3.2], [20, 90], [18, 18]],
   tumbler: [[2, 4], [20, 40], [1.8, 3.4], [20, 90], [80, 170]],
   doorman: [[3, 5], [18, 36], [2.4, 4.4], [15, 70], [26, 70]],
@@ -52,7 +52,7 @@ const REACH = {
   carrier: [[3, 5], [22, 44], [1.4, 3.2], [20, 100], [24, 60]],
   eel: [[3, 6], [38, 60], [1.5, 2.6], [50, 120], [44, 72]],
   'crawler night': [[3, 6], [16, 34], [1.8, 3.3], [24, 90], [32, 60]],
-  'wisp night': [[2, 5], [15, 40], [0.9, 1.9], [24, 120], [16, 40]],
+  'wisp night': [[2, 5], [15, 40], [0.9, 2.4], [14, 120], [16, 44]],
   'sentry night': [[3, 6], [18, 44], [1.6, 3.4], [15, 80], [18, 18]],
   'tumbler night': [[3, 6], [16, 36], [2.1, 3.6], [15, 80], [90, 190]],
   'doorman night': [[4, 7], [16, 34], [2.8, 4.8], [12, 60], [22, 60]],

@@ -125,6 +125,12 @@ pub const GREETED: u8 = 88
 /// The eel curls up and crackles, and lets go of it (value: how far it reaches).
 pub const CRACKLED: u8 = 89
 pub const DISCHARGED: u8 = 90
+/// A flash (value: how much static went into it), a drop of light that is ripe (value: which lamp), brass
+/// nuts from somewhere (value: how many), and a hidden purse (value: which).
+pub const FLASHED: u8 = 91
+pub const RIPENED: u8 = 92
+pub const PAID: u8 = 93
+pub const STASHED: u8 = 94
 
 @derive(Copy)
 pub struct Event {
@@ -149,7 +155,7 @@ const GUARDIAN_HURT: u8 = 24
 
 /// The shelf at the post office: a price in brass nuts and the ability it gives. Whoever finishes the
 /// story can buy about half of it, and all of it costs a little more than there is to earn on the way. See tools/play/purse.mjs.
-pub const SHELF: [(u32, u32); 7] = [(130, CHART), (60, BELL), (100, FAST), (110, THRIFTY), (170, SPARE), (50, DYES), (200, LANTERN)]
+pub const SHELF: [(u32, u32); 7] = [(120, CHART), (50, BELL), (90, FAST), (100, THRIFTY), (150, SPARE), (50, DYES), (170, LANTERN)]
 /// How far a swipe pushes back whoever has no weight.
 const RECOIL: f32 = 0.7
 const STRIKE_FRAMES: u8 = 13
@@ -157,7 +163,20 @@ const STRIKE_FRAMES: u8 = 13
 const STRIKE_ENDS: u8 = 5
 const STRIKE_REST: u8 = 21
 const MERCY: u8 = 80
-const DEATH_FRAMES: u8 = 80
+/// How long it takes to go out and to wake up again: the first time, and every time after that. A button
+/// skips both once this many frames of it have been seen.
+const FIRST_DEATH: u8 = 150
+const DEATH_FRAMES: u8 = 92
+const FIRST_WAKING: u8 = 120
+const WAKING_FRAMES: u8 = 62
+const SEEN_ENOUGH: u8 = 48
+/// What put the light out, for the page.
+pub const BY_BLOW: u8 = 0
+pub const BY_HEAT: u8 = 1
+pub const BY_WATER: u8 = 2
+pub const BY_SPIKES: u8 = 3
+pub const BY_GUARDIAN: u8 = 4
+pub const BY_WIND: u8 = 5
 const SPIKE_FRAMES: u8 = 26
 const LOOK_FRAMES: u8 = 28
 /// How long static bends before it throws anybody back, and how hard.
@@ -204,8 +223,17 @@ pub struct Game {
     /// Static in the tail, which lights lamps, and the way run since the last of it.
     charge: u8
     rub: f32
-    /// Frames spent mending in lamplight.
+    /// Frames until the next drop of light can be taken.
     mending: u8
+    /// The drops of light waiting at each lamp, how far the next one has grown, and one bit for each lamp
+    /// that has given its first three.
+    drops: [u8; 32]
+    ripe: [u32; 32]
+    poured: u32
+    /// The flash: whether Kipinä knows how, how long the button has been held, and the Warden's hand over its eyes.
+    flash: bool
+    gather: u8
+    shade: u32
     /// One bit for each lamp that is lit.
     lamps: u32
     /// What the lamps have earned so far: 1 the tube post, 2 one more bulb, 3 the northern lights.
@@ -237,6 +265,9 @@ pub struct Game {
     /// Frames until waking up after death, or until being put back after spikes.
     dead: u8
     spiked: u8
+    /// How it went out, and frames of waking up at the station after it.
+    how: u8
+    waking: u8
     safe_x: f32
     safe_y: f32
     room: u64
@@ -251,6 +282,13 @@ pub struct Game {
     done: bool
     /// Brass nuts, which the ship's machines leave behind and Lokero takes as money.
     nuts: u32
+    /// How often each machine has paid, and how often the hall, the night shift and the garden have.
+    paid: [u32; 8]
+    bags: u8
+    overtimes: u8
+    harvests: u8
+    /// One bit for each hidden purse that was found.
+    purses: u32
     /// How high the heat has risen in the chimney, or 0.0 when there is none.
     heat: f32
     escaped: bool
@@ -276,8 +314,6 @@ pub struct Game {
     was_wet: bool
     /// Frames of leaning on static.
     press: u8
-    /// How many bulbs each lamp has mended since the last rest.
-    mends: [u8; 32]
     /// The swing that a blue streak counts as.
     streak: u32
     /// The whole ship is on the night shift, because somebody asked for it.
@@ -330,6 +366,12 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
         charge: 1,
         rub: 0.0,
         mending: 0,
+        drops: [0; 32],
+        ripe: [0; 32],
+        poured: 0,
+        flash: false,
+        gather: 0,
+        shade: 0,
         lamps: 0,
         bright: 0,
         stops: 0,
@@ -352,6 +394,8 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
         freeze: 0,
         dead: 0,
         spiked: 0,
+        how: BY_BLOW,
+        waking: 0,
         safe_x: 0.0,
         safe_y: 0.0,
         room: 0,
@@ -364,6 +408,11 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
         freed: false,
         done: false,
         nuts: 0,
+        paid: [0; 8],
+        bags: 0,
+        overtimes: 0,
+        harvests: 0,
+        purses: 0,
         heat: 0.0,
         escaped: false,
         valves: 0,
@@ -379,7 +428,6 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
         breath: 0,
         was_wet: false,
         press: 0,
-        mends: [0; 32],
         streak: 0,
         long_night: false,
         borrowed: false,
@@ -423,6 +471,7 @@ pub fn Game.restock(mut g: Game, except: u64) {
             f.hp = g.world.skill(f).hp
             let room = room_at(f.home_x, f.home_y)
             nth += 1
+            f.id = nth.to_u8()
             if room == except { continue }
             // Once the letter is read the old order is withdrawn, and no machine is angry any more, unless
             // somebody whistles for them. The sorting hall still needs its own. What crawls and swims keeps
@@ -460,7 +509,6 @@ pub fn Game.at_peace(g: Game) -> bool { g.done && !g.long_night }
 priv fn Game.on_nights(g: Game, room: u64, nth: u32) -> bool {
     if room == SORTING_ROOM { return false }
     if g.long_night { return true }
-    if g.sturdy { return false }
     let every = nth % 2 == 1
     match room {
         ARCHIVE_ROOM | BOILER_ROOM => every || g.world.warm,
@@ -559,7 +607,8 @@ pub fn Game.wake(mut g: Game) {
     g.world.water = g.water_mark()
     g.breath = g.lungs()
     g.press = 0
-    g.mends = [0; 32]
+    g.gather = 0
+    g.waking = 0
     g.borrowed = false
     g.forget_puzzle()
     g.wave = 0
@@ -601,8 +650,21 @@ pub fn overlap(ax: f32, ay: f32, aw: f32, ah: f32, bx: f32, by: f32, bw: f32, bh
 pub fn Game.tick(mut g: Game, input: u32) {
     g.events.clear()
     if g.dead > 0 {
+        let fresh = input & (0xffff ^ g.body.held) != 0
+        g.body.held = input
         g.dead -= 1
-        if g.dead == 0 { g.wake() }
+        // Nobody has to watch it to the end again. The hammering of a lost fight does not count.
+        if fresh && g.dead > 1 && g.death_frames() - g.dead > SEEN_ENOUGH { g.dead = 1 }
+        if g.dead > 0 { return }
+        g.wake()
+        g.body.held = input
+        g.waking = if g.deaths < 2 { FIRST_WAKING } else { WAKING_FRAMES }
+        return
+    }
+    if g.waking > 0 {
+        let fresh = input & (0xffff ^ g.body.held) != 0
+        g.body.held = input
+        g.waking = if fresh { 0 } else { g.waking - 1 }
         return
     }
     if g.spiked > 0 {
@@ -617,6 +679,7 @@ pub fn Game.tick(mut g: Game, input: u32) {
     }
     let pressed = input & (0xffff ^ g.body.held)
     if pressed & SPARK != 0 && g.freeze == 0 { g.give_spark() }
+    if g.freeze == 0 { g.hold_spark(input) }
     // A strike pressed during the short stillness of a hit still counts.
     if pressed & STRIKE != 0 { g.strike_wish = 7 }
     if g.freeze > 0 {
@@ -642,7 +705,8 @@ pub fn Game.tick(mut g: Game, input: u32) {
     g.run_air()
     g.run_curfew()
     g.rub_static()
-    g.mend_by_lamps()
+    g.tend_lamps()
+    g.find_purses()
     g.grow_garden()
     g.run_parcels()
     g.aim_camera(0.12)
@@ -682,7 +746,7 @@ priv fn Game.move_body(mut g: Game, input: u32) {
     if g.body.on_spikes(g.world) {
         g.say(SPIKED, 0)
         g.lose_bulbs(1)
-        if g.hp == 0 { g.die() } else { g.spiked = SPIKE_FRAMES }
+        if g.hp == 0 { g.die(BY_SPIKES) } else { g.spiked = SPIKE_FRAMES }
         return
     }
     if g.body.grounded { g.remember_safe_ground() }
@@ -867,14 +931,14 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
             if f.kind == WARDEN { g.freed = true } else { g.world.warm = true }
             g.fighting = false
             g.world.shut = false
-            g.nuts += GUARDIAN_NUTS
+            g.earn(at_x, at_y, GUARDIAN_NUTS)
             g.freeze = 40
             // The blow may come from a spark, in the middle of going through the shots, so they only go out here.
             for n in 0..g.shots.len() { g.shots[n].life = 0 }
             g.events.push(Event { what: FREED, x: at_x, y: at_y, value: f.kind.to_u32() })
         } else {
             g.freeze = 6
-            g.nuts += nuts_in(f)
+            g.collect_nuts(f)
             g.dust_charge()
             g.events.push(Event { what: BEAT, x: at_x, y: at_y, value: f.kind.to_u32() })
         }
@@ -882,7 +946,7 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
     g.foes[i] = f
     if f.kind == CARRIER {
         // The night shift lets two out early.
-        if f.hp == 0 { g.spill(f, if g.sturdy { 2 } else { 3 }) } else if f.night && before > half && f.hp <= half { g.spill(f, 2) }
+        if f.hp == 0 { g.spill(f, 3) } else if f.night && before > half && f.hp <= half { g.spill(f, 2) }
     }
 }
 
@@ -893,6 +957,8 @@ priv fn Game.spill(mut g: Game, from: Foe, many: u64) {
         let m = from
         let way = i.to_f32() - (many - 1).to_f32() * 0.5
         m.kind = MITE
+        m.id = 0
+        m.daze = 0
         m.hp = g.world.skill(m).hp
         m.hurt = 0
         m.rest = 0
@@ -974,8 +1040,13 @@ priv fn Game.forget_puzzle(mut g: Game) {
 /// Bring back the machines of one room, since its puzzle needs them.
 priv fn Game.restock_room(mut g: Game, room: u64) {
     g.foes.retain { f => room_at(f.home_x, f.home_y) != room }
+    let nth: u8 = 0
     for m in g.world.marks {
-        if Foe.from_mark(m) is .Some(f) { if room_at(f.home_x, f.home_y) == room { g.foes.push(f) } }
+        let .Some(fresh) = Foe.from_mark(m) else { continue }
+        let f = fresh
+        nth += 1
+        f.id = nth
+        if room_at(f.home_x, f.home_y) == room { g.foes.push(f) }
     }
 }
 
@@ -1058,6 +1129,8 @@ priv fn Game.run_foes(mut g: Game) {
     let covered = g.covered()
     g.world.sat = covered
     let glows = g.charge > 0
+    g.world.run = g.body.vx
+    g.world.claws = g.strike == STRIKE_FRAMES
     g.world.stir = std.f32.sqrt(g.body.vx * g.body.vx + g.body.vy * g.body.vy)
     g.waited = if g.world.stir < 0.1 && g.body.grounded { std.num.min(g.waited + 1, 9999) } else { 0 }
     for i in 0..g.foes.len() {
@@ -1106,19 +1179,9 @@ priv fn Game.stamp_out(mut g: Game, press: Foe) {
         let (fw, fh) = f.size()
         if !overlap(press.x, press.y, wide, high, f.x, f.y, fw, fh) { continue }
         g.foes[i].hp = 0
-        g.nuts += nuts_in(f)
+        g.collect_nuts(f)
         g.events.push(Event { what: BEAT, x: f.x + fw * 0.5, y: f.y + fh * 0.5, value: f.kind.to_u32() })
     }
-}
-
-/// The brass nuts a machine leaves behind. Those in the hall of lost parcels, on the night shift's
-/// shift never run out, and it is not them that anybody goes there for, so they leave only one.
-pub fn nuts_in(f: Foe) -> u32 {
-    let home = room_at(f.home_x, f.home_y)
-    if home == LOST_ROOM || home == SHIFT_ROOM { return if f.kind == MITE { 0 } else { 1 } }
-    if f.kind == MITE { return 1 }
-    let more: u32 = if f.night { 2 } else { 0 }
-    more + match f.kind { WISP => 2, CRAWLER => 3, SENTRY | CARRIER => 4, _ => 5 }
 }
 
 /// The heat that chases the player up the chimney the first time.
@@ -1145,7 +1208,7 @@ priv fn Game.raise_heat(mut g: Game) {
     g.say(SPIKED, 1)
     g.lose_bulbs(1)
     g.heat = std.num.max(g.heat, g.safe_y + 130.0)
-    if g.hp == 0 { g.die() } else { g.spiked = SPIKE_FRAMES }
+    if g.hp == 0 { g.die(BY_HEAT) } else { g.spiked = SPIKE_FRAMES }
 }
 
 priv fn Game.run_shots(mut g: Game) {
@@ -1182,10 +1245,10 @@ priv fn Game.settle_contact(mut g: Game) {
     let y = g.body.y + 2.0
     let covered = g.covered()
     for f in g.foes {
-        if f.hp == 0 || f.kind == MOTH || f.kind == CURFEW || f.at_ease() || (f.kind == STAMPER && f.state != RUSH) || (f.kind == MITE && f.state == STUNNED) { continue }
+        if f.hp == 0 || f.daze > 0 || f.kind == MOTH || f.kind == CURFEW || f.at_ease() || (f.kind == STAMPER && f.state != RUSH) || (f.kind == MITE && f.state == STUNNED) { continue }
         // A machine that sees nothing steps right over whoever sits there in the dark.
         if covered && !f.alive() && f.state == WANDER { continue }
-        let weight = f.weight(g.world)
+        let weight = f.weight()
         if f.breath() is .Some(fire) {
             if overlap(x, y, BODY_W - 2.0, BODY_H - 3.0, fire.0, fire.1, fire.2, fire.3) {
                 g.take_hit(f.x + 17.0, weight)
@@ -1253,9 +1316,10 @@ priv fn Game.take_hit(mut g: Game, from_x: f32, weight: u8) {
     g.lose_bulbs(weight)
     g.shake_moths()
     g.holding = EMPTY
+    g.gather = 0
     g.say(HURT, 0)
     if g.hp == 0 {
-        g.die()
+        g.die(if g.fighting { BY_GUARDIAN } else { BY_BLOW })
         return
     }
     g.mercy = MERCY
@@ -1266,11 +1330,15 @@ priv fn Game.take_hit(mut g: Game, from_x: f32, weight: u8) {
     g.body.lock = 12
 }
 
-pub fn Game.die(mut g: Game) {
+pub fn Game.die(mut g: Game, how: u8) {
     g.deaths += 1
-    g.dead = DEATH_FRAMES
-    g.say(DIED, 0)
+    g.how = how
+    g.dead = g.death_frames()
+    g.gather = 0
+    g.say(DIED, how.to_u32())
 }
+
+pub fn Game.death_frames(g: Game) -> u8 { if g.deaths < 2 { FIRST_DEATH } else { DEATH_FRAMES } }
 
 /// The ability a find gives, as a bit, or 0.
 priv fn gift_of(what: u8) -> u32 {
@@ -1299,7 +1367,7 @@ priv fn Game.pick_up(mut g: Game) {
         if !knew && g.knows_moths() { g.bring_moths() }
         g.abilities |= gift_of(m.what)
         if m.what == '+' { g.hp = g.max_hp() }
-        if m.what == 'n' { g.nuts += STACK_NUTS }
+        if m.what == 'n' { g.earn(mx, my, STACK_NUTS) }
         if m.what == 's' { g.seeds += 1 }
         g.events.push(Event { what: TOOK, x: mx, y: my, value: i.to_u32() })
     }
@@ -1358,7 +1426,6 @@ priv fn Game.rest(mut g: Game) {
         g.stops |= 1u32 << i.to_u32()
         g.hp = g.max_hp()
         g.borrowed = false
-        g.mends = [0; 32]
         g.restock(g.room)
         g.say(RESTED, i.to_u32())
     }
@@ -1395,14 +1462,16 @@ priv fn Game.change_room(mut g: Game) {
 
 // ── Saving ─────────────────────────────────────────────────────────────────
 
-pub const SAVE_VERSION: u32 = 3
-pub const SAVE_LEN: u64 = 15
+pub const SAVE_VERSION: u32 = 4
+pub const SAVE_LEN: u64 = 26
+/// Up to version 3 nobody counted what the machines had paid.
+const SHORT_SAVE_LEN: u64 = 15
 const OLD_SAVE_LEN: u64 = 8
 /// Abilities that no find explains: bought, won or grown.
 const EARNED: u32 = CHART | FAST | THRIFTY | SPARE | STICKERS | ROSE | LIVELY | DIVER | OVERTIME | DUST | EMBER | NIGHT_LIGHT | STREAK
     | BELL | SPRING | OIL | LANTERN | DYES | FRIENDS | WHISTLE | CONFISCATED
 
-pub fn Game.save(g: Game) -> [u32; 15] {
+pub fn Game.save(g: Game) -> [u32; 26] {
     let flags: u32 = 0
     if g.sturdy { flags |= 1 }
     if g.freed { flags |= 2 }
@@ -1416,8 +1485,11 @@ pub fn Game.save(g: Game) -> [u32; 15] {
     if g.world.thawed { flags |= 1024 }
     if g.drained { flags |= 2048 }
     flags |= g.valves.to_u32() << 12
+    if g.flash { flags |= 65536 }
     [SAVE_VERSION, g.abilities, g.taken, g.pod.to_u32(), g.seen, g.frames, g.deaths, flags, g.abilities & EARNED, g.nuts,
-        g.lamps, g.seeds, pack_beds(g.beds), g.round, g.stops]
+        g.lamps, g.seeds, pack_beds(g.beds), g.round, g.stops,
+        g.paid[0], g.paid[1], g.paid[2], g.paid[3], g.paid[4], g.paid[5], g.paid[6], g.paid[7],
+        g.poured, g.bags.to_u32() | (g.overtimes.to_u32() << 4) | (g.harvests.to_u32() << 8), g.purses]
 }
 
 /// Version 1 knew a smaller ship. These are its finds and pods in the order it numbered them, by
@@ -1435,7 +1507,7 @@ const NINE_PODS: [u64; 9] = [0, 1, HUB, HUB, HUB, 3, HUB, 4, 4]
 /// Rebuild a game from a save, or answer nothing for one that makes no sense.
 pub fn Game.load(save: [u32], seed: u64) -> Option<Game> {
     if save.len() < OLD_SAVE_LEN || save[0] == 0 || save[0] > SAVE_VERSION { return .None }
-    if save[0] > 1 && save.len() < SAVE_LEN { return .None }
+    if save[0] > 1 && save.len() < (if save[0] > 3 { SAVE_LEN } else { SHORT_SAVE_LEN }) { return .None }
     let g = Game.new(save[7] & 1 != 0, seed)
     if save[0] == 1 {
         if save[2] >> OLD_FINDS.len().to_u32() != 0 { return .None }
@@ -1472,6 +1544,20 @@ pub fn Game.load(save: [u32], seed: u64) -> Option<Game> {
             if g.pod < NINE_PODS.len() { g.pod = NINE_PODS[g.pod] }
         }
         g.bright = ((save[7] >> 6) & 3).to_u8()
+        g.poured = g.lamps
+        if save[0] > 3 {
+            for i in 0..8u64 { g.paid[i] = save[15 + i] }
+            g.poured |= save[23]
+            g.bags = std.num.min(save[24] & 15, 5).to_u8()
+            g.overtimes = std.num.min((save[24] >> 4) & 15, 6).to_u8()
+            g.harvests = std.num.min((save[24] >> 8) & 63, 60).to_u8()
+            g.purses = save[25]
+        }
+        // A shift that was finished has been paid at least once, whatever the save says.
+        if g.abilities & OVERTIME != 0 && g.overtimes == 0 { g.overtimes = 1 }
+        // Whoever comes back finds a drop at every lamp.
+        for i in 0..32u64 { if g.lamps & (1u32 << i.to_u32()) != 0 { g.drops[i] = 1 } }
+        g.flash = save[7] & 65536 != 0 || g.bright > 0 || g.lamps.popcount() >= FLASH_LAMPS
     }
     // Abilities follow from what was taken, so the two can never disagree.
     for i in 0..g.finds.len() {

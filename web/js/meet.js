@@ -40,7 +40,7 @@ K.Meetings = {
         fx.bump(2.4);
         p.squash = 0.12;
         this.input.rumble(0.3, 0.9, 120);
-        if (!(s.abilities & 2)) this.tip('field', K.TIP_FIELD[0]); else this.tip('field2', K.TIP_FIELD[1]);
+        if (!(s.abilities & 2)) { p.think('dash'); this.tip('field', K.TIP_FIELD[0]); } else this.tip('field2', K.TIP_FIELD[1]);
         return true;
       }
       case E.SPLASHED:
@@ -50,7 +50,7 @@ K.Meetings = {
         return true;
       case E.TALKED: this.talks(e.value, s); return true;
       case E.THAWED:
-        if (!e.value) { play('fizz'); fx.word('BRRR!', e.x, e.y - 34, 15, '#c8f2ff', '#24548a'); this.note(K.COLD, 330); return true; }
+        if (!e.value) { play('fizz'); fx.word('BRRR!', e.x, e.y - 34, 15, '#c8f2ff', '#24548a'); p.think('ember'); this.note(K.COLD, 330); return true; }
         play('melt');
         fx.word('TSSSSS!', e.x, e.y - 40, 24, '#fdfaf0', '#ff8a35');
         fx.puff(e.x, e.y, 16, 40, '#f1f6fa');
@@ -124,7 +124,7 @@ K.Meetings = {
         fx.say(this.nextLine('caught', K.CURFEW.caught), 'curfew', 110);
         this.soon(118, () => this.tip('caught', K.CURFEW.back));
         return true;
-      case E.BOARDING: if (this.posts(s).length) this.map(); else { play('fizz'); this.note(K.ONE_STOP, 330); } return true;
+      case E.BOARDING: if (this.posts(s).length) this.map(true); else { play('fizz'); this.note(K.ONE_STOP, 330); } return true;
       case E.GREETED: {
         const lines = K.CALM[e.value];
         const f = s.foes.filter((o) => o.kind === e.value).sort((a, b) => Math.hypot(a.x - e.x, a.y - e.y) - Math.hypot(b.x - e.x, b.y - e.y))[0];
@@ -202,6 +202,7 @@ K.Meetings = {
       return;
     }
     this.sound.fxPlay('fizz');
+    p.think([['bell', has[0]], ['mainspring', has[1]], ['oilcan', has[2]]]);
     const lacks = K.COURIER.lacks.filter((_, i) => !has[i]);
     const list = lacks.length > 1 ? `${lacks.slice(0, -1).join(', ')} and ${lacks.at(-1)}` : lacks[0];
     this.note(`${K.COURIER.stir} It would take ${list}.`, 400);
@@ -214,7 +215,7 @@ K.Meetings = {
     this.keep();
     if (it.note) { this.sound.fxPlay('cell'); this.painter.fx.ring(s.x + 5, s.y + 4, 46, '#ffe08a', 26); this.note(it.note, 300); return; }
     this.art.get(it.art);
-    const wait = { 21: 50, 22: 360, 23: 130, 30: 240, 31: 30 }[bit] || 60;
+    const wait = { 32: 96, 21: 50, 22: 360, 23: 130, 30: 240, 31: 30 }[bit] || 60;
     this.soon(wait, () => {
       this.sound.fxPlay('gift');
       this.input.rumble(0.4, 0.8, 300);
@@ -329,50 +330,18 @@ K.Meetings = {
         list.innerHTML = '';
         for (const line of c.lines) { const li = document.createElement('li'); li.append(...this.rich(line)); list.append(li); }
         this.sound.fxPlay('page');
-        this.drawCard($('card-art'), c);
         this.open('card');
+        K.playDemo($('card-art'), c.demo, this, { back: (g, w, h) => this.drawPlace(g, w, h, c.bg) });
       });
     });
   },
 
-  // The picture on a card is put together from the game's own drawings, so it looks like the place itself.
-  drawCard(canvas, c) {
-    const g = canvas.getContext('2d');
-    const { width: w, height: h } = canvas;
-    const { sprites } = this.art.images;
-    const bg = this.art.images[`bg-${c.bg}`];
-    const k = Math.max(w / bg.width, h / bg.height);
-    g.save();
-    g.drawImage(bg, (w - bg.width * k) / 2, (h - bg.height * k) / 2, bg.width * k, bg.height * k);
-    if (c.water) {
-      const y = h * c.water;
-      const deep = g.createLinearGradient(0, y, 0, h);
-      deep.addColorStop(0, 'rgba(80,215,205,.45)');
-      deep.addColorStop(1, 'rgba(8,60,92,.72)');
-      g.fillStyle = deep;
-      g.fillRect(0, y, w, h - y);
-      g.beginPath();
-      for (let x = -5; x <= w + 5; x += 8) g.lineTo(x, y + Math.sin(x * 0.03) * 4);
-      for (const [color, wide] of [[K.INK, 8], ['#effffb', 4]]) { g.strokeStyle = color; g.lineWidth = wide; g.stroke(); }
-      for (let i = 0; i < 12; i++) { g.beginPath(); g.arc(K.hash(i, 1) * w, y + 14 + K.hash(i, 2) * (h - y - 20), 2 + K.hash(i, 3) * 5, 0, 7); g.lineWidth = 2; g.strokeStyle = 'rgba(220,255,250,.7)'; g.stroke(); }
-    }
-    if (c.arc) {
-      const [[x0, y0], [x1, y1], [x2, y2]] = c.arc.map(([x, y]) => [x * w, y * h]);
-      g.beginPath();
-      g.moveTo(x0, y0);
-      g.quadraticCurveTo(x1, y1, x2, y2);
-      g.setLineDash([3, 15]);
-      g.lineCap = 'round';
-      g.lineWidth = 7;
-      g.strokeStyle = '#fff3c4';
-      g.stroke();
-      g.setLineDash([]);
-    }
-    for (const [name, x, y, size, turn = 0] of c.show) {
-      const [, , sw, sh] = K.ATLAS[name];
-      const s = (h * 0.3 * size) / Math.max(sh, sw * 0.7);
-      if (K.HERO[name]) K.portrait(g, this.art.images, name, x * w, y * h, s, turn); else K.sprite(g, sprites, name, x * w, y * h, s, 1, ...K.mid(name), { turn });
-    }
-    g.restore();
+  // Behind the loop on a card is the place itself, a little dimmed.
+  drawPlace(g, w, h, bg) {
+    const im = this.art.images[`bg-${bg}`];
+    const k = Math.max(w / im.width, h / im.height);
+    g.drawImage(im, (w - im.width * k) / 2, (h - im.height * k) / 2, im.width * k, im.height * k);
+    g.fillStyle = 'rgba(8,12,26,.42)';
+    g.fillRect(0, 0, w, h);
   },
 };

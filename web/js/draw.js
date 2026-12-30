@@ -54,6 +54,8 @@ K.Art = class {
       this.findThings();
       this.findForces();
       this.findFriends();
+      this.findLight();
+      this.findWreaths();
     }
 
     // Once the pictures are here: each of them again in plain white, for the flash when something is hit.
@@ -63,19 +65,18 @@ K.Art = class {
       this.shade = new K.Tint(this.art.images.sprites, '#10182c');
       // The tail without any static in it, for the meter.
       const tail = this.art.images.tail;
-      this.cold = document.createElement('canvas');
-      this.cold.width = tail.width;
-      this.cold.height = tail.height;
-      const c = this.cold.getContext('2d');
-      c.drawImage(tail, 0, 0);
-      c.globalCompositeOperation = 'saturation';
-      c.fillStyle = '#808080';
-      c.fillRect(0, 0, tail.width, tail.height);
-      c.globalCompositeOperation = 'multiply';
-      c.fillStyle = '#5f7488';
-      c.fillRect(0, 0, tail.width, tail.height);
-      c.globalCompositeOperation = 'destination-in';
-      c.drawImage(tail, 0, 0);
+      const tinted = (layers) => {
+        const made = Object.assign(document.createElement('canvas'), { width: tail.width, height: tail.height });
+        const c = made.getContext('2d');
+        c.drawImage(tail, 0, 0);
+        for (const [how, color] of layers) { c.globalCompositeOperation = how; c.fillStyle = color; c.fillRect(0, 0, tail.width, tail.height); }
+        c.globalCompositeOperation = 'destination-in';
+        c.drawImage(tail, 0, 0);
+        return made;
+      };
+      this.cold = tinted([['saturation', '#808080'], ['multiply', '#5f7488']]);
+      // And with it. Orange is for the bulbs, blue for the static.
+      this.live = tinted([['color', '#35b8f0'], ['screen', '#16384c']]);
       this.kept = new Map();
     }
 
@@ -171,6 +172,10 @@ K.Art = class {
       this.stepStations(s);
       this.stepEyes(s);
       this.stepInk(s);
+      this.stepWake(s);
+      this.stepBody(s);
+      this.stepLight(s);
+      this.stepWreaths();
       this.prepare(s);
       // Kneel for a moment when a spark is given.
       if (this.tending > 0) this.tending--;
@@ -257,7 +262,7 @@ K.Art = class {
 
     // Which drawing of Kipinä fits this moment.
     pose(s) {
-      if (s.dead) return s.dead > 62 ? 'hurt' : 'off';
+      if (s.waking) return this.wakingPose(s);
       if (s.spiked || s.mercy > 68) return 'hurt';
       if (s.dash > 0) return 'dash';
       if (s.riding && !s.strike) return 'sit';
@@ -271,7 +276,8 @@ K.Art = class {
       if (s.room === 19 || s.wet) return Math.hypot(s.vx, s.vy) > 0.8 ? ((this.time >> 3) % 2 ? 'swim1' : 'swim2') : 'tread';
       if (!s.grounded) return this.spin ? 'flip' : s.vy < -1.6 ? 'leap' : s.vy < 1.6 ? 'apex' : 'fall';
       if (s.press) return 'push';
-      if (s.ducks) return 'tuck';
+      const weary = !s.lookUp && !(s.resting && this.idle > 24) && this.wearyPose(s);
+      if (weary) return weary;
       if (Math.abs(s.vx) > 0.4) return K.RUN[Math.floor(this.stride / 8.5) % K.RUN.length];
       if (s.lookUp) return 'look';
       if (s.resting && this.idle > 24) return 'sit';
@@ -280,6 +286,7 @@ K.Art = class {
     }
 
     frame(was, s, blend) {
+      this.quiet = s.dead || s.waking;   // nothing to be warned of
       const g = this.g;
       const z = this.scale;
       const at = (name) => (near(was[name], s[name]) ? mix(was[name], s[name], blend) : s[name]);
@@ -294,6 +301,7 @@ K.Art = class {
         const { left, right } = this.cover;
         camX += Math.min(100, Math.max(0, from - (K.VIEW_W - right - 14))) - Math.min(100, Math.max(0, left + 14 - from));
       }
+      this.over = [];
       const jolt = this.fx.shake * K.options.shake;
       const sx = Math.sin(this.time * 2.3) * jolt;
       const sy = Math.cos(this.time * 3.1) * jolt;
@@ -325,10 +333,11 @@ K.Art = class {
       // Whoever leans on a curtain of static sinks into it a little.
       const px = at('x') + 5 + (s.press ? s.face * Math.min(7, 1.5 + s.press * 0.4) + Math.sin(this.time * 1.9) * 0.5 : 0);
       const py = at('y') + 14;
-      this.glow(px, py - 8, 60, `rgba(255,190,90,${0.2 * this.spark(s)})`);
+      if (!s.dead && !s.waking) this.glow(px, py - 8, 40 + 50 * this.spark(s), `rgba(${this.tailColor(s)},${0.1 + 0.16 * this.spark(s)})`);
       this.drawThings(s);
       this.drawFriends(s);
       this.drawFinds(s);
+      this.drawPurses(s);
       this.drawEcho(s);
       this.drawInk(s);
       this.drawHusks();
@@ -344,6 +353,7 @@ K.Art = class {
       this.drawLoose(s, false);
       this.drawPet();
       this.drawShots(was, s, blend);
+      this.drawLoot();
       this.drawFlaps();
       this.drawHeat(s);
       this.drawWater(s, true);
@@ -352,14 +362,22 @@ K.Art = class {
       this.drawWind(s);
       this.fx.draw(g, blend);
       this.fx.drift(g, s.room, camX, camY, this.time + blend);
+      this.drawWreaths(s);
       this.darkness(px, py - 8, s);
-      this.night(px, py - 8, s);
       this.drawLamplight(s);
+      this.drawAbove();
+      this.drawDrops(s);
+      this.drawBurst();
+      this.drawArrival(s);
+      if (!s.dead && !s.waking) this.drawString(s, px, py);
+      this.drawGhost(s);
+      this.drawThought(s, px, py);
       this.drawWaySigns(s);
       this.drawPrompt(s);
       this.drawLesson();
       this.fx.drawWords(g, blend, this.small);
       this.drawBubbles(s, camX, camY);
+      this.drawCables(s);
       if (K.options.xray) this.drawXray(s);
       if (this.fx.flash > 0.02) {
         g.fillStyle = `rgba(255,250,235,${this.fx.flash})`;
@@ -403,22 +421,13 @@ K.Art = class {
       const DOES = ['wanders', 'winds up', 'rushes', 'recovers', 'crouches', 'leaps', 'fires', 'stunned', 'kneels', 'watches'];
       for (const f of s.foes) if (f.hp > 0 && this.sees(f.x, f.y)) box(f.x, f.y, ...(f.kind === 4 && f.night ? [56, 34] : SIZE[f.kind]), '#ff8a5c', `${DOES[f.state]} ${f.clock}`, `strength ${f.hp}`);
       for (const o of s.shots) box(o.x, o.y, 8, 8, o.kind > 1 ? '#8dff9a' : '#ff5a6e');
-      this.engine.lamps.forEach((m, i) => { if (s.lamps & (1 << i) && this.sees(m.col * 16, m.row * 16)) box(m.col * 16 + 8 - 42, m.row * 16 + 8 - 36, 84, 72, '#ffe08a', 'mends here'); });
+      this.engine.lamps.forEach((m, i) => { if (s.lamps & (1 << i) && this.sees(m.col * 16, m.row * 16)) box(m.col * 16 + 8 - 42, m.row * 16 + 8 - 36, 84, 72, '#ffe08a', `light ${s.glows[i].toFixed(1)}`); });
       box(s.x, s.y, 10, 14, '#8dff9a', `${s.x.toFixed(1)}, ${s.y.toFixed(1)}`, `speed ${s.vx.toFixed(1)}, ${s.vy.toFixed(1)}`);
       g.beginPath();
       g.moveTo(s.x + 5, s.y + 7);
       g.lineTo(s.x + 5 + s.vx * 8, s.y + 7 + s.vy * 8);
       g.stroke();
       g.restore();
-    }
-
-    // How brightly Kipinä shines. A moth on the tail covers nearly all of it.
-    spark(s) {
-      // Under water it only glows while the tail is swung about, which is what the eel goes by.
-      const quiet = s.settled ? 0.08 : s.wet && Math.hypot(s.vx, s.vy) < 0.55 ? 0.2 : 1;
-      const want = s.dead ? 0.1 : quiet * (0.35 + 0.65 * (s.hp / s.maxHp));
-      if (this.sparkTime !== this.time) { this.sparkTime = this.time; this.shine = this.shine === undefined ? want : this.shine + (want - this.shine) * 0.16; }
-      return this.shine;
     }
 
     // The far view, moving slower than the room.
@@ -480,18 +489,6 @@ K.Art = class {
       g.globalCompositeOperation = 'source-over';
     }
 
-    // The ship is dark. Kipinä is not.
-    darkness(x, y, s) {
-      const g = this.g;
-      const reach = 150 + 90 * this.spark(s);
-      const dark = g.createRadialGradient(x, y, 34, x, y, reach + 60);
-      dark.addColorStop(0, 'rgba(6,8,22,0)');
-      dark.addColorStop(0.45, 'rgba(6,8,22,.12)');
-      dark.addColorStop(1, 'rgba(6,8,22,.44)');
-      g.fillStyle = dark;
-      g.fillRect(this.cam.x - 20, this.cam.y - 20, 440, 270);
-    }
-
     drawFinds(s) {
       const g = this.g;
       this.engine.finds.forEach((f, i) => {
@@ -524,6 +521,7 @@ K.Art = class {
     }
 
     foePose(f) {
+      if (f.daze) return { 0: 'coil', 1: 'wisp2', 2: 'recoil', 5: 'dizzy', 7: 'doorOpen', 8: 'stamper', 9: 'carryWind', 10: 'miteTumble', 11: 'eelLimp' }[f.kind] || 'moth1';
       if (f.kind === 0) return f.state === 1 ? 'coil' : f.state === 2 ? 'charge' : (this.time >> 3) % 2 ? 'crawl1' : 'crawl2';
       if (f.kind === 1) return f.hurt || f.state === 1 ? 'angry' : f.state === 5 ? 'dive' : f.state === 2 ? (Math.hypot(f.vx, f.vy) > 0.9 ? 'dive' : 'angry') : (this.time >> 5) % 2 ? 'wisp1' : 'wisp2';
       if (f.kind === 2) return f.state === 1 ? 'aim' : f.state === 3 ? 'recoil' : f.near ? 'awake' : 'asleep';
@@ -630,17 +628,23 @@ K.Art = class {
           this.settled.push([name, f.face, ...K.MOTH_SITS[name], turn + Math.sin(this.time * 0.05 + f.id) * 0.12]);
           continue;
         }
+        if (f.daze) turn = Math.sin(this.time * 0.16 + f.id) * 0.16;
+        // It darts away from claws that came too soon.
+        if (f.kind === 1 && f.state === 3) turn = -0.35;
         if (f.kind === 1 && f.state === 1) x += this.time % 4 < 2 ? 0.7 : -0.7;
         if (f.kind === 1) this.glow(x, y, 34, f.state || f.night ? 'rgba(255,90,130,.34)' : 'rgba(90,230,255,.3)');
         const o = { tall, wide, turn };
         K.sprite(g, sprites, name, x, y, kind.scale, f.face, ax, ay, o);
         if (f.state === 11) this.calmEyes(f, name, x, y, kind.scale, ax, ay, o);
+        this.drawWear(f, name, x, y, kind.scale, ax, ay, o);
+        if (f.kind !== 4 && f.state !== 11) this.eyesOf(f, name, x, y, kind.scale, ax, ay, o);
+        if (f.daze) this.above(() => this.dizzy(x, fy - 6));
         if (f.kind === 11) this.drawCrackle(f, x, y);
         if (f.kind === 3) this.wardenLight(f, name, x, y, kind, ax, ay, tall);
         if (f.hurt > (f.kind === 3 || f.kind === 6 ? 20 : 8)) K.sprite(g, this.white, name, x, y, kind.scale, f.face, ax, ay, { ...o, alpha: 0.75 });
         if ((f.kind < 3 || f.kind === 11) && f.state === 1) this.alarm(x, fy - 10, f.clock);
         if ((f.kind === 5 || (f.kind > 6 && f.kind < 11)) && f.state === 1) this.alarm(x, fy + (f.kind === 8 ? 26 : -10), f.clock);
-        if (f.kind === 7 && f.state === 3) this.dizzy(x, fy - 7);
+        if (f.kind === 7 && f.state === 3 && !f.daze) this.dizzy(x, fy - 7);
         if (f.kind === 3 && f.state === 7) this.dizzy(x + f.face * 10, fy - 4);
         if ((f.kind === 5 || f.kind === 6) && f.state === 7) this.dizzy(x, fy - 5);
         if (f.kind === 6) this.drawBreath(f);
@@ -708,7 +712,9 @@ K.Art = class {
       }
     }
 
-    alarm(x, y, clock) {
+    alarm(x, y, clock) { if (this.quiet) return; this.above(() => this.drawAlarm(x, y, clock)); }
+
+    drawAlarm(x, y, clock) {
       const g = this.g;
       const pop = Math.min(1, clock / 6);
       g.font = `${15 * pop * Math.sqrt(this.small)}px Bangers, Impact, sans-serif`;
@@ -802,12 +808,13 @@ K.Art = class {
       if (s.riding && s.foes[s.riding - 1]) py += 7 + this.bob(s.foes[s.riding - 1]);
       const g = this.g;
       const sprites = this.art.images.sprites;
-      const name = this.pose(s);
+      const name = s.dead ? this.fallOf(s).pose : this.pose(s);
       const k = K.HERO_SCALE;
       const [ax, ay, nx, ny, tx, ty] = K.HERO[name];
       const face = s.face;
+      const fell = s.dead ? this.fallOf(s) : null;
 
-      const floats = (s.room === 19 || s.wet) && !s.dead;
+      const floats = (s.room === 19 || s.wet) && !s.dead && !s.waking;
       if (s.grounded && !s.dead && !floats) {
         g.fillStyle = 'rgba(5,6,16,.4)';
         g.beginPath();
@@ -843,6 +850,11 @@ K.Art = class {
         tall = 1 + Math.sin(this.time * 0.22) * 0.03;
       } else if (name === 'tread') { y = py - 7 + Math.sin(this.time * 0.05) * 0.9; turn = Math.sin(this.time * 0.035) * 0.12; }
       else if (name === 'flip') { y = py - 8; turn = (1 - (this.spin - blend) / 18) * Math.PI * 2; }
+      // Every other step is a heavy one.
+      if (name === 'limp1') y += 0.5;
+      if (name.startsWith('weary')) tall += Math.sin(this.time * 0.05) * 0.014;
+      if (fell) { x = this.end ? this.end.x + fell.dx : px; y = this.end ? this.end.y + fell.dy : py; turn = fell.turn; if (turn) y -= 7; }
+      if (s.waking && K.woken(s) > 0.62 && K.woken(s) < 0.8) { x += Math.sin(this.time * 1.9) * 1.1; turn = Math.sin(this.time * 1.9) * 0.07; }
       const place = (cx, cy) => {
         const dx = (cx - ax) * k * wide * face;
         const dy = (cy - ay) * k * tall;
@@ -851,13 +863,18 @@ K.Art = class {
         return [x + dx * c - dy * d, y + dx * d + dy * c];
       };
       const spark = this.spark(s);
-      if (s.bright >= 3) this.drawAurora(blend);
+      g.save();
+      if (s.waking && !this.clipWaking(s, py)) { g.restore(); return; }
+      if (fell?.size) { g.translate(x, y); g.scale(fell.size, fell.size); g.translate(-x, -y); }
+      if (s.bright >= 3 && !s.dead) this.drawAurora(blend);
       this.tailRoot = place(tx, ty);
-      const tip = K.drawTail(g, this.art.images.tail, this.tail, ...place(tx, ty), face, blend, spark);
+      const tip = K.drawTail(g, this.art.images.tail, this.tail, ...place(tx, ty), face, blend, spark, this.tailColor(s));
       const neck = place(nx, ny);
       const scarf = K.SCARVES[s.abilities & K.GOT.DYES ? K.options.scarf || 0 : 0];
       K.drawScarf(g, this.scarf, neck[0] - 1.6 * face, neck[1] + 0.3, blend, scarf);
       K.sprite(g, sprites, name, x, y, k, face, ax, ay, { tall, wide, turn });
+      if (fell?.burnt) K.sprite(g, this.shade, name, x, y, k, face, ax, ay, { tall, wide, turn, alpha: fell.burnt });
+      this.drawGaze(s, name, place, turn, wide);
       // The knot of the scarf round the neck.
       if (name !== 'off') {
         g.save();
@@ -879,14 +896,36 @@ K.Art = class {
       }
       g.globalAlpha = 1;
       const flicker = 1 + Math.sin(this.time * 0.21) * 0.08 + Math.sin(this.time * 0.077) * 0.06;
-      this.glow(tip[0], tip[1], (12 + 15 * spark) * flicker, `rgba(255,190,80,${0.5 * spark})`);
+      g.restore();
+      if (s.waking) this.drawScan(s, py);
+      const burns = s.dead ? Math.max(0, 1 - K.fallen(s) / 30) : s.waking ? K.caught(s) : s.settled ? 0.2 : 1;
+      this.glow(tip[0], tip[1], (13 + 15 * spark) * flicker, `rgba(${this.tailColor(s)},${(0.34 + 0.3 * spark) * burns})`);
       this.drawStatic(s, px, py, tip);
+      if (s.gather) this.drawGather(s, tip);
       if (s.strike > 2 && !s.dead) this.slash(s, px, py, blend);
+    }
+
+    // The light is drawn together into the tip, before it is let go.
+    drawGather(s, tip) {
+      const t = Math.min(1, s.gather / 20);
+      this.glow(tip[0], tip[1], 10 + 30 * t, `rgba(205,240,255,${0.35 + 0.6 * t})`);
+      const g = this.g;
+      g.strokeStyle = `rgba(220,246,255,${0.4 + 0.5 * t})`;
+      g.lineWidth = 0.9;
+      for (let i = 0; i < 9; i++) {
+        const a = i * 0.7 + this.time * 0.02;
+        const far = 40 * (1 - ((t * 1.6 + i * 0.21) % 1));
+        g.beginPath();
+        g.moveTo(tip[0] + Math.cos(a) * (far + 4), tip[1] + Math.sin(a) * (far + 4));
+        g.lineTo(tip[0] + Math.cos(a) * (far + 9), tip[1] + Math.sin(a) * (far + 9));
+        g.stroke();
+      }
+      K.burstOf(g, tip[0], tip[1], 2 + 5 * t, '#f2fcff', '#8af0ff');
     }
 
     // Little arcs run along the tail, more of them the more static it holds.
     drawStatic(s, px, py, tip) {
-      if (s.dead || !s.charge) return;
+      if (s.dead || s.waking || !s.charge) return;
       const g = this.g;
       const full = s.charge / 9;
       const root = [px - s.face * 4, py - 6];
@@ -1019,7 +1058,7 @@ K.Art = class {
       const cx = 20.5;
       const cy = 21;
       const face = s.dead ? 'hurt' : s.mercy > 40 ? 'hurt' : s.hp === s.maxHp && s.resting ? 'sit' : 'idle1';
-      const red = s.hp === 1 && this.time % 40 < 20;
+      const red = s.hp === 1 && !s.dead && this.time % 60 < 24;
       const porthole = this.keepsake('porthole', `${face}${red}`, 28, 28, u, (q) => {
         q.beginPath();
         q.arc(14, 14, 13.6, 0, 7);
@@ -1234,7 +1273,7 @@ K.Art = class {
           edge(to);
           q.lineTo(-1, high);
           q.clip();
-          q.drawImage(this.art.images.tail, 0, 0, long, high);
+          q.drawImage(this.live, 0, 0, long, high);
           q.restore();
         }
         // Marks where each spark is ready, and the crackling front of the static. Both stay inside the tail.
@@ -1272,13 +1311,14 @@ K.Art = class {
     }
 
     // The ship as a comic page: visited rooms are panels, the rest is still blank.
-    drawMap(canvas, s) {
+    drawMap(canvas, s, bare = false) {
       const g = canvas.getContext('2d');
-      const k = Math.min(canvas.width / 2920, canvas.height / 1672);
-      this.mapFit = [k, (canvas.width - 2880 * k) / 2, (canvas.height - 1632 * k) / 2];
+      // The tube post needs some room at the edges, for its stations stick out.
+      const k = Math.min(canvas.width / (bare ? 3060 : 2920), canvas.height / (bare ? 1800 : 1672));
+      this.mapFit = [k, (canvas.width - 2880 * k) / 2, (canvas.height - 1632 * k) / 2 + (bare ? 48 * k : 0)];
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, canvas.width, canvas.height);
-      g.setTransform(k, 0, 0, k, (canvas.width - 2880 * k) / 2, (canvas.height - 1632 * k) / 2);
+      g.setTransform(k, 0, 0, k, ...this.mapFit.slice(1));
       g.lineJoin = 'round';
       const pad = 13;
       const chart = !!(s.abilities & 256);
@@ -1327,7 +1367,7 @@ K.Art = class {
       g.textAlign = 'left';
       g.textBaseline = 'middle';
       K.RECTS.forEach((r, i) => {
-        if (!(s.seen & (1 << i))) return;
+        if (bare || !(s.seen & (1 << i))) return;
         const name = K.ROOMS[i].name;
         const wide = Math.min(g.measureText(name).width + size * 0.6, r.w - 40);
         g.fillStyle = K.INK;
@@ -1351,7 +1391,7 @@ K.Art = class {
         g.stroke();
       });
       const put = (name, m, high) => { const a = K.ATLAS[name]; K.sprite(g, this.art.images.sprites, name, m.col * 16 + 8, m.row * 16 + 20, high / a[3], 1, a[4] + a[2] / 2, a[5] + a[3]); };
-      for (const p of this.engine.stations) if (known(p) || chart) put('station1', p, 96);
+      if (!bare) for (const p of this.engine.stations) if (known(p) || chart) put('station1', p, 96);
       if (known(this.engine.post) || chart) put('lokero', this.engine.post, 104);
       this.engine.finds.forEach((f, i) => {
         if ((!known(f) && !chart) || s.taken & (1 << i)) return;
@@ -1361,17 +1401,7 @@ K.Art = class {
         this.g2star(g);
         g.restore();
       });
-      if (this.mapPick !== undefined) {
-        const p = this.engine.stations[this.mapPick];
-        const [px, py] = [p.col * 16 + 8, p.row * 16 - 26];
-        g.beginPath();
-        g.moveTo(s.x + 5, s.y);
-        g.quadraticCurveTo((s.x + px) / 2, Math.min(s.y, py) - 160, px, py);
-        for (const [c, w] of [[K.INK, 26], ['#ffd257', 13]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
-        g.beginPath();
-        g.arc(px, py, 74, 0, 7);
-        for (const [c, w] of [[K.INK, 26], ['#ffd257', 13]]) { g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
-      }
+      if (bare) return;
       const x = s.x + 5;
       const y = s.y;
       g.beginPath();

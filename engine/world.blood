@@ -72,6 +72,9 @@ pub struct World {
     friends: bool
     /// How fast the player is moving. In water the tail only glows while it moves.
     stir: f32
+    /// How fast it goes sideways, and whether the claws have just come out.
+    run: f32
+    claws: bool
     /// A moth sits on the tail already.
     sat: bool
 }
@@ -192,7 +195,7 @@ pub fn World.new() -> World {
     }
     for m in later { marks.push(m) }
     for m in newest { marks.push(m) }
-    World { tiles, marks, skills: SKILLS, gentle: false, shut: false, warm: false, open_a: 0, open_b: 0, lit: false, power: false, thawed: false, water: LEVELS[0], friends: false, stir: 0.0, sat: false }
+    World { tiles, marks, skills: SKILLS, gentle: false, shut: false, warm: false, open_a: 0, open_b: 0, lit: false, power: false, thawed: false, water: LEVELS[0], friends: false, stir: 0.0, run: 0.0, claws: false, sat: false }
 }
 
 /// The tile at a column and row. Everything off the map is hull.

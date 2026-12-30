@@ -129,6 +129,26 @@ async function size(phone, [width, height, sides = 0, bottom = 0]) {
     return bad;
   }));
   await shot('play');
+  // Every hint, with its picture and its words, stays clear of the buttons and of the first lamps of health.
+  for (const id of ['station', 'drop', 'bounce', 'mend', 'fizz', 'empty', 'field', 'field2', 'crackle', 'ride']) {
+    say(`the hint ${id}`, await page.evaluate(async (id) => {
+      const text = { mend: K.TIP_MEND, fizz: K.TIP_FIZZ, empty: K.TIP_EMPTY, field: K.TIP_FIELD[0], field2: K.TIP_FIELD[1], crackle: K.TIP_EEL, ride: K.MOTHS.ride }[id] || K.TIPS.find((t) => t.id === id).text;
+      const e = $('tip');
+      e.style.transition = 'none';
+      K.app.note(text, 380, K.TIP_PICTURES[id]);
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+      const b = e.getBoundingClientRect();
+      const st = $('stage').getBoundingClientRect();
+      const k = (st.width / K.VIEW_W) * K.app.painter.small;
+      const all = { Map: $('t-map').getBoundingClientRect(), Pause: $('t-pause').getBoundingClientRect(), 'the stick': $('stick').getBoundingClientRect(), Jump: $('b-jump').getBoundingClientRect(), Swipe: $('b-strike').getBoundingClientRect(), Dash: $('b-dash').getBoundingClientRect(), Spark: $('b-spark').getBoundingClientRect(), 'the health': { left: st.left, top: st.top, right: st.left + 88 * k, bottom: st.top + 24 * k } };
+      const bad = b.left < 0 || b.right > innerWidth || b.top < 0 ? ['sticks out'] : [];
+      for (const [n, r] of Object.entries(all)) if (r.right > r.left && Math.min(b.right, r.right) - Math.max(b.left, r.left) > 1 && Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 1) bad.push(`lies on ${n} (${[b.left, b.right, b.top, b.bottom, r.left, r.right, r.top, r.bottom].map(Math.round)})`);
+      if (b.height > innerHeight * 0.52) bad.push(`is ${Math.round(b.height)} of ${innerHeight} high`);
+      return bad;
+    }, id));
+    if (['drop', 'crackle'].includes(id)) await shot(`hint-${id}`);
+  }
+  await page.evaluate(() => { K.app.tipUntil = 0; $('tip').classList.remove('show'); });
   // The fox is in sight at both ends of the first room, and not under the controls.
   if (width > height) {
     for (const end of ['start', 'end']) {

@@ -47,6 +47,12 @@ and what else could break it? Then write that down as a test.
 - "It is slow on this machine" was no check at all until then. Time `painter.frame` with a tiny read-back after it, room
   by room, on the weakest computer there is. Ours lost most of its time to big canvases that were redrawn for nothing.
 - "Too easy" and "too much money" became numbers in the tables of `tune.mjs` and `purse.mjs`.
+- "People who do not read English should be able to play it" became a way to look: with `#nowords` in the address the
+  page hides its words, and whatever then makes no sense needs a picture. `words.mjs` checks that every lesson, card,
+  gift and thing in the shop has a loop that shows it.
+- "I would rather see it in the world than on a meter" meant health in the fox's eyes and walk, charge in the light of
+  its tail, and rings on the walls that fill with bulbs. Photograph each state from full to empty, side by side. If two
+  of them cannot be told apart at the size they are played at, the state is not shown.
 
 ## What to watch for
 

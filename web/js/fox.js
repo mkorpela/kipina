@@ -90,7 +90,7 @@ K.Chain = class {
 
   // The tail is one straight drawing, cut into thin slices that follow the chain. Its belly stays
   // underneath. `spark` from 0 to 1 is how brightly the tip burns. Answers where the tip is.
-  K.drawTail = (g, image, chain, x, y, face, blend, spark) => {
+  K.drawTail = (g, image, chain, x, y, face, blend, spark, color = '255,205,80') => {
     const N = 28;
     const pts = smooth(chain.points(x, y, blend), N);
     const cut = image.width / N;
@@ -110,8 +110,8 @@ K.Chain = class {
     }
     const tip = pts[N - 3];
     const warm = g.createRadialGradient(...tip, 0, ...tip, 4.6);
-    warm.addColorStop(0, `rgba(255,205,80,${0.75 * spark})`);
-    warm.addColorStop(1, 'rgba(255,190,60,0)');
+    warm.addColorStop(0, `rgba(${color},${0.3 + 0.5 * spark})`);
+    warm.addColorStop(1, `rgba(${color},0)`);
     g.fillStyle = warm;
     g.fillRect(tip[0] - 5, tip[1] - 5, 10, 10);
     return tip;
@@ -156,29 +156,41 @@ K.portrait = (g, images, name, x, y, scale, turn = 0) => {
 // be easier, but some computers send a canvas of that size to the graphics chip anew for every single use.
 K.Tint = class {
   constructor(sheet, color) { this.sheet = sheet; this.color = color; this.cuts = new Map(); }
+  where(name) { return K.ATLAS[name]; }
   cut(name) {
     let c = this.cuts.get(name);
     if (!c) {
-      const [x, y, w, h] = K.ATLAS[name];
+      const [x, y, w, h] = this.where(name);
       c = document.createElement('canvas');
       c.width = w;
       c.height = h;
       const g = c.getContext('2d');
       g.drawImage(this.sheet, x, y, w, h, 0, 0, w, h);
-      this.paint(g, w, h);
+      g.globalCompositeOperation = 'source-in';
+      g.fillStyle = this.color;
+      g.fillRect(0, 0, w, h);
       this.cuts.set(name, c);
     }
     return c;
   }
-  paint(g, w, h) {
-    g.globalCompositeOperation = 'source-in';
-    g.fillStyle = this.color;
-    g.fillRect(0, 0, w, h);
-  }
+};
+
+// Only what shines in a drawing, from art/glow.webp: in its own colours, or in one.
+K.Shine = class extends K.Tint {
+  constructor(sheet, spots, color) { super(sheet, color); this.spots = spots; }
+  where(name) { return this.spots[name]; }
 };
 
 K.sprite = (g, image, name, x, y, scale, face, ax, ay, o = {}) => {
   let [sx, sy, w, h, ox, oy] = K.ATLAS[name];
+  if (image instanceof K.Shine) {
+    const p = image.where(name);
+    if (!p) return;
+    [sx, sy, w, h] = p;
+    ox += p[4];
+    oy += p[5];
+    if (!image.color) image = image.sheet;
+  }
   if (image instanceof K.Tint) { image = image.cut(name); sx = sy = 0; }
   g.save();
   g.translate(x, y);

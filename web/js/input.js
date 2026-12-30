@@ -153,7 +153,8 @@ K.Input = class {
       if (on(8)) w |= 2;
       // In menus, yes is the bottom button, except on Nintendo pads, where it is the right one.
       const right = K.Input.brandOf(p.id) === 'nintendo';
-      if (on(right ? 1 : 0)) w |= 4;
+      // The spark button, which opened the shop or the hatch, also says yes to what is in there.
+      if (on(right ? 1 : 0) || on(3)) w |= 4;
       if (on(right ? 0 : 1)) w |= 8;
       if (b || w) { this.use('pad', p); this.lastPad = p.index; }
       bits |= b;
@@ -243,7 +244,7 @@ K.Input = class {
   };
   K.MENU_KEYS = {
     ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-    Enter: 'yes', Space: 'yes', KeyZ: 'yes', KeyX: 'yes', KeyJ: 'yes', KeyK: 'yes', Escape: 'no', Backspace: 'no', KeyP: 'pause', KeyM: 'map', Tab: 'map',
+    Enter: 'yes', Space: 'yes', KeyZ: 'yes', KeyX: 'yes', KeyJ: 'yes', KeyK: 'yes', KeyE: 'yes', KeyF: 'yes', Escape: 'no', Backspace: 'no', KeyP: 'pause', KeyM: 'map', Tab: 'map',
   };
   K.NAMES = {
     keys: { pause: 'Esc', ok: 'Enter' }, // the rest comes from K.setKeys

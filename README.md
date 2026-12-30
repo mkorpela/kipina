@@ -33,17 +33,29 @@ other sites read when somebody shares the link.
 | Swipe (aim with up and down) | X or J | X | □ | Y | Swipe |
 | Swim and float | All four directions, jump for a stroke | Stick, A | Stick, ✕ | Stick, B | Left pad, Jump |
 | Dash, once found | C or Shift | B or RT | ○ or R2 | A or ZR | Dash |
-| Spark: light, start, water, talk, choose | E or F | Y or LT | △ or L2 | X or ZL | Spark |
+| Spark: light, start, water, talk, choose (hold for a flash, once found) | E or F | Y or LT | △ or L2 | X or ZL | Spark |
 | Map | M | View | Create | Minus | Map |
 | Pause | Esc | Menu | Options | Plus | Pause |
 
 Every key can be changed under Controls. The first room teaches the basics by having you do them.
-Running charges the fox's tail with static, and a spark from it lights lamps. Lit lamps mend you, but not
-without end, and each sends a little current back to the ship: nine of them set the old tube post going. The machines have orders to put out every light, and yours is the only one that walks. A moth can cover
-it, but only while you stand still.
+How the fox is doing can be seen on the fox: the eyes and the way it walks tell its health, and the light of
+its tail how much static is in it. That tail is often the only light in the room.
+
+Running charges it, and a spark from it lights lamps. A lit lamp grows a drop of light every ten seconds, and
+each drop mends one bulb of health. Every lamp also puts one bulb on in the rings on the walls: nine of them set
+the old tube post going, and there is more to come after that. After three lamps, the same button held down lets
+all the static go at once, in a flash that blinds the machines near by and leaves you in the dark. The machines
+have orders to put out every light, and yours is the only one that walks. A moth can cover it, but only while you
+stand still.
+
+Nothing but the story has to be read. A see-through fox shows each move where it is first needed, and the shop,
+the rules of odd places and the map of the tube post are pictures that move. Add `#nowords` to the address to see
+the game without its words.
+
 Charging stations save the game. **Brave** is the intended difficulty; **Gentle** gives more health and
 slower dangers, and is a good start on a touch screen. You can switch between them in the middle of a
-game under Options, which also has music, effects, screen shake, vibration and a clock for the hurried.
+game under Options, which also has music, effects, how dark the ship is, screen shake, vibration and a clock
+for the hurried.
 
 On a **Steam Deck**, Steam shows the browser a keyboard and a mouse unless told otherwise. The game can be
 played that way, and names the right buttons (R2 swipes, L2 sparks, L1 dashes). To get the gamepad itself,
@@ -92,7 +104,8 @@ better in fights the search never used. This happens while the game is built, so
 One more of them asks whether the right things are hard: it only hammers the attack button, and must not get far.
 Another check fights the guardians with and without the best stickers. That is `tune.mjs sense`.
 
-`tools/play/purse.mjs` does the same sort of sum for the shop: what there is to earn, and how long each price takes.
+`tools/play/purse.mjs` does the same sort of sum for the shop: what there is to earn, how long each price takes, and
+what somebody would get who only breaks the same machines over and over. They pay half the second time and then nothing.
 
 The made-up people know the rules by heart and only stand in for real ones. They show that one machine is harder
 than another, not that a fight is fun. The first person to finish the game showed how far off they can be: the

@@ -1,0 +1,63 @@
+{
+ "style": "",
+ "jobs": [
+  {
+   "name": "hero-weary",
+   "aspect": "3:2",
+   "size": "2K",
+   "plain": true,
+   "refs": [
+    "hero-rest",
+    "hero-run"
+   ],
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate drawings, arranged in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, nothing cut off, all at exactly the same scale. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. All six drawings show the same character as in the reference images: the small white fox robot with the black visor, with NO tail at all, just a small round dark socket on the lower back, and NO scarf, a bare dark neck joint. The same size of head, body and limbs as in the references. Strict side view facing RIGHT. It is almost out of power and it shows: every pose is heavy, the ears droop down to the sides like a tired dog's, the big head hangs, the shoulders sag. The visor is dark and has NO eyes in any of the drawings, plain empty black glass. The six poses: 1 standing exhausted, knees a little bent, head hanging forward, both arms dangling; 2 the same exhausted stance but bent over, one hand resting on its knee, the other arm dangling; 3 limping to the right, weight on the front leg, the other foot dragging behind, one hand holding its own elbow; 4 limping to the right, weight on the back leg, the front foot just lifted off the ground, body leaning; 5 sinking down onto both knees, arms limp, head falling forward onto its chest; 6 waking up on the ground: it has pushed its upper body up on both straight arms, legs still lying behind it, head lifted, ears standing up straight again.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark."
+  },
+  {
+   "name": "props-19",
+   "aspect": "21:9",
+   "size": "2K",
+   "plain": true,
+   "refs": [
+    "props-3",
+    "props-14"
+   ],
+   "prompt": "Sheet of exactly 3 separate game props in one row of 3 columns, one per cell, evenly spaced, generous margin, nothing overlapping, all at a similar size. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. 1 a plump little worn brown leather purse with a round brass clasp, slightly open, a few brass hexagonal nuts poking out of the top; 2 one fat drop of liquid golden light, shaped like a tear with its point at the top, bright yellow-white in the middle and deep orange towards its thick black outline, with one curved highlight; 3 a bent rusty-orange and teal metal plate torn off a machine, with two round rivets along its top edge and a jagged lower edge. These are shown very small on a screen, so: big simple shapes, thick outlines, few details, strong contrast.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark."
+  },
+  {
+   "name": "get-flash",
+   "aspect": "16:9",
+   "size": "2K",
+   "plain": true,
+   "refs": [
+    "fox-ref",
+    "foe-roller",
+    "foe-wisp"
+   ],
+   "prompt": "The small white fox robot of the FIRST reference image, with its short orange scarf and black visor, stands in a pitch dark ship corridor and has just let go of all the light in its big fox tail at once: the raised tail bursts in a blinding white and pale blue star of light with long sharp rays. The fox grins with one eye pinched shut. Around it at the edges two small machines like those of the SECOND and THIRD reference images reel back dazzled with little stars around them, their long black shadows thrown away from the light. Strong contrast between the white burst and the deep dark blue corridor. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark."
+  },
+  {
+   "name": "choose-brave",
+   "aspect": "4:3",
+   "size": "2K",
+   "plain": true,
+   "refs": [
+    "fox-ref",
+    "bg-crash",
+    "foe-crawler-2"
+   ],
+   "prompt": "The small white fox robot of the FIRST reference image, with short orange scarf and big orange fox tail, stands small in the middle of a very dark ship corridor like the one in the SECOND reference image, seen from a little way off. Only the tip of its tail gives a small circle of light. From the darkness all around, many pairs of glowing red machine eyes of different sizes stare at it, their bodies only just visible as black shapes. The fox has its claws out and grins bravely. Deep dark blue and black, small warm light, red eyes. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark."
+  },
+  {
+   "name": "choose-gentle",
+   "aspect": "4:3",
+   "size": "2K",
+   "plain": true,
+   "refs": [
+    "fox-ref",
+    "bg-crash",
+    "foe-roller"
+   ],
+   "prompt": "The small white fox robot of the FIRST reference image, with short orange scarf and big orange fox tail, walks cheerfully and relaxed through a ship corridor like the one in the SECOND reference image, seen from a little way off, exactly the same corridor but warm and bright: a row of old brass lamps glows golden along the wall. On the floor one single small round machine like those in the THIRD reference image sleeps curled up with its eye closed, and the fox tiptoes past it with a finger on its mouth. Warm golden and teal colours, friendly and calm. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark."
+  }
+ ]
+}

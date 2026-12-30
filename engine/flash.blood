@@ -1,0 +1,95 @@
+/// All of the static in the tail at once. Whoever holds the spark button with nothing in reach lets go of
+/// a flash: machines close by see nothing for a while, moths take off, and the tail is empty afterwards.
+/// The ship teaches it to whoever has lit a few lamps.
+namespace kipina
+
+/// So many lamps have to be lit before Kipinä finds out about it.
+pub const FLASH_LAMPS: u32 = 3
+/// What it is called among the gifts, where the abilities go by their bits.
+pub const FLASH_GIFT: u32 = 32
+/// How long the button is held, and how far the light reaches.
+const GATHER_FRAMES: u8 = 20
+const FLASH_FAR: f32 = 130.0
+/// Frames that a machine is dazed: so many, and so many more for every bit of static.
+const DAZE: u8 = 44
+const DAZE_MORE: u8 = 12
+/// How long the Warden keeps a hand over its eyes after a flash. A lamp still gets through.
+const SHADE_FRAMES: u32 = 600
+/// The lamp-eye of the sorting hall sees a flash that is this close.
+const EYE_FAR: f32 = 44.0
+
+/// The button has been pressed, and there is nothing in reach for a spark.
+pub fn Game.start_flash(mut g: Game, cost: u8) {
+    if !g.flash { return }
+    if g.charge < cost { g.say(FIZZLED, 1) } else { g.gather = 1 }
+}
+
+/// It gathers for as long as the button is down.
+pub fn Game.hold_spark(mut g: Game, input: u32) {
+    if g.shade > 0 { g.shade -= 1 }
+    if g.gather == 0 { return }
+    if input & SPARK == 0 {
+        g.gather = 0
+        return
+    }
+    g.gather += 1
+    if g.gather > GATHER_FRAMES { g.let_flash() }
+}
+
+priv fn Game.let_flash(mut g: Game) {
+    let fuel = g.charge
+    g.gather = 0
+    g.charge = 0
+    g.rub = 0.0
+    g.shake_moths()
+    let (x, y) = g.middle()
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.hp == 0 || i == g.mount || f.state == CALM || room_at(f.home_x, f.home_y) != g.room { continue }
+        let (wide, high) = f.size()
+        let (fx, fy) = (f.x + wide * 0.5, f.y + high * 0.5)
+        if (fx - x) * (fx - x) + (fy - y) * (fy - y) > FLASH_FAR * FLASH_FAR || !g.world.clear_line(x, y, fx, fy) { continue }
+        match f.kind {
+            MOTH => if !(f.night && g.world.friends) && f.state != RECOVER { f.scatter(x) }
+            // It looks into a furnace all day.
+            STOKER | CURFEW => {}
+            WARDEN => if g.fighting && g.shade == 0 {
+                g.shade = SHADE_FRAMES
+                f.enter(STUNNED)
+                g.events.push(Event { what: DAZZLED, x: fx, y: f.y, value: 1 })
+            }
+            // Once it falls, it falls.
+            STAMPER => if f.state == WANDER || f.state == WIND_UP { f.blind(DAZE + DAZE_MORE * fuel) }
+            _ => f.blind(DAZE + DAZE_MORE * fuel),
+        }
+        g.foes[i] = f
+    }
+    if !g.world.lit && g.world.touches(x - EYE_FAR, y - EYE_FAR, EYE_FAR * 2.0, EYE_FAR * 2.0, EYE) {
+        g.world.lit = true
+        g.say(CLICKED, 2)
+    }
+    g.say(FLASHED, fuel.to_u32())
+    if g.room == CURFEW_ROOM { g.give_away() }
+}
+
+/// It sees nothing but spots, and forgets what it was about to do.
+priv fn Foe.blind(mut f: Foe, frames: u8) {
+    f.enter(WANDER)
+    f.daze = frames
+    f.rest = 30
+    f.left = 0
+    f.feint = 0
+    f.vx = 0.0
+    f.vy = 0.0
+}
+
+/// One frame of seeing spots. Whatever flies comes down to where claws can reach it.
+pub fn Foe.reel(mut f: Foe, w: World) {
+    f.daze -= 1
+    let (wide, high) = f.size()
+    match f.kind {
+        WISP => if !w.blocked(f.x, f.y + 0.6, wide, high, false) && !w.wet(f.x + wide * 0.5, f.y + high + 1.0) { f.y += 0.6 }
+        EEL | STAMPER => {}
+        _ => { let _ = f.fall(w) }
+    }
+}

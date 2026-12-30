@@ -87,19 +87,7 @@
 
     stepThings(s) {
       for (const d of this.doors) d.shut += ((this.isShut(d, s) ? 1 : 0) - d.shut) * 0.22;
-      // A lamp that has mended enough for now burns low until the next rest.
-      this.lampLight = this.lampLight.map((v, i) => v + ((s.lamps & (1 << i) ? (s.spent & (1 << i) ? 0.42 : 1) : 0) - v) * 0.12);
-      // Lamplight drifts over to Kipinä while it mends.
-      if (s.mending && s.mending % 4 === 0) {
-        const to = [s.x + 5, s.y + 6];
-        let best = null;
-        this.engine.lamps.forEach((m, i) => {
-          const at = this.lampAt(m);
-          const far = Math.hypot(at[0] - to[0], at[1] - to[1]);
-          if (s.lamps & (1 << i) && !(s.spent & (1 << i)) && (!best || far < best.far)) best = { at, far };
-        });
-        if (best) this.fx.add(1, () => ({ kind: 'dot', x: best.at[0], y: best.at[1], vx: (to[0] - best.at[0]) / 26, vy: (to[1] - best.at[1]) / 26, drag: 1, size: 2, life: 26, color: '#ffe08a' }));
-      }
+      this.lampLight = this.lampLight.map((v, i) => v + ((s.lamps & (1 << i) ? 1 : 0) - v) * 0.12);
       for (const f of this.flaps) {
         const push = s.foes.find((o) => o.hp > 0 && o.x < f.x + f.w && o.x + 17 > f.x && near(o.y, f.y + f.h - 16, 20));
         f.swing = (f.swing || 0) * 0.93 + (push ? push.face * 0.12 : 0);
@@ -324,7 +312,8 @@
         if (lit) this.glow(x, y - 22, 58, 'rgba(255,190,100,.36)');
         const k = 0.148;
         const name = lit ? 'station1' : 'station0';
-        const shake = lit && s.resting && this.idle < 50 ? Math.sin(this.time * 1.9) * 0.4 : 0;
+        const jolt = this.joltOf(i, s);
+        const shake = jolt || (lit && s.resting && this.idle < 50 ? Math.sin(this.time * 1.9) * 0.4 : 0);
         const open = this.stops?.[i] || 0;
         // The same point of the boiler, whichever picture it is.
         if (open < 0.3) K.sprite(this.g, this.art.images.sprites, name, x + (open ? Math.sin(this.time * 2.1) * 0.8 : shake), y, k, 1, lit ? 154 : 172, 313);
@@ -332,7 +321,7 @@
         else this.drawStop(p, i, s, x, y);
         if (lit && this.time % 50 < 2) this.fx.puff(x - 14 + (this.time % 100 < 50 ? 28 : 0), y - 34, 2, 3, '#f1ece0');
         // Plugged in: the cable runs to Kipinä.
-        if (lit && s.resting && s.grounded && near(s.x + 5, x, 16) && Math.abs(s.vx) < 0.3 && !s.dead) {
+        if (lit && s.resting && s.grounded && near(s.x + 5, x, 16) && Math.abs(s.vx) < 0.3 && !s.dead && (!s.waking || K.woken(s) > 0.2)) {
           const g = this.g;
           const path = new Path2D();
           path.moveTo(x + 11, y - 18);
@@ -703,7 +692,7 @@
 
     // The button to press, over whatever a spark would work on.
     drawPrompt(s) {
-      if (!s.near || s.dead || this.hidePrompt || this.trip) return;
+      if (!s.near || s.dead || this.hidePrompt || this.trip || this.thought) return;
       const g = this.g;
       const k = Math.sqrt(this.small);
       const what = String.fromCharCode(s.near);
@@ -723,8 +712,8 @@
       const cost = s.abilities & 128 ? 2 : 3;
       const able = what !== 'l' || s.charge >= cost;
       const does = K.DOES[what];
-      const says = what === 'W' && !s.done ? 'Deliver the letter' : typeof does === 'function' ? does(s) : does;
-      if (says) this.text(says, x, y - size * 1.7, size * 1.05);
+      const symbol = what === 'W' && !s.done ? 'envelope' : typeof does === 'function' ? does(s) : does;
+      if (symbol) this.drawSymbol(symbol, x, y - size * 2.05, size * 0.95);
       g.strokeStyle = K.INK;
       if (!taught) {
         g.beginPath();
@@ -750,75 +739,6 @@
         g.lineWidth = 1.2;
         g.stroke();
       }
-    },
-
-    // A sign that shows a move, with its key, pointing at the place where it is needed.
-    drawLesson() {
-      const m = this.lesson;
-      if (!m) return;
-      const g = this.g;
-      const size = 11 * Math.sqrt(this.small) * (this.small > 1.4 ? 1.12 : 1);
-      const pop = Math.min(1, (m.age + 1) / 7);
-      g.save();
-      g.font = `${size}px Bangers, Impact, sans-serif`;
-      g.textBaseline = 'middle';
-      g.textAlign = 'left';
-      g.lineJoin = 'round';
-      const parts = m.text.split(/(\{\w+\})/).filter(Boolean).map((t) => {
-        const key = /^\{(\w+)\}$/.exec(t);
-        const text = key ? this.keyName(key[1]) : t.trim();
-        const wide = g.measureText(text).width;
-        return { key: !!key, text, wide: key ? Math.max(wide + size * 0.8, size * 1.45) : wide };
-      });
-      const gap = size * 0.4;
-      const wide = parts.reduce((n, p) => n + p.wide + gap, -gap) / 2 + size * 0.7;
-      const high = size * 1.05;
-      const cx = Math.min(Math.max(m.x, this.cam.x + wide + 5), this.cam.x + K.VIEW_W - wide - 5);
-      const cy = (m.under ? m.y + high + 11 : Math.max(m.y - high - 9, this.cam.y + high + 30)) + Math.sin(this.time * 0.09) * 1.6;
-      m.box = [cx - wide - this.cam.x, cy - high - this.cam.y, wide * 2, high * 2];
-      g.translate(cx, cy);
-      g.scale(pop, pop);
-      const tip = Math.min(Math.max(m.x - cx, -wide + 9), wide - 9);
-      g.beginPath();
-      g.roundRect(-wide, -high, wide * 2, high * 2, 4);
-      // The same way round as the box, see drawBubble.
-      if (m.under) {
-        g.moveTo(tip - 6, 1 - high);
-        g.lineTo(tip, -high - 9);
-        g.lineTo(tip + 6, 1 - high);
-      } else {
-        g.moveTo(tip + 6, high - 1);
-        g.lineTo(tip, high + 9);
-        g.lineTo(tip - 6, high - 1);
-      }
-      g.strokeStyle = K.INK;
-      g.lineWidth = 3;
-      g.stroke();
-      g.fillStyle = '#ffd23f';
-      g.fill();
-      let x = -wide + size * 0.7;
-      for (const p of parts) {
-        if (p.key) {
-          const press = this.time % 60 < 12 ? size * 0.12 : 0;
-          g.beginPath();
-          g.roundRect(x, -size * 0.72 + size * 0.14, p.wide, size * 1.44, 3.5);
-          g.fillStyle = K.INK;
-          g.fill();
-          g.beginPath();
-          g.roundRect(x, -size * 0.76 + press, p.wide, size * 1.4, 3.5);
-          g.fillStyle = '#ffffff';
-          g.fill();
-          g.lineWidth = 1.5;
-          g.stroke();
-          g.fillStyle = K.INK;
-          g.fillText(p.text, x + (p.wide - g.measureText(p.text).width) / 2, press);
-        } else {
-          g.fillStyle = K.INK;
-          g.fillText(p.text, x, size * 0.05);
-        }
-        x += p.wide + gap;
-      }
-      g.restore();
     },
 
     // The Stoker's fire, in the box where it burns. As Foe.breath in engine/foes.blood.

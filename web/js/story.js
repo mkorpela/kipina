@@ -39,42 +39,43 @@ K.INTRO = [
 
 // {jump}, {strike}, {dash}, {spark} become the player's own keys or buttons.
 K.GIFTS = {
-  1: { art: 'get-claws', sound: 'KLANK!', name: 'Magnet Claws', text: 'Lean into a metal wall to slide down it slowly. Press {jump} to kick away, then come back higher up. Smooth, shiny walls are too slippery.' },
-  2: { art: 'get-dash', sound: 'VWOOOSH!', name: 'Static Dash', text: 'Press {dash} to shoot straight ahead, on the ground or in the air. Nothing can touch you while you dash, and curtains of static let you through.' },
-  3: { art: 'get-flare', sound: 'FWOOMPH!', name: 'Flare Jump', text: 'Press {jump} again in mid-air for a second jump. It comes back when you touch the ground, hold a wall or bounce off something.' },
-  4: { art: 'get-express', sound: 'SHRIIP!', name: 'Express Stamp', text: 'Goes a long way. Your swipes reach further from now on.' },
-  5: { art: 'get-fragile', sound: 'MMMM.', name: 'Fragile Stamp', text: 'Handle with care. Lamplight mends you twice as fast.' },
-  6: { art: 'get-airmail', sound: 'FWIP!', name: 'Airmail Stamp', text: 'Never on the ground for long. You can dash again almost at once.' },
-  i: { art: 'get-nose', sound: 'SNIFF!', name: 'Brass Nose', text: 'Every letter knows where it wants to go, and now you can smell it too. From now on the map shows a red ring around the next place.' },
+  1: { art: 'get-claws', demo: 'kick', sound: 'KLANK!', name: 'Magnet Claws', text: 'Lean into a metal wall to slide down it slowly. Press {jump} to kick away, then come back higher up. Smooth, shiny walls are too slippery.' },
+  2: { art: 'get-dash', demo: 'dash', sound: 'VWOOOSH!', name: 'Static Dash', text: 'Press {dash} to shoot straight ahead, on the ground or in the air. Nothing can touch you while you dash, and curtains of static let you through.' },
+  3: { art: 'get-flare', demo: 'flare', sound: 'FWOOMPH!', name: 'Flare Jump', text: 'Press {jump} again in mid-air for a second jump. It comes back when you touch the ground, hold a wall or bounce off something.' },
+  4: { art: 'get-express', demo: 'express', sound: 'SHRIIP!', name: 'Express Stamp', text: 'Goes a long way. Your swipes reach further from now on.' },
+  5: { art: 'get-fragile', demo: 'fragile', sound: 'MMMM.', name: 'Fragile Stamp', text: 'Handle with care. Drops of light grow twice as fast at every lamp.' },
+  6: { art: 'get-airmail', demo: 'airmail', sound: 'FWIP!', name: 'Airmail Stamp', text: 'Never on the ground for long. You can dash again almost at once.' },
+  i: { art: 'get-nose', demo: 'nose', sound: 'SNIFF!', name: 'Brass Nose', text: 'Every letter knows where it wants to go, and now you can smell it too. From now on the map shows a red ring around the next place.' },
 };
 
 // What the three rooms against the clock give.
 K.PRIZES = {
-  diver: { art: 'get-diver', sound: 'GLUG!', name: "Diver's Bulb", text: 'The one light on the ship that nobody could find to put out. It has been behind the old float tank all along. One more bulb on your string.' },
-  card: { art: 'get-card', sound: 'DRRRING!', name: 'Time Card', text: 'Stamped for one whole night. When your last bulb would go out, it now works overtime and holds, once between two rests.' },
-  dust: { art: 'get-dust', sound: 'SHIMMER!', name: 'Silver Dust', text: 'Something enormous once leaned on this window to look in, and it was careful not to break it. The dust it left clings to your tail. Every machine you break now leaves some static there.' },
+  diver: { art: 'get-diver', demo: 'more', sound: 'GLUG!', name: "Diver's Bulb", text: 'The one light on the ship that nobody could find to put out. It has been behind the old float tank all along. One more bulb on your string.' },
+  card: { art: 'get-card', demo: 'card', sound: 'DRRRING!', name: 'Time Card', text: 'Stamped for one whole night. When your last bulb would go out, it now works overtime and holds, once between two rests.' },
+  dust: { art: 'get-dust', demo: 'dust', sound: 'SHIMMER!', name: 'Silver Dust', text: 'Something enormous once leaned on this window to look in, and it was careful not to break it. The dust it left clings to your tail. Every machine you break now leaves some static there.' },
 };
 
-// What somebody gives, by its bit. See Game.give in engine/friends.blood.
+// What somebody gives, by its bit. See Game.give in engine/friends.blood. The flash is number 32, from the ship itself.
 K.GAVE = {
-  21: { short: 'Melts very old ice.', art: 'get-ember', sound: 'FOOSH!', name: "Stoker's Ember", text: '"For cold feet," says the Stoker. It melts even what has been frozen for a hundred years. There is ice like that up in the Cryo Gallery.' },
-  22: { short: 'Your tail charges while you stand still.', art: 'get-nightlight', sound: 'CLICK!', name: "Tuuli's Night Light", text: '"I asked it to leave one on," says Tuuli. "This one. You can have it, I am not scared any more." From now on your tail charges while you stand still, too.' },
-  23: { short: 'Your dash hits what it goes through.', art: 'get-streak', sound: 'TWANG!', name: 'Blue Streak', text: '"You are late," says number seventeen, and is very pleased about it. "So am I. Here, this is how we did it in the old days." Your dash now hits everything it goes through.' },
+  32: { short: 'Empties your tail, and blinds machines for a moment.', art: 'get-flash', demo: 'flash', sound: 'FWASH!', name: 'Tail Flash', text: 'Three lamps, and something in the ship answers. Hold {spark} away from any lamp, and all of your static goes at once. It dazzles machines and scares moths. Then you stand in the dark, until you have run about.' },
+  21: { short: 'Melts very old ice.', art: 'get-ember', demo: 'ember', sound: 'FOOSH!', name: "Stoker's Ember", text: '"For cold feet," says the Stoker. It melts even what has been frozen for a hundred years. There is ice like that up in the Cryo Gallery.' },
+  22: { short: 'Your tail charges while you stand still.', art: 'get-nightlight', demo: 'nightlight', sound: 'CLICK!', name: "Tuuli's Night Light", text: '"I asked it to leave one on," says Tuuli. "This one. You can have it, I am not scared any more." From now on your tail charges while you stand still, too.' },
+  23: { short: 'Your dash hits what it goes through.', art: 'get-streak', demo: 'streak', sound: 'TWANG!', name: 'Blue Streak', text: '"You are late," says number seventeen, and is very pleased about it. "So am I. Here, this is how we did it in the old days." Your dash now hits everything it goes through.' },
   25: { head: 'Mainspring', note: 'A mainspring, still tight. Somebody who has stopped could use one.' },
   26: { head: 'Fine oil', note: 'A bottle of fine oil. One drop, and anything old moves again.' },
-  31: { short: 'One more bulb on your string.', art: 'get-confiscated', sound: 'CLICK!', name: 'The Reading Bulb', text: 'The tag says: "Taken from: Tuuli, cabin 9. Reason: reading after ten." Under that, in purple crayon: "I WAS ONLY LOOKING AT THE PICTURES." One more bulb on your string.' },
-  30: { short: 'Calls out the night shift, on every deck.', art: 'get-whistle', sound: 'TWEEEET!', name: "The Warden's Whistle", text: '"It calls the night shift," says the Warden. "All of it. They would love to play again. Only blow it if you mean it." You find it in the pause menu.' },
+  31: { short: 'One more bulb on your string.', art: 'get-confiscated', demo: 'more', sound: 'CLICK!', name: 'The Reading Bulb', text: 'The tag says: "Taken from: Tuuli, cabin 9. Reason: reading after ten." Under that, in purple crayon: "I WAS ONLY LOOKING AT THE PICTURES." One more bulb on your string.' },
+  30: { short: 'Calls out the night shift, on every deck.', art: 'get-whistle', demo: 'whistle', sound: 'TWEEEET!', name: "The Warden's Whistle", text: '"It calls the night shift," says the Warden. "All of it. They would love to play again. Only blow it if you mean it." You find it in the pause menu.' },
 };
 
 // The six parcel stickers from the hall of lost parcels, and a bag of nuts.
 K.STICKERS = [
-  { name: 'Three Ways', text: 'Three sparks instead of one.', color: '#4fd0c4' },
-  { name: 'Springy', text: 'Sparks bounce off walls.', color: '#ff8fbd' },
-  { name: 'Magnetic', text: 'Sparks turn toward machines.', color: '#b48cff' },
-  { name: 'Carbon Copy', text: 'Every swipe happens twice.', color: '#ffa04d' },
-  { name: 'Oversize', text: 'Huge sparks that hit twice as hard and go straight through.', color: '#ff6a55' },
-  { name: 'Return to Sender', text: 'Orbs you swipe fly back as sparks.', color: '#6fb4ff' },
-  { name: 'Bag of nuts', text: 'Ten brass nuts.', color: '#f0c860' },
+  { demo: 'sticker0', name: 'Three Ways', text: 'Three sparks instead of one.', color: '#4fd0c4' },
+  { demo: 'sticker1', name: 'Springy', text: 'Sparks bounce off walls.', color: '#ff8fbd' },
+  { demo: 'sticker2', name: 'Magnetic', text: 'Sparks turn toward machines.', color: '#b48cff' },
+  { demo: 'sticker3', name: 'Carbon Copy', text: 'Every swipe happens twice.', color: '#ffa04d' },
+  { demo: 'sticker4', name: 'Oversize', text: 'Huge sparks that hit twice as hard and go straight through.', color: '#ff6a55' },
+  { demo: 'sticker5', name: 'Return to Sender', text: 'Orbs you swipe fly back as sparks.', color: '#6fb4ff' },
+  { demo: 'nuts', name: 'Bag of nuts', text: 'A few brass nuts.', color: '#f0c860' },
 ];
 K.FIRST_STICKER = { art: 'get-sticker', sound: 'ZWIP!', text: 'From now on your swipes throw a spark. Every sticker adds its own trick to all the others.' };
 
@@ -121,7 +122,7 @@ K.DRAINED = 'All four are open, and the last of the water runs away. Without it 
 K.VALVED = 'The water sinks a little, and the old float tank sinks with it. Three more wheels, in any order you like.';
 K.RUMBLE = 'Far below, somebody very helpful has lit the big one.';
 
-K.FIRST_LAMP = 'Lamplight mends you. Far above, something heavy turns its head.';
+K.FIRST_LAMP = 'Drops of light grow at a lamp, and each one mends a bulb. Far above, something heavy turns its head.';
 
 // Tuuli, once she is out of bed, and Courier 17, once it is wound up.
 K.TUULI = {
@@ -204,7 +205,7 @@ K.MOTHS = {
   settled: 'There is a moth on your tail, and no light gets out from under it. The machines have lost you, but only for as long as you do not move.',
   ride: 'It does not mind at all. It carries you wherever you steer, and one jump brings you off again.',
 };
-K.TIP_EEL = 'It is charging up. Get out of the ring, or keep still until it has forgotten you. Whoever hits it now sets it off. Afterwards it is empty.';
+K.TIP_EEL = 'It is charging up. Get out of the ring, or keep still. Whoever hits it now sets it off. Afterwards it is empty.';
 // The warden of the sleeping corridor.
 K.CURFEW = {
   sees: ['LIGHTS OUT!', 'WHO IS STILL UP?', 'IT IS PAST TEN!', 'I CAN SEE THAT!'],
@@ -228,28 +229,28 @@ K.CALM = {
 K.ONE_STOP = 'The hatch is open, but no other station has unfolded yet. Rest at another one, and it joins the line.';
 K.TIP_FIELD = ['A curtain of static. It throws you back, but it does not hurt. Something would have to be quicker than it.', 'Dash, and the curtain has no time to push you back: {dash}.'];
 K.WHISTLED = ['The night shift is up, on every deck. They are so pleased to see you.', 'The night shift goes home. One of them waves.'];
-K.SPENT = 'This lamp has mended all it can for now. It burns bright again after your next rest.';
 K.COLD = 'Ice, a hundred years old, and something behind it glows. Your sparks do nothing to it. It would take real heat.';
 
-// What {spark} does to whatever is close by, where that needs saying.
+// What the button does to whatever is close by, as a symbol: see drawSymbol in signs.js.
 K.DOES = {
-  K: 'Talk', T: 'Wake up', U: 'Talk',
-  P: 'Climb in',
-  V: 'Open the drain',
-  L: (s) => (s.abilities & (1 << 23) ? 'Talk' : 'Wake it'),
-  e: (s) => (s.abilities & (1 << 21) ? 'Melt the ice' : 'Touch the ice'),
+  K: 'talk', T: 'wake', U: 'talk', W: 'talk',
+  P: 'tubesign',
+  V: 'drain',
+  N: 'nut',
+  L: (s) => (s.abilities & (1 << 23) ? 'talk' : 'wake'),
+  e: (s) => (s.abilities & (1 << 21) ? 'ember' : null),
 };
 
 // Before the first steps in a place where the world works differently: the game waits, and says how.
-// Each has a picture made of the game's own drawings: name, where, how big, how it is turned.
+// Each has a little loop that shows it: see demo.js.
 K.CARDS = {
-  13: { head: 'Outside', bg: 'outside', lines: ['There is hardly any weight out here. You fall slowly and jump three times as far.', 'So jump early, and steer on the way down.'], show: [['leap', 0.2, 0.62, 1], ['apex', 0.38, 0.3, 1], ['fall', 0.58, 0.45, 1]], arc: [[0.2, 0.7], [0.42, 0.02], [0.66, 0.62]] },
-  17: { head: 'The Bilge: deep water', bg: 'bilge', lines: ['The water stands nearly up to the ceiling. Four red wheels let it out, a part each, in any order.', 'Something shines in the shaft in the middle, behind an old float tank. A float goes wherever the water goes.', '{jump} is one strong stroke. A breath lasts for a while: watch the dial. Sparks go out in water.', 'Your tail glows while you swim, and an eel comes for it. When it curls up and crackles, get out of the ring, or keep still and dark.'], show: [['swim1', 0.3, 0.6, 1.1], ['eelCoil', 0.74, 0.72, 1.5]], water: 0.34 },
-  19: { head: 'The Long Window: no weight at all', bg: 'window', lines: ['Let go, and you drift on. Close to a wall you can hold on to it.', '{jump} at a wall pushes you off, hard.', 'Whatever was not tied down floats about in here. You can push it, or carry it: {spark}.'], show: [['tread', 0.22, 0.5, 1.1], ['tray', 0.44, 0.34, 0.8], ['cushion', 0.62, 0.66, 0.8], ['swim1', 0.82, 0.45, 1.1, -0.3]] },
-  18: { head: 'The Clocking-In Hall', bg: 'shift', lines: ['Whoever clocks in stays until the bell rings.', 'You do not have to beat anybody. You only have to be standing when it is over.', 'They come faster towards the end.'], show: [['idle1', 0.28, 0.6, 1.1], ['clock0', 0.5, 0.52, 1.5], ['ball1X', 0.76, 0.72, 1]] },
-  12: { head: 'The Chimney', bg: 'chimney', lines: ['The grates blow warm air. Stand in it, and it carries you up.', 'If it ever gets really hot down here: up, and do not look back.'], show: [['apex', 0.5, 0.42, 1.1], ['grate', 0.5, 0.9, 1]] },
-  20: { head: 'The Sleeping Corridor', bg: 'sleep', lines: ['Lights out after ten! A warden goes its rounds on the rail, up and down through all three floors, always at the same pace.', 'It only sees what is in front of its lamp, on the floor it is on. Then it comes, faster and faster, and stops the moment the light is out.', 'So stand still under a moth, let it roll by, and run on behind its back.'], show: [['curfewRuns', 0.24, 0.42, 1.7], ['idle1', 0.66, 0.66, 1.1], ['moth1', 0.86, 0.3, 0.8]] },
-  tube: { head: 'The tube post is running again!', bg: 'sorting', lines: ['A tail makes static, static makes sparks, and every lamp you light sends a little current back to the ship. Nine lamps are enough to blow air through the old pipes.', 'So every charging station you have used now unfolds into a stop. Rest there, climb into the hatch with {spark}, and choose where to come out.', 'The others unfold when you first rest at them.'], show: [['station1', 0.16, 0.6, 1.5], ['stop0', 0.4, 0.6, 1.6], ['stop1', 0.64, 0.52, 2], ['capsule', 0.86, 0.34, 0.8]] },
+  13: { head: 'Outside', bg: 'outside', demo: 'outside', lines: ['There is hardly any weight out here. You fall slowly and jump three times as far.', 'So jump early, and steer on the way down.'] },
+  17: { head: 'The Bilge: deep water', bg: 'bilge', demo: 'bilge', lines: ['The water stands nearly up to the ceiling. Four red wheels let it out, a part each, in any order.', 'Something shines in the shaft in the middle, behind an old float tank. A float goes wherever the water goes.', '{jump} is one strong stroke. A breath lasts for a while: watch the dial. Sparks go out in water.', 'Your tail glows while you swim, and an eel comes for it. When it curls up and crackles, get out of the ring, or keep still and dark.'] },
+  19: { head: 'The Long Window: no weight at all', bg: 'window', demo: 'window', lines: ['Let go, and you drift on. Close to a wall you can hold on to it.', '{jump} at a wall pushes you off, hard.', 'Whatever was not tied down floats about in here. You can push it, or carry it: {spark}.'] },
+  18: { head: 'The Clocking-In Hall', bg: 'shift', demo: 'shift', lines: ['Whoever clocks in stays until the bell rings.', 'You do not have to beat anybody. You only have to be standing when it is over.', 'They come faster towards the end.'] },
+  12: { head: 'The Chimney', bg: 'chimney', demo: 'chimney', lines: ['The grates blow warm air. Stand in it, and it carries you up.', 'If it ever gets really hot down here: up, and do not look back.'] },
+  20: { head: 'The Sleeping Corridor', bg: 'sleep', demo: 'corridor', lines: ['Lights out after ten! A warden goes its rounds on the rail, up and down through all three floors, always at the same pace.', 'It only sees what is in front of its lamp, on the floor it is on. Then it comes, faster and faster, and stops the moment the light is out.', 'So stand still under a moth, let it roll by, and run on behind its back.'] },
+  tube: { head: 'The tube post is running again!', bg: 'sorting', demo: 'post', lines: ['A tail makes static, static makes sparks, and every lamp you light sends a little current back to the ship. Nine lamps are enough to blow air through the old pipes.', 'So every charging station you have used now unfolds into a stop. Rest there, climb into the hatch with {spark}, and choose where to come out.', 'The others unfold when you first rest at them.'] },
 };
 
 // The creature book. A page fills in when its creature is met. `before` is what the ship believes until somebody finds out better.
@@ -265,9 +266,9 @@ K.BOOK = [
   { id: 'eel', kind: 11, art: 'eel1', name: 'Cable eel', text: 'It looked after the cables under water and gave a small shock to whatever chewed on them. Since the order it gives a big one to whatever glows. After that it has to lie down for a while.' },
   { id: 'curfew', kind: 12, art: 'curfew', name: 'The Curfew', text: 'It goes its rounds and drives at any light that is still on after ten. It has been after ten for a hundred years. When the light goes out it stops, because then everybody is asleep.' },
   { id: 'moth', kind: 4, art: 'moth1', name: 'Lamp moth', text: 'Nobody has ever seen one eat. They come wherever there is a light, and they never do anything there except look at it.', after: 'No. Only after the light.',
-    before: { text: 'They come out of the dark wherever there is a light, and sit down on it. Nobody on board knows what they want there.', after: 'It comes straight for your tail.' } },
+    before: { text: 'Where one of them sits down on a lamp, it goes dark. They come without a sound, and there are always more of them than last time.', after: 'It comes straight for your tail.' } },
   { id: 'bigmoth', kind: 4, night: true, art: 'moth2', name: 'Ship moth', text: 'As big as a boat and as light as a letter. The council thought it was hunting the ship. Nobody asked it.', after: 'It was never after you. It only wants to see the light.',
-    before: { text: 'As big as a boat, and it makes no sound. The council wrote that it was hunting the ship.', after: 'It comes straight for your light, and it does not brake.' } },
+    before: { text: 'As big as a boat. The council wrote that it had been hunting the ship for eleven days, and that it was getting closer. That page of the notes ends in the middle of a sentence.', after: 'It comes straight for your light, and it does not brake.' } },
   { id: 'night', night: true, art: 'crawl1X', name: 'The night shift', text: 'The same as by day, in red, so that everybody could get out of the way in time. They are the ones who never sat down. They hit twice as hard.' },
   { id: 'stoker', kind: 6, art: 'stoker', name: 'The Stoker', text: 'It has kept nine thousand people warm with one shovel. It never heard about the order. It thought you were a draught.' },
   { id: 'warden', kind: 3, art: 'guard', name: 'The Warden', text: 'It gave the order, and then it stood guard over it, until it no longer knew why. There is a dent in its thumb.' },
@@ -279,6 +280,8 @@ K.BRIGHTER = {
   2: 'Eighteen lamps. The ship looks almost awake, and it has found you one more bulb of health.',
   3: 'Every lamp on the ship is lit. The dark has nowhere left to sit, and your tail has caught the northern lights.',
 };
+// What is heard when the last bulb goes, by what did it: see BY_BLOW and the others in engine/game.blood.
+K.FELL = ['...FZZT', 'TSSSSS...', 'BLUB...', 'KRAK!', 'KA-RASH!', 'WHOOOOSH...'];
 K.DOORMAN = ['NO ENTRY!', 'WE ARE CLOSED!', 'NOT TODAY!', 'STAFF ONLY!', 'DONK!'];
 K.INK_STAMPS = ['LATE', 'FRAGILE', 'OOPS', 'VOID', 'APPROVED', 'RETURN'];
 
@@ -297,13 +300,13 @@ K.LOKERO = {
 };
 // In the order of SHELF in engine/game.blood, which knows the prices.
 K.SHELF = [
-  { icon: 'mapItem', name: 'Map of the ship', text: 'Shows every room, and what is still lying in it.', bit: 256 },
-  { icon: 'bell', name: 'Front door bell', text: 'Wakes anybody, however long they have slept.', bit: 1 << 24 },
-  { icon: 'oil', name: 'Quick oil', text: 'Run faster.', bit: 64 },
-  { icon: 'coil2', name: 'Copper coil', text: 'Lighting a lamp takes less static.', bit: 128 },
-  { icon: 'cell', name: 'Spare cell', text: 'One more bulb of health.', bit: 512 },
-  { icon: 'dyes', name: 'Scarf dyes', text: 'Four new colours. Press here again to change.', bit: 1 << 28 },
-  { icon: 'mothlamp', name: 'Moth lantern', text: 'Somebody small lives in it, and flies ahead to whatever you have missed.', bit: 1 << 27 },
+  { icon: 'mapItem', demo: 'chart', name: 'Map of the ship', text: 'Shows every room, and what is still lying in it.', bit: 256 },
+  { icon: 'bell', demo: 'ring', name: 'Front door bell', text: 'Wakes anybody, however long they have slept.', bit: 1 << 24 },
+  { icon: 'oil', demo: 'oil', name: 'Quick oil', text: 'Run faster.', bit: 64 },
+  { icon: 'coil2', demo: 'coil', name: 'Copper coil', text: 'Lighting a lamp takes less static.', bit: 128 },
+  { icon: 'cell', demo: 'more', name: 'Spare cell', text: 'One more bulb of health.', bit: 512 },
+  { icon: 'dyes', demo: 'dyes', name: 'Scarf dyes', text: 'Four new colours. Press here again to change.', bit: 1 << 28 },
+  { icon: 'mothlamp', demo: 'mothlamp', name: 'Moth lantern', text: 'Somebody small lives in it, and flies ahead to whatever you have missed.', bit: 1 << 27 },
 ];
 
 K.PLANTS = [
@@ -390,6 +393,8 @@ K.goal = (s) => {
   if (s.abilities & 1) return 'Metal walls can be climbed now. There is a duct in the ceiling next to where the claws lay, and the far end of the Coolant Works goes up a long way.';
   return 'Find whoever is still awake. The Greenhouse is overgrown, but something in there still hums.';
 };
+// The move that opens the way, as a little loop beside those words.
+K.goalDemo = (s) => (s.done || s.freed || s.warm ? null : s.abilities & 4 ? 'flare' : s.abilities & 2 ? 'dash' : s.abilities & 1 ? 'kick' : null);
 K.GOAL_LOG = 'The log is whole again. Take it to the Warden on the bridge. There is one letter left to write.';
 // The same as a place, in map tiles, for whoever has found the nose.
 K.goalAt = (s, engine) => {
@@ -408,10 +413,10 @@ K.LESSONS = {
   jump: '{jump} to jump',
   high: 'Hold {jump} to jump further',
   swipe: '{strike} to swipe',
-  run: 'Run about! It charges your tail',
+  run: 'Run about!',
   spark: '{spark} to light the lamp',
-  rest: 'Stand here to rest and save',
-  cling: 'Jump at a metal wall and lean on it',
+  rest: 'Rest and save',
+  cling: 'Jump at a metal wall',
   kick: '{jump} to kick off the wall',
   dash: '{dash} to dash',
   flare: '{jump}, then {jump} again in the air',
@@ -419,8 +424,9 @@ K.LESSONS = {
   push: '{jump} at a wall to push off',
   stroke: '{jump} for a strong stroke',
   plug: 'Push something over it',
-  tube: '{map} to travel by tube',
+  tube: '{spark} to travel',
   dazzle: '{spark} at a lamp. Quick!',
+  flash: 'Hold {spark}',
 };
 // On a touch screen the buttons already carry the names of the moves.
 K.LESSONS_TOUCH = { jump: 'Press {jump}', high: 'Hold {jump} for longer', swipe: 'Press {strike}', dash: 'Press {dash}', flare: 'Press {jump} twice' };
@@ -443,8 +449,11 @@ K.TIPS = [
 K.SLIPPED = 'Something in the ship slipped. You are back at your last save.';
 K.NO_START = 'The game could not start in this browser. It needs WebAssembly, which every browser from the last few years has.';
 K.NO_PICTURES = 'Some of the pictures did not arrive. Check the connection and load the page again.';
-K.TIP_MEND = 'Stand by a lit lamp to mend.';
+// What shows the same without words.
+K.TIP_PICTURES = { station: 'rest', drop: 'drop', bounce: 'bounce', mend: 'fragile', fizz: 'run', empty: 'nut', field2: 'dash', ride: 'moth1' };
+K.TIP_MEND = 'Drops of light grow at every lit lamp. Touch one to mend a bulb.';
 K.TIP_FIZZ = 'Not enough static yet. Run about to charge your tail.';
+K.TIP_EMPTY = 'This one has no nuts left in it. Every machine carries only so many.';
 
 // The searches that can be watched behind the scenes: the moves allowed, and the thing to reach.
 K.HUNTS = [
@@ -453,16 +462,16 @@ K.HUNTS = [
 ];
 K.BACKSTAGE = {
   played: 'A test player made of code. In one run it found everything on the ship, lit every lamp, beat both guardians and reached the ending, in less than thirteen minutes of play. It knows where things are and thinks as long as it likes between steps, so expect to need longer. In the two big fights it reacts slowly and cannot see what comes. One person has finished an earlier version, on a Steam Deck. Whether this one is fair, and fun, is for you to say.',
-  wrong: 'That person found it too easy, had three hundred nuts left and nothing to spend them on, and asked where the girl from the story was. The numbers had said that all was well. So now she can be met, water is there to swim in, and most fights are harder. Late one night the test player had landed the last blow on a guardian and the rules stopped dead. Blood named the exact line, and a test now guards it. Phones have only been tested in a simulated browser.',
+  wrong: 'That person found it too easy, had three hundred nuts left and nothing to spend them on, and asked where the girl from the story was. The numbers had said that all was well. So now she can be met, water is there to swim in, most fights are harder, and machines run out of nuts. Late one night the test player had landed the last blow on a guardian and the rules stopped dead. Blood named the exact line, and a test now guards it. Phones have only been tested in a simulated browser.',
   list: [
-    ['Rules', '5,400 lines of Blood and a map drawn in 810 lines of text. Together they are a 145 KB WebAssembly file.'],
-    ['Tests', '135. The largest search in them goes through 16 million situations.'],
+    ['Rules', '5,800 lines of Blood and a map drawn in 810 lines of text. Together they are a 153 KB WebAssembly file.'],
+    ['Tests', '146. The largest search in them goes through 16 million situations.'],
     ['Difficulty', 'Three made-up players fight every machine thousands of times, and a search called CMA-ES moves its numbers until the fights go as planned. One more only hammers the button, and must not get far.'],
-    ['Page', '7,700 lines of plain JavaScript, with no libraries.'],
-    ['Pictures', '160 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
+    ['Page', '9,600 lines of plain JavaScript, with no libraries.'],
+    ['Pictures', '163 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
     ['Music', '33 pieces ordered from lyria-4. 19 are in the game.'],
     ['Sound effects', 'No recordings. Each one is a few lines of code.'],
-    ['Price', 'About 65 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],
+    ['Price', 'About 67 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],
   ],
   full: 'This device has no room for a search that large.',
   start: 'Press a button to watch the rules of the game look for a way through the ship. This shows the whole map.',

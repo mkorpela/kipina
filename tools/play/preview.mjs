@@ -4,7 +4,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { open } from './browser.mjs';
 
-const MOMENTS = [['hall', 3618], ['echoes', 1372]]; // which run, and at which step
+const MOMENTS = [['lamps5', 1188], ['story', 2940]]; // which run, and at which step
 const { page, problems, close } = await open({ width: 1280, height: 720, scale: 2 });
 const runs = MOMENTS.map(([name, at]) => ({ at, ...JSON.parse(readFileSync(`out/runs/${name}.json`, 'utf8')) }));
 const picture = await page.evaluate((runs) => {
@@ -54,7 +54,7 @@ const picture = await page.evaluate((runs) => {
     g.stroke();
     g.clip();
     const s = shots[i];
-    const [fx, fy, w] = [[0.7, 0.6, 1000], [0.5, 0.54, 860]][i];
+    const [fx, fy, w] = [[0.62, 0.72, 1080], [0.52, 0.56, 920]][i];
     const h = (w * s.height) / s.width;
     g.drawImage(s, 920 - fx * w, [155, 490][i] - fy * h, w, h);
     g.restore();

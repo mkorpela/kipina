@@ -58,7 +58,7 @@ pub fn Game.sink_water(mut g: Game) {
     g.breath = g.lungs()
     g.safe_x = SHORE_COL.to_f32() * TILE + 3.0
     g.safe_y = (SHORE_ROW + 1).to_f32() * TILE - BODY_H
-    if g.hp == 0 { g.die() } else { g.spiked = 50 }
+    if g.hp == 0 { g.die(BY_WATER) } else { g.spiked = 50 }
 }
 
 /// Whoever is under the tank when it comes down is moved out from under it, and never ends up inside.
@@ -131,7 +131,10 @@ pub fn Game.run_shift(mut g: Game) {
         g.world.shut = false
         let first = g.abilities & OVERTIME == 0
         g.abilities |= OVERTIME
-        if !first { g.nuts += PARCEL_NUTS }
+        if !first {
+            g.earn_less(PARCEL_NUTS, g.overtimes - 1)
+        }
+        if g.overtimes < 6 { g.overtimes += 1 }
         g.say(CLOCKED_OUT, if first { 1 } else { 0 })
         return
     }

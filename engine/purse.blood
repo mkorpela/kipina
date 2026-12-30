@@ -1,0 +1,66 @@
+/// Brass nuts, which the ship's machines leave behind and Lokero takes as money. A machine that has been
+/// put back together has less in it every time, and after that nothing, so nobody gets rich by breaking
+/// the same one again and again. Looking everywhere is what pays.
+namespace kipina
+
+/// A purse that somebody has hidden, and what is in it.
+pub const PURSE: u8 = '$'
+const PURSE_NUTS: u32 = 15
+/// So many rounds in the hall of lost parcels leave nuts.
+const PAYING_ROUNDS: u32 = 6
+
+/// Whatever this machine had in it. It says how many nuts there were.
+pub fn Game.collect_nuts(mut g: Game, f: Foe) {
+    let worth = nuts_in(f)
+    if f.id > 0 {
+        // Two bits for every machine, and two more for its night shift: how often it has paid.
+        let slot = (f.id.to_u64() - 1) * 2 + if f.night { 1 } else { 0 }
+        let word = slot / 16
+        let shift = ((slot % 16) * 2).to_u32()
+        let times = (g.paid[word] >> shift) & 3
+        worth = if times == 0 { worth } else if times == 1 { (worth + 1) / 2 } else { 0 }
+        if times < 2 { g.paid[word] += 1u32 << shift }
+    } else if room_at(f.home_x, f.home_y) == LOST_ROOM {
+        if g.round >= PAYING_ROUNDS { worth = 0 }
+    } else if room_at(f.home_x, f.home_y) == SHIFT_ROOM && g.overtimes > 0 { worth = 0 }
+    let (wide, high) = f.size()
+    g.earn(f.x + wide * 0.5, f.y + high * 0.5, worth)
+}
+
+/// So many nuts from this place.
+pub fn Game.earn(mut g: Game, x: f32, y: f32, nuts: u32) {
+    g.nuts += nuts
+    g.events.push(Event { what: PAID, x, y, value: nuts })
+}
+
+/// Something that can be done over and over pays half as much each time.
+pub fn Game.earn_less(mut g: Game, nuts: u32, times: u8) {
+    let (x, y) = g.middle()
+    g.earn(x, y, if times > 4 { 0 } else { nuts >> times.to_u32() })
+}
+
+/// The brass nuts in a machine that has not been broken before. Those in the hall of lost parcels and on
+/// the night shift's shift have only one, and the ones in a carrier belong to it.
+pub fn nuts_in(f: Foe) -> u32 {
+    if f.kind == MITE || f.kind == MOTH || f.kind == STAMPER { return 0 }
+    let home = room_at(f.home_x, f.home_y)
+    if home == LOST_ROOM || home == SHIFT_ROOM { return 1 }
+    let more: u32 = if f.night { 2 } else { 0 }
+    more + match f.kind { WISP => 2, CRAWLER => 3, SENTRY => 4, CARRIER => 7, _ => 5 }
+}
+
+/// The hidden purses are counted apart from the finds, which are full.
+pub fn Game.find_purses(mut g: Game) {
+    let (x, y) = g.middle()
+    let nth: u32 = 0
+    for m in g.world.marks {
+        if m.what != PURSE { continue }
+        let bit = 1u32 << nth
+        nth += 1
+        let (mx, my) = m.middle()
+        if g.purses & bit != 0 || distance(x - mx) > 13.0 || distance(y - my) > 14.0 { continue }
+        g.purses |= bit
+        g.earn(mx, my, PURSE_NUTS)
+        g.events.push(Event { what: STASHED, x: mx, y: my, value: nth - 1 })
+    }
+}

@@ -38,6 +38,11 @@ K.Effects = class {
     this.add(n, (i) => ({ kind: 'puff', x: x + (Math.random() - 0.5) * wide, y, vx: (i % 2 ? 1 : -1) * (0.3 + Math.random() * 0.9), vy: -Math.random() * 0.5, drag: 0.9, size: 2 + Math.random() * 2.4, life: 15 + Math.random() * 10, color }));
   }
 
+  // Smoke goes up, slowly, and is dark.
+  smoke(x, y, n, color = '#7d7885') {
+    this.add(n, () => ({ kind: 'puff', x: x + (Math.random() - 0.5) * 3, y, vx: (Math.random() - 0.5) * 0.25, vy: -0.35 - Math.random() * 0.3, fall: -0.006, drag: 0.985, size: 1.6 + Math.random() * 1.6, life: 34 + Math.random() * 18, color }));
+  }
+
   ring(x, y, size, color, life = 16) { this.add(1, () => ({ kind: 'ring', x, y, vx: 0, vy: 0, size, life, color })); }
 
   word(text, x, y, size, color = '#ffd93b', burst = null) {

@@ -11,7 +11,9 @@ import { engine } from './pilot.mjs';
 
 const web = resolve(dirname(fileURLToPath(import.meta.url)), '../../web');
 const { K, e } = await engine();
-vm.runInContext(readFileSync(`${web}/js/atlas.js`, 'utf8'), vm.createContext({ K }));
+const shown = vm.createContext({ K });
+for (const f of ['atlas', 'demo']) vm.runInContext(readFileSync(`${web}/js/${f}.js`, 'utf8'), shown);
+const DEMOS = new Set(Object.keys(K.DEMOS));
 // With a paper that tells about the moths, since they stay away until then.
 e.load([3, 0, e.finds.reduce((n, f, i) => (f.what === 'E' ? n | (1 << i) : n), 0), 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], 7);
 e.tick(0);
@@ -33,7 +35,10 @@ for (const [path, v] of all) {
   if (last === 'bg') check(existsSync(`${web}/art/bg-${v}.webp`) || existsSync(`${web}/art/${v}.webp`), `${path}: there is no background "${v}"`);
   for (const [, word] of v.matchAll(/\{(\w+)\}/g)) check(['move', 'jump', 'strike', 'dash', 'spark', 'down', 'map', 'n', 't', 'w'].includes(word), `${path}: nothing fills in {${word}}`);
 }
-for (const [id, card] of Object.entries(K.CARDS)) for (const [name] of card.show) check(K.ATLAS[name], `card ${id}: there is no picture "${name}"`);
+// Whatever has to be understood is also shown by a little loop.
+for (const [path, v] of all) if (path.endsWith('.demo')) check(DEMOS.has(v), `${path}: there is no loop "${v}"`);
+for (const [what, list] of Object.entries({ card: K.CARDS, 'thing on the shelf': K.SHELF, sticker: K.STICKERS, gift: K.GIFTS })) for (const [id, it] of Object.entries(list)) check(it.demo, `${what} ${id} is only told in words`);
+for (const id of Object.keys(K.LESSONS)) check(DEMOS.has(id), `the lesson ${id} is only told in words`);
 
 // Who the story names, and what they are in the ship.
 const foe = (kind, night) => s.foes.some((f) => f.kind === kind && (night === undefined || !!f.night === night));

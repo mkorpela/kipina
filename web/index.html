@@ -48,15 +48,15 @@
   <div id="thumb"></div>
   <div id="stick"><div id="knob"></div></div>
   <div id="buttons">
-    <div class="b" id="b-spark" data-bit="128">Spark</div>
-    <div class="b" id="b-strike" data-bit="32">Swipe</div>
-    <div class="b" id="b-dash" data-bit="64" hidden>Dash</div>
-    <div class="b" id="b-jump" data-bit="16">Jump</div>
+    <div class="b" id="b-spark" data-bit="128" data-glyph="spark">Spark</div>
+    <div class="b" id="b-strike" data-bit="32" data-glyph="swipe">Swipe</div>
+    <div class="b" id="b-dash" data-bit="64" data-glyph="dash" hidden>Dash</div>
+    <div class="b" id="b-jump" data-bit="16" data-glyph="jump">Jump</div>
   </div>
 </div>
 <div id="corner">
-  <button id="t-map">Map</button>
-  <button id="t-pause">Pause</button>
+  <button id="t-map" data-glyph="map" aria-label="Map">Map</button>
+  <button id="t-pause" data-glyph="pause" aria-label="Pause">Pause</button>
 </div>
 
 <section class="screen" id="title" hidden>
@@ -64,14 +64,14 @@
     <h1>Kipinä</h1>
     <p>A small fox. A dark ship. A very late letter.</p>
     <nav>
-      <button id="go-on" class="big" hidden>Continue</button>
-      <button id="new" class="big first">New game</button>
-      <button id="title-how">Controls</button>
-      <button id="title-options">Options</button>
-      <button id="title-made">How it was made</button>
+      <button id="go-on" class="big" data-glyph="play" hidden>Continue</button>
+      <button id="new" class="big first" data-glyph="star">New game</button>
+      <button id="title-how" data-glyph="pad">Controls</button>
+      <button id="title-options" data-glyph="gear">Options</button>
+      <button id="title-made" data-glyph="tool">How it was made</button>
     </nav>
   </div>
-  <div id="title-corner"><button id="mute">Turn sound off</button><button id="full" hidden>Full screen</button></div>
+  <div id="title-corner"><button id="mute">Turn sound off</button><button id="full" data-glyph="full" hidden>Full screen</button></div>
 </section>
 
 <section class="screen paper" id="backstage" hidden>
@@ -90,7 +90,7 @@
     <h3 tabindex="-1">What went wrong</h3>
     <p id="made-wrong"></p>
     <label class="tick"><input id="o-xray" type="checkbox">Play with the X-ray on: see the boxes and numbers the rules see</label>
-    <button class="back">Back</button>
+    <button class="back" data-glyph="back">Back</button>
   </div>
 </section>
 
@@ -98,12 +98,12 @@
   <div class="sheet">
     <h2>How brave today?</h2>
     <div class="two">
-      <button id="brave" class="card first"><b>Brave</b><span>Four bulbs of health. The machines mean it.</span></button>
-      <button id="gentle" class="card"><b>Gentle</b><span>Seven bulbs of health and slower dangers, for exploring in peace.</span></button>
+      <button id="brave" class="card first"><img src="art/choose-brave.webp" alt="" width="900" height="675"><span class="string" data-bulbs="4"></span><b>Brave</b><span>The machines mean it.</span></button>
+      <button id="gentle" class="card"><img src="art/choose-gentle.webp" alt="" width="900" height="675"><span class="string" data-bulbs="7"></span><b>Gentle</b><span>Slower dangers, for exploring in peace.</span></button>
     </div>
     <p id="later">You can change this later under Options.</p>
-    <p id="replace">Starting again replaces your saved game.</p>
-    <button class="back">Back</button>
+    <p id="replace"><canvas id="replace-pic" width="240" height="134" aria-hidden="true"></canvas><span>Starting again replaces your saved game.</span></p>
+    <button class="back" data-glyph="back">Back</button>
   </div>
 </section>
 
@@ -112,7 +112,7 @@
     <div id="panel-pic"><img id="panel-art" alt=""><div id="boom"></div></div>
     <figcaption id="panel-text"></figcaption>
   </figure>
-  <div class="row"><button id="skip" hidden>Skip</button><button id="next" class="big first">Next</button></div>
+  <div class="row"><button id="skip" data-glyph="skip" hidden>Skip</button><button id="next" data-glyph="play" class="big first">Next</button></div>
 </section>
 
 <section class="screen" id="boss" hidden>
@@ -124,14 +124,14 @@
   <div class="sheet narrow">
     <h2>Paused</h2>
     <nav>
-      <button id="resume" class="big first">Keep going</button>
-      <button id="to-map">Map</button>
-      <button id="to-log">Log and stickers</button>
-      <button id="to-book">Creature book</button>
+      <button id="resume" class="big first" data-glyph="play">Keep going</button>
+      <button id="to-map" data-glyph="map">Map</button>
+      <button id="to-log" data-glyph="page">Log and stickers</button>
+      <button id="to-book" data-glyph="book">Creature book</button>
       <button id="blow" hidden>Blow the Warden's whistle</button>
-      <button id="to-how">Controls</button>
-      <button id="to-options">Options</button>
-      <button id="leave">Save and quit</button>
+      <button id="to-how" data-glyph="pad">Controls</button>
+      <button id="to-options" data-glyph="gear">Options</button>
+      <button id="leave" data-glyph="door">Save and quit</button>
     </nav>
   </div>
 </section>
@@ -139,12 +139,10 @@
 <section class="screen paper" id="map" hidden>
   <div class="sheet wide">
     <h2>The Revontuli</h2>
-    <canvas id="map-view" aria-label="Map of the rooms found so far"></canvas>
-    <p id="map-tubes" hidden>The tube post goes to</p>
-    <div id="tubes" hidden></div>
+    <canvas id="map-view" tabindex="-1" aria-label="Map of the rooms found so far" aria-live="polite"></canvas>
     <p id="map-goal" class="goal"></p>
     <p id="map-count"></p>
-    <button class="back first">Back</button>
+    <button class="back first" data-glyph="back">Back</button>
   </div>
 </section>
 
@@ -154,7 +152,7 @@
     <p id="log-none">Nothing yet. Rolled-up pages lie around the ship, often a little out of the way.</p>
     <div id="log-list"></div>
     <div id="log-own"></div>
-    <button class="back">Back</button>
+    <button class="back" data-glyph="back">Back</button>
   </div>
 </section>
 
@@ -162,7 +160,7 @@
   <div class="sheet wide">
     <h2>Creature book <span id="book-count"></span></h2>
     <div id="book-list"></div>
-    <button class="back first">Back</button>
+    <button class="back first" data-glyph="back">Back</button>
   </div>
 </section>
 
@@ -171,7 +169,7 @@
     <h2 id="card-head"></h2>
     <canvas id="card-art" width="1120" height="460" aria-hidden="true"></canvas>
     <ul id="card-lines"></ul>
-    <button id="card-ok" class="first">Got it</button>
+    <button id="card-ok" data-glyph="check" class="first">Got it</button>
   </div>
 </section>
 
@@ -182,7 +180,7 @@
       <h2>Lokero's post office</h2>
       <p id="shop-words" role="status"></p>
       <div id="shelf"></div>
-      <div class="till"><span>Your nuts: <b id="shop-nuts"></b></span><button id="shop-leave" class="first">Leave</button></div>
+      <div class="till"><span id="till-nuts"><b id="shop-nuts"></b></span><button id="shop-leave" data-glyph="door" class="first">Leave</button></div>
     </div>
   </div>
 </section>
@@ -191,25 +189,27 @@
   <div class="sheet narrow">
     <h2 id="how-head">Controls</h2>
     <dl id="how-list"></dl>
-    <p id="how-words">Hold up or down while swiping to aim. Running charges your tail, and a spark from it lights lamps. Lit lamps mend you. A keyboard, a controller and touch all work, and you can change between them at any time.</p>
+    <div id="how-demos"></div>
+    <p id="how-words">Hold up or down while swiping to aim. Running charges your tail, and a spark from it lights lamps. Drops of light grow at lit lamps, and each one mends a bulb. A keyboard, a controller and touch all work, and you can change between them at any time.</p>
     <p id="how-steam" hidden></p>
     <button id="pad-swap" hidden></button>
     <button id="keys-change">Change keys</button>
     <button id="keys-reset">Usual keys</button>
-    <button class="back first">Back</button>
+    <button class="back first" data-glyph="back">Back</button>
   </div>
 </section>
 
 <section class="screen paper" id="options" hidden>
   <div class="sheet narrow">
     <h2>Options</h2>
-    <label>Music<input id="o-music" type="range" min="0" max="100" step="5" class="first"></label>
-    <label>Effects<input id="o-effects" type="range" min="0" max="100" step="5"></label>
-    <label class="tick"><input id="o-shake" type="checkbox">Screen shake</label>
-    <label class="tick"><input id="o-rumble" type="checkbox">Vibration</label>
-    <label class="tick"><input id="o-clock" type="checkbox">Show the clock</label>
+    <label><span data-glyph="music">Music</span><input id="o-music" type="range" min="0" max="100" step="5" class="first"></label>
+    <label><span data-glyph="sound">Effects</span><input id="o-effects" type="range" min="0" max="100" step="5"></label>
+    <label><span data-glyph="sun">Light</span><input id="o-light" type="range" min="0" max="100" step="5"></label>
+    <label class="tick"><input id="o-shake" type="checkbox"><span data-glyph="shake">Screen shake</span></label>
+    <label class="tick"><input id="o-rumble" type="checkbox"><span data-glyph="pad">Vibration</span></label>
+    <label class="tick"><input id="o-clock" type="checkbox"><span data-glyph="clock">Show the clock</span></label>
     <div id="courage" hidden><button id="o-courage"></button><p>You keep everything, and wake up at your last charging station.</p></div>
-    <button class="back">Back</button>
+    <button class="back" data-glyph="back">Back</button>
   </div>
 </section>
 
@@ -217,7 +217,7 @@
   <div class="sheet narrow">
     <h2>Rough landing?</h2>
     <p>Gentle has seven bulbs of health and slower dangers. You keep everything you have found, and can change back under Options.</p>
-    <nav><button id="ease-yes" class="big first">Switch to Gentle</button><button id="ease-no">Stay Brave</button></nav>
+    <nav><button id="ease-yes" data-glyph="bulb" class="big first">Switch to Gentle</button><button id="ease-no">Stay Brave</button></nav>
   </div>
 </section>
 
@@ -227,7 +227,7 @@
     <p>On an iPhone the browser's bars take up a good part of the screen. To play without them:</p>
     <ol><li>Tap <b>Share</b> in the browser.</li><li>Choose <b>Add to Home Screen</b>.</li><li>Open Kipinä from its new icon.</li></ol>
     <p>The game there keeps a save of its own, so do this before you get far.</p>
-    <button class="back first">Back</button>
+    <button class="back first" data-glyph="back">Back</button>
   </div>
 </section>
 
@@ -240,7 +240,7 @@
       <dt>Times switched off</dt><dd id="end-falls"></dd>
     </dl>
     <p id="end-hint" class="goal"></p>
-    <nav><button id="again" class="big first">Keep exploring</button><button id="home">Back to the start</button></nav>
+    <nav><button id="again" class="big first" data-glyph="play">Keep exploring</button><button id="home" data-glyph="door">Back to the start</button></nav>
     <p id="end-credits"></p>
   </div>
 </section>
@@ -258,6 +258,13 @@
 <script src="js/forces.js"></script>
 <script src="js/friends.js"></script>
 <script src="js/machines.js"></script>
+<script src="js/light.js"></script>
+<script src="js/body.js"></script>
+<script src="js/wake.js"></script>
+<script src="js/wreath.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/signs.js"></script>
+<script src="js/travel.js"></script>
 <script src="js/input.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/lessons.js"></script>

@@ -14,39 +14,6 @@
   const STOP = { scale: 0.173, feet: 323, mid: { stop0: 110.5, stop1: 108.5, stop2: 91.5 } };
   const TRIP = { up: 44, down: 34 };
 
-  // The same drawing with everything that glows red in blue instead.
-  K.Calm = class extends K.Tint {
-    constructor(sheet) { super(sheet, ''); }
-    paint(g, w, h) {
-      const all = g.getImageData(0, 0, w, h);
-      const d = all.data;
-      // Red light, but not copper and rust.
-      const red = new Uint8Array(w * h);
-      for (let i = 0; i < red.length; i++) {
-        const [r, green, b] = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]];
-        red[i] = r > 130 && green < r * 0.46 && b < r * 0.46 && Math.abs(green - b) < r * 0.2 ? 1 : 0;
-      }
-      // The pale middle of a light has red on both sides of it.
-      const between = (at) => {
-        const x = at % w;
-        const y = (at - x) / w;
-        let [left, right, up, down] = [0, 0, 0, 0];
-        for (let k = 1; k < 34; k++) {
-          if (x >= k) left |= red[at - k];
-          if (x + k < w) right |= red[at + k];
-          if (y >= k) up |= red[at - k * w];
-          if (y + k < h) down |= red[at + k * w];
-        }
-        return (left && right) || (up && down);
-      };
-      for (let i = 0; i < d.length; i += 4) {
-        const [r, green, b] = [d[i], d[i + 1], d[i + 2]];
-        if (red[i / 4] || (r > 170 && green < r * 0.86 && near(green, b, 56) && between(i / 4))) { d[i] = green * 0.7; d[i + 1] = Math.min(255, r * 0.62 + green * 0.35); d[i + 2] = Math.min(255, r * 1.06); }
-      }
-      g.putImageData(all, 0, 0);
-    }
-  };
-
   Object.assign(K.Painter.prototype, {
     // ── The sleeping corridor ──────────────────────────────────────────────
 
@@ -102,60 +69,6 @@
 
     // How far the lamp of the warden shines.
     sight(f) { return f.state === 8 ? 0 : f.state === 1 || f.state === 2 ? 230 : f.state === 3 ? 60 : 170; },
-
-    // After ten the corridor is dark, but for whatever shines in it. The dark is painted small, holes are
-    // wiped into it, and it is laid over the picture: that costs one small canvas and is soft at the edges.
-    night(x, y, s) {
-      const want = s.room !== 20 || s.done ? 0 : s.abilities & K.GOT.CONFISCATED ? 0.6 : 1;
-      this.deep = want + ((this.deep || 0) - want) * 0.95 ** Math.max(0, Math.min(200, this.time - (this.nightAt || 0)));
-      this.nightAt = this.time;
-      if (this.deep < 0.02) return;
-      const half = 0.5;
-      if (!this.shades) { this.shades = document.createElement('canvas'); this.shades.width = 440 * half; this.shades.height = 270 * half; }
-      const h = this.shades.getContext('2d');
-      const [left, top] = [this.cam.x - 20, this.cam.y - 20];
-      h.setTransform(1, 0, 0, 1, 0, 0);
-      h.globalCompositeOperation = 'copy';
-      h.fillStyle = `rgba(4,5,17,${0.86 * this.deep})`;
-      h.fillRect(0, 0, this.shades.width, this.shades.height);
-      h.globalCompositeOperation = 'destination-out';
-      h.setTransform(half, 0, 0, half, -left * half, -top * half);
-      const hole = (hx, hy, size, much) => {
-        const o = h.createRadialGradient(hx, hy, 0, hx, hy, size);
-        o.addColorStop(0, `rgba(0,0,0,${much})`);
-        o.addColorStop(0.45, `rgba(0,0,0,${much * 0.72})`);
-        o.addColorStop(1, 'rgba(0,0,0,0)');
-        h.fillStyle = o;
-        h.fillRect(hx - size, hy - size, size * 2, size * 2);
-      };
-      const shine = this.spark(s);
-      hole(x, y, 34 + 84 * shine, 0.55 + 0.45 * Math.min(1, shine * 1.6));
-      for (const f of s.foes) {
-        if (f.kind === 4 && f.state !== 4) hole(f.x + 13, f.y + 8, 32, 0.42);
-        if (f.kind !== CURFEW || f.state === 8) continue;
-        const [fx, fy] = [f.x + 12, f.y + 21];
-        const far = this.sight(f);
-        const ex = fx + 7.5 * f.face;
-        hole(fx, fy - 6, 34, 0.9);
-        const o = h.createLinearGradient(ex, 0, ex + far * f.face, 0);
-        o.addColorStop(0, 'rgba(0,0,0,.95)');
-        o.addColorStop(0.6, 'rgba(0,0,0,.6)');
-        o.addColorStop(1, 'rgba(0,0,0,0)');
-        h.fillStyle = o;
-        // Not through the floor.
-        const low = fy + 25;
-        h.beginPath();
-        h.moveTo(ex, fy - 11);
-        h.lineTo(ex + far * f.face, fy - 8 - far * 0.12);
-        h.lineTo(ex + far * f.face, low);
-        h.lineTo(ex + 100 * f.face, low);
-        h.lineTo(ex, fy - 5);
-        h.fill();
-      }
-      const m = this.engine.locker;
-      if (!(s.abilities & K.GOT.CONFISCATED)) hole(m.col * 16 + 8, m.row * 16 - 6, 46, 0.85);
-      this.g.drawImage(this.shades, left, top, 440, 270);
-    },
 
     // The beam of its eye, along the floor it is on. It is asleep in the end, and snores.
     drawBeam(f, x, y) {
@@ -250,7 +163,7 @@
     calmEyes(f, name, x, y, scale, ax, ay, o) {
       const k = this.eyes?.get(f.id) || 0;
       const blue = k < 0.5 ? (k && Math.sin(k * 60) > 0.2 ? 0.6 : 0) : 1;
-      if (blue) K.sprite(this.g, this.calm ||= new K.Calm(this.art.images.sprites), name, x, y, scale, f.face, ax, ay, { ...o, alpha: blue });
+      if (blue) K.sprite(this.g, this.calm ||= new K.Shine(this.art.images.glow, K.CALMED), name, x, y, scale, f.face, ax, ay, { ...o, alpha: blue });
     },
 
     // It has met somebody, from now on it knows.

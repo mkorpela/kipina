@@ -62,7 +62,6 @@ priv fn Game.lay_out(mut g: Game) {
 /// Send in the machines of this wave.
 priv fn Game.drop_in(mut g: Game) {
     let many = 1 + g.wave.to_u32() + std.num.min(g.round, 4) / 2
-    if g.sturdy && many > 1 { many -= 1 }
     for _ in 0..many { g.drop_one(LOST_ROOM, if g.round >= NIGHT_ROUND { 20 } else { 0 }) }
 }
 
@@ -88,7 +87,7 @@ pub fn Game.drop_one(mut g: Game, room: u64, night: u32) {
         let .Some(f) = Foe.from_mark(Mark { what, col, row }) else { continue }
         let (wide, high) = f.size()
         if g.world.blocked(f.x, f.y, wide, high, false) { continue }
-        if !g.sturdy && random(mut g.rng) % 60 < night { g.world.call_up(mut f) }
+        if random(mut g.rng) % 60 < night { g.world.call_up(mut f) }
         g.foes.push(f)
         g.events.push(Event { what: DROPPED_IN, x: f.x + wide * 0.5, y: f.y + high * 0.5, value: f.kind.to_u32() })
         break
@@ -125,7 +124,7 @@ pub fn parcel_mark(i: u64) -> Mark {
 /// Keep this parcel. The other two go back on the shelf.
 pub fn Game.choose_parcel(mut g: Game, i: u64) {
     let what = g.offers[i]
-    if what == NUTS { g.nuts += PARCEL_NUTS } else { g.abilities |= STICKER[what.to_u64()] }
+    if what == NUTS { g.pay_bag() } else { g.abilities |= STICKER[what.to_u64()] }
     g.wave = 0
     g.round += 1
     g.world.shut = false
@@ -156,5 +155,11 @@ pub fn Game.give_any_sticker(mut g: Game) {
         g.say(CHOSE, i)
         return
     }
-    g.nuts += PARCEL_NUTS
+    g.pay_bag()
+}
+
+/// A bag of nuts. Every one that is taken leaves less for the next.
+priv fn Game.pay_bag(mut g: Game) {
+    g.earn_less(PARCEL_NUTS, g.bags)
+    if g.bags < 5 { g.bags += 1 }
 }

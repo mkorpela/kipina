@@ -9,7 +9,8 @@ Every order is a file in `tools/art/*.json`, so the art can be made again and th
 
 ```sh
 node tools/art/gen.mjs tools/art/<file>.json     # needs GEMINI_API_KEY, costs money, keeps what exists
-python tools/art/pack.py sprites                 # cuts the sheets into web/art/sprites.webp and web/js/atlas.js
+python tools/art/pack.py sprites                 # cuts the sheets into web/art/sprites.webp and web/js/atlas.js,
+                                                 # and the eyes and lamps of the machines into web/art/glow.webp
 node tools/art/audio.mjs tools/art/<file>.json   # music
 sh tools/art/master.sh                           # trims it and evens out the loudness
 ```
@@ -36,6 +37,9 @@ The key is read from the environment and sent in a header. Never print it, write
   their boxes, our moth's wings-up and wings-down frames had their heads 65 pixels apart, and it was taken for two moths
   taking turns. Give each frame the place of the same point, the eye, and the angle of the body (`K.MOTH` in
   `poses.js`), lay the frames over each other to check, and then add back a small bob on purpose.
+- **Work on pixels while packing, not on the page.** Eyes that stay bright in the dark, or turn blue, are cut out by
+  `glow()` in `pack.py`. A page opened straight from a folder may show its pictures but not read them, so the same
+  thing done in the browser works on every web address and fails for whoever has downloaded the game.
 - **Count who is in the picture.** If two children wear the same coat, one of them will be taken for the other.
 
 ## Look before you keep

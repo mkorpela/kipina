@@ -41,13 +41,14 @@ pub fn Game.tend(mut g: Game, i: u64, at: Mark) {
         b.stage = 3
         what = PICKED
         if b.picked {
-            g.nuts += if i == 2 { TREE_NUTS } else { OTHER_NUTS }
+            g.earn_less(if i == 2 { TREE_NUTS } else { OTHER_NUTS }, g.harvests / 4)
+            if g.harvests < 60 { g.harvests += 1 }
         } else {
             b.picked = true
             match i {
                 0 => { g.abilities |= ROSE; g.hp = g.max_hp() }
                 1 => g.abilities |= LIVELY,
-                2 => g.nuts += FIRST_NUTS,
+                2 => g.earn(x, y, FIRST_NUTS),
                 _ => g.give_any_sticker(),
             }
         }

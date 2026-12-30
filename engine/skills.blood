@@ -21,8 +21,8 @@ pub const SKILLS: [Skill; 29] = [
     Skill { hp: 3, warn: 26, speed: 2.1, rest: 70, span: 42 },
     Skill { hp: 5, warn: 18, speed: 2.76, rest: 40, span: 46 },
     // the wisp
-    Skill { hp: 3, warn: 24, speed: 1.41, rest: 90, span: 26 },
-    Skill { hp: 4, warn: 30, speed: 1.35, rest: 117, span: 21 },
+    Skill { hp: 4, warn: 20, speed: 2.15, rest: 51, span: 30 },
+    Skill { hp: 5, warn: 24, speed: 2.19, rest: 96, span: 23 },
     // the sentry
     Skill { hp: 3, warn: 26, speed: 1.83, rest: 34, span: 18 },
     Skill { hp: 5, warn: 27, speed: 2.42, rest: 15, span: 18 },
@@ -60,7 +60,7 @@ pub const SKILLS: [Skill; 29] = [
     // the bilge: frames that one breath lasts
     Skill { hp: 1, warn: 1, speed: 1.0, rest: 340, span: 1 },
     // the night shift's shift: machines at once, the first gap and the last one in frames, seconds until the bell
-    Skill { hp: 10, warn: 95, speed: 1.0, rest: 30, span: 45 },
+    Skill { hp: 8, warn: 170, speed: 1.0, rest: 36, span: 45 },
     // the leak: how fast the air runs out for every open crack, how much each plug gives back
     Skill { hp: 1, warn: 1, speed: 0.039, rest: 1, span: 1 },
 ]
@@ -68,13 +68,16 @@ pub const SKILLS: [Skill; 29] = [
 /// The numbers a machine goes by. Whatever runs at its prey gets quicker about it on the deeper decks.
 pub fn World.skill(w: World, f: Foe) -> Skill {
     let s = w.skill_of(f.kind, f.night)
-    if w.gentle || f.night || (f.kind != CRAWLER && f.kind != TUMBLER && f.kind != MITE) { return s }
-    let deep = depth_of(room_at(f.home_x, f.home_y))
+    if f.night || (f.kind != CRAWLER && f.kind != TUMBLER && f.kind != MITE) { return s }
+    let deep = w.deck(f)
     s.warn -= s.warn * deep / 8
     s.rest -= s.rest * deep / 6
     s.speed *= 1.0 + 0.09 * deep.to_f32()
     s
 }
+
+/// How far into the ship this one is at home.
+pub fn World.deck(w: World, f: Foe) -> u32 { depth_of(room_at(f.home_x, f.home_y)) }
 
 /// How far into the ship a room lies, from 0 to 3. The sorting hall needs a tumbler that keeps its own time.
 priv fn depth_of(room: u64) -> u32 {

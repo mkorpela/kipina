@@ -12,7 +12,7 @@ K.EV = {
   TURNED: 54, DRENCHED: 55, DRAINED: 56, CLOCKED_IN: 57, WENT_HOME: 58, CLOCKED_OUT: 59, HELD: 60, LEAKING: 62, SEALED: 63, AIRTIGHT: 64, BLOWN_OUT: 65,
   SPILLED: 61, REPELLED: 66, SPLASHED: 69, TALKED: 70, THAWED: 71, WOKE_TUULI: 72, STIRRED: 73, LOOKED: 74, GAVE: 75, BUFFETED: 76,
   SETTLED: 77, SCATTERED: 78, GRABBED: 79, LET_GO: 80, KNOCKED: 81, SPOTTED: 82, HALTED: 83, CAUGHT: 84, MOUNTED: 85, HOPPED_OFF: 86, BOARDING: 87,
-  GREETED: 88, CRACKLED: 89, DISCHARGED: 90,
+  GREETED: 88, CRACKLED: 89, DISCHARGED: 90, FLASHED: 91, RIPENED: 92, PAID: 93, STASHED: 94,
 };
 K.TILE = { AIR: 0, HULL: 1, SLICK: 2, LEDGE: 3, SPIKES: 4, STATIC: 5, GATE: 6, DRAFT: 7, DOOR: 8, PLATE_A: 9, PLATE_B: 10, SHUTTER_A: 11, SHUTTER_B: 12, EYE: 13, SHUTTER_EYE: 14, FLAP: 15, BULKHEAD: 16, ICE: 17, TANK: 18, SLUICE: 19 };
 K.MAP_W = 180;
@@ -30,12 +30,12 @@ K.HEAD = ['x', 'y', 'vx', 'vy', 'face', 'grounded', 'sliding', 'dash', 'strike',
   'resting', 'foeCount', 'shotCount', 'eventCount', 'sturdy', 'dashReady', 'flareReady', 'pod', 'heat', 'warm', 'escaped', 'nuts',
   'openA', 'openB', 'lit', 'echo', 'echoAt', 'echoX', 'echoY', 'echoHow', 'taken2', 'lamps1', 'lamps2', 'near', 'nearNth', 'nearX', 'nearY', 'seeds',
   'bed0', 'bed1', 'bed2', 'bed3', 'wave', 'round', 'layout', 'offer0', 'offer1', 'offer2', 'bright', 'stops', 'power', 'most', 'valves', 'shift', 'shiftLong', 'borrowed', 'air', 'sealed',
-  'abilitiesHigh', 'press', 'settled', 'water', 'wet', 'breath', 'holding', 'thawed', 'longNight', 'spent1', 'spent2', 'dashX', 'dashY', 'moths', 'drained', 'riding'];
-K.HEAD_LEN = 109;
+  'abilitiesHigh', 'press', 'settled', 'water', 'wet', 'breath', 'holding', 'thawed', 'longNight', 'gather', 'waking', 'dashX', 'dashY', 'moths', 'drained', 'riding'];
+K.HEAD_LEN = 144;
 // How many bits are set.
 K.count = (n) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
-K.FOE_LEN = 11;
-K.SAVE_LEN = 15;
+K.FOE_LEN = 13;
+K.SAVE_LEN = 26;
 
 K.Engine = class {
   static async open() {
@@ -79,6 +79,7 @@ K.Engine = class {
     [this.bulb] = of('7');
     [this.locker] = of('8');
     this.parts = of('ab');
+    this.purses = of('$');
   }
 
   tile(col, row) {
@@ -92,7 +93,7 @@ K.Engine = class {
 
   // Go on from a save. Answers false, and starts nothing, if the save makes no sense.
   load(save, seed = Date.now() & 0x7fffffff) {
-    if (!Array.isArray(save) || ![8, K.SAVE_LEN].includes(save.length) || save.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffffffff)) return false;
+    if (!Array.isArray(save) || ![8, 15, K.SAVE_LEN].includes(save.length) || save.some((n) => !Number.isInteger(n) || n < 0 || n > 0xffffffff)) return false;
     new Uint32Array(this.e.memory.buffer, this.saveAt, save.length).set(save);
     const game = this.e.kip_load(this.saveAt, save.length, seed >>> 0);
     if (!game) return false;
@@ -159,16 +160,21 @@ K.Engine = class {
     K.HEAD.forEach((name, i) => { s[name] = f[i]; });
     s.taken |= s.taken2 << 16;
     s.abilities |= s.abilitiesHigh << 16;
-    s.spent = s.spent1 | (s.spent2 << 16);
     // What floats about at the long window, and which crack it plugs, counted from one.
     s.loose = [0, 1, 2, 3].map((i) => ({ x: f[K.HEAD.length + i * 3], y: f[K.HEAD.length + i * 3 + 1], plugs: f[K.HEAD.length + i * 3 + 2] }));
     s.lamps = s.lamps1 | (s.lamps2 << 16);
+    // What put the light out, whether the flash is known, and the drops of light at every lamp.
+    const rest = K.HEAD.length + 12;
+    s.how = f[rest];
+    s.flash = f[rest + 1];
+    s.glows = Array.from(f.subarray(rest + 2, rest + 34));
+    s.purses = f[rest + 34];
     s.beds = [s.bed0, s.bed1, s.bed2, s.bed3].map((b) => ({ stage: b & 7, wet: !!(b & 8), picked: !!(b & 16) }));
     s.offers = [s.offer0, s.offer1, s.offer2];
     let at = K.HEAD_LEN;
     s.foes = [];
     for (let i = 0; i < s.foeCount; i++, at += K.FOE_LEN) {
-      s.foes.push({ id: i, kind: f[at], x: f[at + 1], y: f[at + 2], vx: f[at + 3], vy: f[at + 4], face: f[at + 5], hp: f[at + 6], state: f[at + 7], clock: f[at + 8], hurt: f[at + 9], night: !!f[at + 10] });
+      s.foes.push({ id: i, kind: f[at], x: f[at + 1], y: f[at + 2], vx: f[at + 3], vy: f[at + 4], face: f[at + 5], hp: f[at + 6], state: f[at + 7], clock: f[at + 8], hurt: f[at + 9], night: !!f[at + 10], daze: f[at + 11], most: f[at + 12] });
     }
     s.shots = [];
     for (let i = 0; i < s.shotCount; i++, at += 5) s.shots.push({ x: f[at], y: f[at + 1], vx: f[at + 2], vy: f[at + 3], kind: f[at + 4] });

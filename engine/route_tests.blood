@@ -159,6 +159,14 @@ test "with everything, the whole ship is in reach" {
 }
 
 @timeout(ms: 120000)
+test "every hidden purse can be found by somebody with all the moves, and some of them early" {
+    let (open, shut) = (ship(true), ship(false))
+    assert explore(open, start_of(open), CLAWS | PHASE | FLARE).count(open, PURSE) == 16
+    let early = explore(shut, start_of(shut), CLAWS).count(shut, PURSE)
+    assert early >= 4 && early <= 10
+}
+
+@timeout(ms: 120000)
 test "the bed in the ice is in reach once the ice has melted" {
     let w = ship(true)
     assert !explore(w, start_of(w), CLAWS | PHASE).found(find(w, BED))

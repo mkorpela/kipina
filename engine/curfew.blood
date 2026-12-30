@@ -171,6 +171,17 @@ priv fn Game.wake_up(mut g: Game, mut f: Foe, light: f32) {
     g.look_at(f, SPOTTED)
 }
 
+/// A flash in here can be seen from every floor.
+pub fn Game.give_away(mut g: Game) {
+    let (x, y) = g.middle()
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.kind != CURFEW || f.state == KNEEL || f.state == RUSH { continue }
+        g.wake_up(mut f, along_rail(x, y))
+        g.foes[i] = f
+    }
+}
+
 priv fn Game.look_at(mut g: Game, f: Foe, what: u8) {
     let (wide, high) = f.size()
     g.events.push(Event { what, x: f.x + wide * 0.5, y: f.y + high * 0.5, value: 0 })
@@ -185,7 +196,7 @@ priv fn Game.catch_light(mut g: Game, light: f32) {
     g.safe_y = (row + 1).to_f32() * TILE - BODY_H
     g.say(CAUGHT, floor.to_u32())
     g.lose_bulbs(1)
-    if g.hp == 0 { g.die() } else { g.spiked = 50 }
+    if g.hp == 0 { g.die(BY_BLOW) } else { g.spiked = 50 }
     g.tuck_in()
     for i in 0..g.foes.len() {
         if g.foes[i].kind != CURFEW { continue }

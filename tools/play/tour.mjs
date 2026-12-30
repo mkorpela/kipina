@@ -52,6 +52,7 @@ for (const [name, room, col, row, more] of spots) {
     const y = row * 16 + 2;
     const s = { ...a.now, room, x, y, grounded: 1, vx: 0, vy: 0, camX: Math.min(Math.max(x - 190, r.x), r.x + r.w - 400), camY: Math.min(Math.max(y - 130, r.y), r.y + r.h - 225), ...more };
     if (more.beds) s.beds = more.beds.map(([stage, wet, picked]) => ({ stage, wet, picked }));
+    if (more.lamps) a.painter.lesson = null;
     for (let i = 0; i < 40; i++) a.painter.step(s);
     a.painter.frame(s, s, 1);
   }, [room, col, row, more]);
@@ -113,16 +114,18 @@ await page.evaluate(() => K.app.map()); await wait(200); await shot('21-map');
 const trip = await page.evaluate(async () => {
   const a = K.app;
   a.goOn([2, 7, 0, 0, 511, 900, 0, 64, 0, 30, 511, 0, 0, 0, 0b10111]);
+  a.lessons.learn('tube');
   for (let i = 0; i < 90; i++) a.step();
-  a.map();
-  const b = [...document.querySelectorAll('#tubes button')];
-  b[1]?.focus();
+  a.map(true);
   await new Promise((r) => setTimeout(r, 150));
-  return b.map((x) => x.textContent);
+  return a.travel.posts.map((i) => a.stopName(i));
 });
 console.log('tube post offers', trip.join(' | '));
 await shot('21-tubes');
-await page.click('#tubes button:nth-child(2)'); await wait(250); await shot('21-tube-ride');
+// By touch: a tap on a station goes there.
+const spot = await page.evaluate(() => { const a = K.app; const c = document.getElementById('map-view'); const box = c.getBoundingClientRect(); const [k, left, top] = a.painter.mapFit; const p = a.painter.travelSpots.find((q) => q.i === a.travel.posts[1]); return [box.x + (p.x * k + left) * (box.width / c.width), box.y + (p.y * k + top) * (box.height / c.height)]; });
+await page.mouse.click(...spot); await wait(250); await shot('21-tube-ride');
+await page.waitForFunction((i) => K.app.now.pod === i, 2, { timeout: 8000 });
 console.log('arrived in', await page.evaluate(() => `${K.ROOMS[K.app.now.room].name}, screen ${K.app.screen}`));
 await page.evaluate(() => K.app.log()); await wait(500); await shot('22-log');
 await page.evaluate(() => { K.app.close(); K.app.meetGuardian(true); }); await wait(900); await shot('23-stoker');

@@ -210,7 +210,7 @@ pub fn Game.run_air(mut g: Game) {
     g.safe_y = (r.row * SCREEN_H + LOCK_FLOOR).to_f32() * TILE - BODY_H
     g.say(BLOWN_OUT, 0)
     g.lose_bulbs(1)
-    if g.hp == 0 { g.die() } else { g.spiked = 50 }
+    if g.hp == 0 { g.die(BY_WIND) } else { g.spiked = 50 }
 }
 
 /// Something sits on a crack, and the wind itself keeps it there.

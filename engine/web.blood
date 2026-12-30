@@ -103,12 +103,12 @@ priv fn Sheet.put(mut s: Sheet, mut out: [f32], v: f32) {
 @inline
 priv fn Sheet.flag(mut s: Sheet, mut out: [f32], v: bool) { s.put(mut out, if v { 1.0 } else { 0.0 }) }
 
-pub const HEAD: u64 = 109
-pub const FOE_LEN: u64 = 11
+pub const HEAD: u64 = 144
+pub const FOE_LEN: u64 = 13
 pub const SHOT_LEN: u64 = 5
 pub const EVENT_LEN: u64 = 4
 
-/// Write the frame: 110 numbers about the player and the game, then foes, shots and events.
+/// Write the frame: 144 numbers about the player and the game, then foes, shots and events.
 /// `web/js/engine.js` names every slot. Answers how many numbers there were.
 @export("kip_read")
 pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
@@ -202,11 +202,8 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
     s.put(mut out, if g.holding == EMPTY { 0.0 } else { g.holding.to_f32() + 1.0 })
     s.flag(mut out, g.world.thawed)
     s.flag(mut out, g.long_night)
-    // The lamps that have nothing left to mend with until the next rest.
-    let spent: u32 = 0
-    for i in 0..32u32 { if g.lamp_spent(i.to_u64()) { spent |= 1u32 << i } }
-    s.put(mut out, (spent & 0xffff).to_f32())
-    s.put(mut out, (spent >> 16).to_f32())
+    s.put(mut out, g.gather.to_f32())
+    s.put(mut out, g.waking.to_f32())
     s.put(mut out, b.dash_x)
     s.put(mut out, b.dash_y)
     s.flag(mut out, g.knows_moths())
@@ -218,6 +215,11 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
         s.put(mut out, t.y)
         s.put(mut out, t.plugs.to_f32())
     }
+    s.put(mut out, g.how.to_f32())
+    s.flag(mut out, g.flash)
+    // The drops of light at each lamp, and a part of the next one.
+    for i in 0..32u64 { s.put(mut out, g.glow_of(i)) }
+    s.put(mut out, g.purses.to_f32())
     s.at = HEAD
     for f in g.foes {
         s.put(mut out, f.kind.to_f32())
@@ -231,6 +233,9 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
         s.put(mut out, f.clock.to_f32())
         s.put(mut out, f.hurt.to_f32())
         s.flag(mut out, f.night)
+        s.put(mut out, f.daze.to_f32())
+        // What it has when it is whole.
+        s.put(mut out, g.world.skill(f).hp.to_f32())
     }
     for shot in g.shots {
         s.put(mut out, shot.x)
@@ -266,7 +271,7 @@ pub fn kip_marks(mut out: [u8]) -> u32 {
     let g = Game.new(false, 1)
     let n: u64 = 0
     let others: Vec<Mark> = []
-    for m in g.world.marks { if m.what == 'P' || m.what == 'N' || m.what == 'R' || m.what == 'l' || m.what == 'g' || m.what == 'Q' || m.what == VALVE || m.what == CLOCK || m.what == CRACK || m.what == FROST || m.what == BED || m.what == STOOL || m.what == LAST_BULB || m.what == LOCKER || m.what == 'a' || m.what == 'b' { others.push(m) } }
+    for m in g.world.marks { if m.what == 'P' || m.what == 'N' || m.what == 'R' || m.what == 'l' || m.what == 'g' || m.what == 'Q' || m.what == VALVE || m.what == CLOCK || m.what == CRACK || m.what == FROST || m.what == BED || m.what == STOOL || m.what == LAST_BULB || m.what == LOCKER || m.what == PURSE || m.what == 'a' || m.what == 'b' { others.push(m) } }
     for list in 0..3u64 {
         for m in (if list == 0 { g.finds.view_of() } else if list == 1 { g.pods.view_of() } else { others.view_of() }) {
             if n * 3 + 2 < out.len() {
@@ -371,7 +376,7 @@ pub fn kip_hunt_way(hunt: u64, mut out: [u32]) -> u32 {
 pub fn root(flag: u32) -> u32 {
     if flag == 0x4b49_5049 {
         let sheet: [f32; 72] = [0.0; 72]
-        let save: [u32; 15] = [0; 15]
+        let save: [u32; 26] = [0; 26]
         let bytes: [u8; 8] = [0; 8]
         let game = kip_new(0, 1)
         kip_tick(game, 0)
