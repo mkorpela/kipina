@@ -179,13 +179,15 @@ K.Meetings = {
   },
 
   talks(who, s) {
-    if (who === 4 && s.abilities & K.GOT.NIGHT_LIGHT && !s.events.some((o) => o.what === K.EV.GAVE)) { this.sound.fxPlay('hello'); this.chatter(s); return; }
-    const [name, lines] = { 6: ['stoker', K.STOKER], 4: ['tuuli', K.TUULI], 17: ['courier', K.COURIER] }[who] || [];
+    const [name, lines] = { 6: ['stoker', K.STOKER], 4: ['tuuli'], 17: ['courier', K.COURIER] }[who] || [];
     if (!name) return;
     this.sound.fxPlay(name === 'stoker' ? 'grumble' : 'hello');
-    const words = this.nextLine(name + (s.done ? '+' : ''), s.done ? lines.later : lines.talk);
-    // With a gift in hand the line waits until that has been looked at.
-    const say = () => this.painter.fx.say(words, name, 110 + words.length * 3);
+    // With a gift in hand the words wait until that has been looked at.
+    const say = () => {
+      if (name === 'tuuli') { this.chatter(this.now); return; }
+      const words = this.nextLine(name + (s.done ? '+' : ''), s.done ? lines.later : lines.talk);
+      this.painter.fx.say(words, name, 110 + words.length * 3);
+    };
     if (s.events.some((o) => o.what === K.EV.GAVE)) this.soon(100, say); else say();
   },
 

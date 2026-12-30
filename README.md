@@ -137,7 +137,7 @@ The page checks need Node and Playwright with a Chromium browser:
 
 ```sh
 sh tools/play/all.sh                              # the coded player goes through every part of the game
-sh tools/play/all.sh 3000 whole                   # and all of it in one run, which takes a quarter of an hour
+sh tools/play/all.sh 3000 whole                   # and all of it in one run, which takes about half an hour
 node tools/play/replay.mjs out/runs/story.json    # and its run is shown on the real page
 node tools/play/opening.mjs                       # pictures of each lesson in the first rooms
 node tools/play/tour.mjs                          # pictures of every room and screen
@@ -157,6 +157,7 @@ node tools/play/words.mjs                         # everybody the story names ca
 node tools/play/chatter.mjs                       # Tuuli has enough to say, and does not repeat herself
 node tools/play/slow.mjs                          # late pictures must not move or stretch any button
 node tools/play/monkey.mjs                        # random buttons from many saves
+node tools/play/friends.mjs                       # everybody can be talked to, whatever happened before
 node tools/play/site.mjs https://pabot.org/kipina/ # the public page has every file and starts
 ```
 

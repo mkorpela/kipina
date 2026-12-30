@@ -8,7 +8,7 @@ K.Lessons = class {
     this.learned = new Set(K.memory.get('learned') || []);
   }
 
-  reset() { this.learned.clear(); K.memory.set('learned', []); }
+  reset() { this.asked = 0; this.learned.clear(); K.memory.set('learned', []); }
 
   knows(id) { return this.learned.has(id); }
 
@@ -98,7 +98,10 @@ K.Lessons = class {
     if (s.abilities & 2 && !this.knows('dash')) return me('dash');
     if (s.abilities & 4 && !this.knows('flare')) return me(s.grounded ? 'flare' : 'again');
     // The flash is worth trying once there is something in the tail, and not where the button does something else.
-    if (K.count(s.lamps) >= K.FLASH_LAMPS && !this.knows('flash') && s.charge >= cost && !s.near) return me('flash');
+    // Nobody needs it to get on, so its sign asks nicely and then leaves: not beside a machine, and not for long.
+    if (K.count(s.lamps) >= K.FLASH_LAMPS && !this.knows('flash') && s.charge >= cost && !s.near) {
+      return s.foes.some((f) => f.hp > 0 && f.state !== 11 && Math.hypot(f.x - s.x, f.y - s.y) < 150) ? null : me('flash');
+    }
     return null;
   }
 
@@ -108,6 +111,7 @@ K.Lessons = class {
     const same = sign && this.shown?.id === sign.id;
     this.shown = sign && { ...sign, age: same ? this.shown.age + 1 : 0, text: words };
     this.app.painter.lesson = this.shown;
+    if (sign?.id === 'flash' && (this.asked = (this.asked || 0) + 1) > 600) { this.shown = null; this.learn('flash'); }
     // On a touch screen the button itself beckons as well.
     const want = sign ? /\{(\w+)\}/.exec(words)?.[1] || '' : '';
     if (document.body.dataset.teach !== want) document.body.dataset.teach = want;

@@ -18,6 +18,7 @@ copied, tried out and put back. Everything here follows from that.
 sh tools/play/all.sh                             # every part, side by side
 sh tools/play/all.sh 240 bilge shift             # only some
 sh tools/play/all.sh 3000 whole                  # first room to ending in one run
+node tools/play/pilot.mjs out/runs/whole.json whole 7 on   # goes on with the step at which it stopped
 node tools/play/replay.mjs out/runs/story.json   # watch it on the page
 ```
 
@@ -56,6 +57,11 @@ and what else could break it? Then write that down as a test.
 
 ## What to watch for
 
+- The pilot does things in the order we had in mind. People do not. Ours never talked to Tuuli for the first time
+  after the ending, and there the page broke. `monkey.mjs` found it by pressing random buttons, `friends.mjs` now walks
+  up to everybody in every state. When random buttons find something, write down the case, so that it is tried each time.
+- A replay without errors can still nag. `replay.mjs` counts how long each teaching sign was up: one of ours stayed for
+  two and a half minutes, because the pilot never did what it asked.
 - The pilot knows where things are. That a stage finishes proves that it *can* be done, not that anybody would find it.
 - In the big fights use `human: true`: it decides late and does not know the machine's next idea.
 - When a stage fails, look at where and in what state before touching the rules. Often the player only ran out of health
@@ -63,6 +69,9 @@ and what else could break it? Then write that down as a test.
 - In water and without weight the search needs other steps: every direction, and strokes. The pilot changes over by
   itself (`wet`, room 19). A new kind of place needs its own steps, or the search quietly finds no way.
 - The engine must not grow its memory during a run, or copies are no longer safe. The pilot stops if it does.
-- Runs belong to the rules they were made with. Record again after any change to the engine.
+- Runs belong to the rules they were made with. Record again after any change to the engine. After a change to the
+  pilot alone the first part still holds, and the run can go on from its last step.
+- When it says that something did nothing, print its last sixty frames first. Ours pressed a button while it was still
+  sliding, three pixels past the parcel. The rules were right.
 - Look at the pictures too. `tour.mjs`, `small.mjs` and `devices.mjs` photograph every room and screen; a page without
   console errors can still look wrong.

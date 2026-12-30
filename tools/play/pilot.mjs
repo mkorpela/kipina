@@ -2,7 +2,7 @@
 // puzzles, lights lamps, shops, gardens, beats both guardians and walks to the ending. Writes the
 // buttons it pressed, which replay.mjs then plays on the page.
 //   node tools/play/pilot.mjs [out/run.json] [stage] [seed]     (the stages are listed near the end)
-//   node tools/play/pilot.mjs out/runs/whole.json whole 7 on    (goes on from where that run stopped, once all is found)
+//   node tools/play/pilot.mjs out/runs/whole.json whole 7 on    (goes on with the step at which that run stopped)
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,7 +65,7 @@ const HOLD = 5;
 
 export class Pilot {
   constructor(K, e, seed, { quiet = false, sturdy = false } = {}) {
-    Object.assign(this, { K, e, seed, quiet, B: K.BUTTON, run: [], buys: [] });
+    Object.assign(this, { K, e, seed, quiet, B: K.BUTTON, run: [], buys: [], marks: [] });
     this.at = Object.fromEntries(K.HEAD.map((name, i) => [name, i]));
     e.game = e.e.kip_new(sturdy ? 1 : 0, seed);
     this.s = e.read();
@@ -216,7 +216,13 @@ export class Pilot {
     }
   }
 
-  spark() { this.play(0, 2); return this.play(this.B.SPARK, 1); }
+  // Let go, then press. Whoever comes in fast may slide out of reach in between, and takes a step back.
+  spark() {
+    const { near, x } = this.s;
+    this.play(0, 2);
+    for (let k = 0; k < 40 && near && this.s.near !== near && this.s.grounded; k++) this.play(this.s.x > x ? this.B.LEFT : this.B.RIGHT, 1);
+    return this.play(this.B.SPARK, 1);
+  }
 
   cost() { return this.s.abilities & 128 ? 2 : 3; }
 
@@ -409,6 +415,8 @@ export class Pilot {
     }
     return best;
   }
+
+  all(...rooms) { return this.e.finds.map((_, i) => i).filter((i) => rooms.some((r) => this.inRoom(this.e.finds[i], r))); }
 
   inRoom(m, room) { const r = this.K.RECTS[room]; return m.col * 16 >= r.x && m.col * 16 < r.x + r.w && m.row * 16 >= r.y && m.row * 16 < r.y + r.h; }
 
@@ -702,47 +710,36 @@ const STAGES = {
   // Everything, in one go, from a new game to the ending: every lamp, page, sticker and seed.
   whole: {
     human: true,
-    run(p, { index }) {
-      const all = (...rooms) => p.e.finds.map((_, i) => i).filter((i) => rooms.some((r) => p.inRoom(p.e.finds[i], r)));
-      p.firstLamp();
-      p.gather(all(0, 1, 2, 3));
-      p.gather(index('2'));
-      p.gather(all(4, 5));
-      p.sorting();
-      p.leak();
-      p.rest();
-      p.gather(all(6, 7));
-      p.rest(p.station(10));
-      p.bilge();
-      p.shift();
-      p.corridor();
-      p.rest(p.station(10, 120));
-      p.boss(6, true);
-      p.tuuli();
-      p.rest(p.station(10));
-      p.gather(index('3'));
-      p.gather(index('6'));
-      p.rest(p.station(13));
-      p.gather(all(13));
-      p.gather(all(2, 8));
-      p.rest(p.station(2));
-      p.muistola();
-      for (let k = 0; k < 6; k++) { p.rest(); p.hall(); }
-      p.rest();
-      p.gather(all(10));
-      p.parts();
-      p.shop();
-      p.garden();
-      p.rest(p.station(13));
-      p.wake17();
-      this.last(p);
-    },
-    last(p) {
-      p.allLamps([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]);
-      p.boss(3, true);
-      p.allLamps([9]);
-      p.finish();
-    },
+    // One after the other. Where each of them began is kept with the run, so that it can be taken up again there.
+    steps: [
+      (p) => p.firstLamp(),
+      (p) => p.gather(p.all(0, 1, 2, 3)),
+      (p, { index }) => p.gather(index('2')),
+      (p) => p.gather(p.all(4, 5)),
+      (p) => p.sorting(),
+      (p) => p.leak(),
+      (p) => { p.rest(); p.gather(p.all(6, 7)); },
+      (p) => { p.rest(p.station(10)); p.bilge(); },
+      (p) => p.shift(),
+      (p) => p.corridor(),
+      (p) => { p.rest(p.station(10, 120)); p.boss(6, true); },
+      (p) => p.tuuli(),
+      (p, { index }) => { p.rest(p.station(10)); p.gather(index('3')); p.gather(index('6')); },
+      (p) => { p.rest(p.station(13)); p.gather(p.all(13)); },
+      (p) => p.gather(p.all(2, 8)),
+      (p) => { p.rest(p.station(2)); p.muistola(); },
+      ...Array(6).fill((p) => { p.rest(); p.hall(); }),
+      (p) => { p.rest(); p.gather(p.all(10)); },
+      (p) => p.parts(),
+      (p) => p.shop(),
+      (p) => p.garden(),
+      (p) => { p.rest(p.station(13)); p.wake17(); },
+      (p) => p.allLamps([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]),
+      (p) => p.boss(3, true),
+      (p) => p.allLamps([9]),
+      (p) => p.finish(),
+    ],
+    run(p, c, from = 0) { this.steps.slice(from).forEach((step) => { p.marks.push(p.run.length); step(p, c); }); },
   },
   // The shortest way through the story.
   story: {
@@ -834,14 +831,16 @@ async function main() {
   try {
     if (on) {
       const was = JSON.parse(readFileSync(file, 'utf8'));
-      p.buys = was.buys;
-      was.run.forEach((bits, i) => { for (const [at, what] of was.buys) if (at === i) e.buy(what); p.play(bits); });
-      p.log('going on from here');
-      stage.last(p);
+      const till = was.marks.pop();
+      p.marks = was.marks;
+      p.buys = was.buys.filter(([at]) => at < till);
+      was.run.slice(0, till).forEach((bits, i) => { for (const [at, what] of p.buys) if (at === i) e.buy(what); p.play(bits); });
+      p.log(`going on with step ${p.marks.length + 1} of ${stage.steps.length}`);
+      stage.run(p, { index }, p.marks.length);
     } else stage.run(p, { index });
   } catch (err) { sorry = err; }
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify({ seed, save, stage: kind, run: p.run, buys: p.buys }));
+  writeFileSync(file, JSON.stringify({ seed, save, stage: kind, run: p.run, buys: p.buys, marks: p.marks }));
   p.log(sorry ? `FAILED ${kind} at ${p.s.x / 16 | 0},${p.s.y / 16 | 0}: ${sorry.message}` : `done: ${kind}, ${p.hurts} knocks taken`);
   process.exit(sorry ? 1 : 0);
 }

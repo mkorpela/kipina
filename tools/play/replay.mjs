@@ -20,6 +20,10 @@ await page.evaluate(([seed, save, run]) => {
   a.painter.newHall();
   a.now = a.was = a.engine.read();
   a.playing = false; // the page's own clock stands still; `go` below drives it
+  // How long each sign that teaches a move is there. One that nobody obeys must not stay for the whole game.
+  window.signs = {};
+  const { step } = a.lessons;
+  a.lessons.step = function (s) { step.call(this, s); if (this.shown) signs[this.shown.id] = (signs[this.shown.id] || 0) + 1 / 60; };
   let i = 0;
   a.input.bits = () => run[i++] ?? 0;
   a.input.hush = () => {}; // it would read, and so skip, one of ours
@@ -71,6 +75,9 @@ drawn.sort((a, b) => a - b);
 console.log(`intro panels ${intro.length}, story screens ${seen.length}, last state ${JSON.stringify(r)}`);
 if (r.screen === 'end') console.log(`end screen: ${(await page.textContent('#end')).replace(/\s+/g, ' ').slice(0, 220)}`);
 console.log(`drawing a frame: middle ${drawn[drawn.length >> 1].toFixed(1)} ms, worst ${drawn.at(-1).toFixed(1)} ms`);
+const signs = Object.entries(await page.evaluate(() => window.signs)).sort((a, b) => b[1] - a[1]);
+console.log(`signs, in seconds: ${signs.map(([id, s]) => `${id} ${s.toFixed(0)}`).join(', ') || 'none'}`);
+for (const [id, s] of signs) if (s > 45) problems.push(`the sign "${id}" was there for ${s.toFixed(0)} seconds`);
 console.log(problems.length ? problems.join('\n') : 'no console errors');
 await close();
 process.exit(problems.length ? 1 : 0);

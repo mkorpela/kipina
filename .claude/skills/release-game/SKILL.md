@@ -13,7 +13,7 @@ Publishing is public and hard to take back. Do it when the person who owns the p
    sh tools/fresh.sh
    sh tools/play/all.sh && sh tools/play/all.sh 3000 whole
    node tools/play/tune.mjs check
-   for s in small devices corners props slow music tour; do node tools/play/$s.mjs || echo "$s FAILED"; done
+   for s in small devices corners props slow music tour monkey friends words folder; do node tools/play/$s.mjs || echo "$s FAILED"; done
    ```
    Look at the pictures from `tour` and `small`. If something fails and cannot be mended, do not publish; say what fails.
 2. **The words are still true.** The numbers behind "How it was made" (`K.BACKSTAGE` in `web/js/story.js`) and in the
