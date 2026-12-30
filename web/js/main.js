@@ -749,6 +749,8 @@ K.App = class {
 
   tipsNow(s) {
     if (this.tipUntil && this.painter.time > this.tipUntil) { $('tip').classList.remove('show'); this.tipUntil = 0; this.painter.noteEnds = 0; }
+    // One thing at a time: these come up in a place, and can wait until no sign is there.
+    if (this.painter.lesson) return;
     const c = s.x / 16;
     const r = s.y / 16;
     for (const t of K.TIPS) {

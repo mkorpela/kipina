@@ -45,7 +45,8 @@ K.Lessons = class {
     const { engine } = this.app;
     if (s.dead || s.spiked) return null;
     // Signs over Kipinä wait until the name of the room is gone, and while somebody talks.
-    const me = (id) => (this.app.painter.time < this.app.captionUntil || this.app.painter.fx.bubbles.length ? null : { id, x: s.x + 5, y: s.y - 10 });
+    const patient = (id) => id === 'tube' || id === 'flash' || id === 'cling';
+    const me = (id) => (this.app.painter.time < this.app.captionUntil || this.app.painter.fx.bubbles.length || (this.app.tipUntil && patient(id)) ? null : { id, x: s.x + 5, y: s.y - 10 });
     const cost = s.abilities & 128 ? 2 : 3;
     const lampOf = (m) => ({ x: m.col * 16 + 8, y: m.row * 16 - 58 });
     if (s.room === 0 && !s.power) {
@@ -109,7 +110,7 @@ K.Lessons = class {
     const sign = this.pick(s);
     const words = sign && ((this.app.input.device === 'touch' && K.LESSONS_TOUCH[sign.id]) || K.LESSONS[sign.id]);
     const same = sign && this.shown?.id === sign.id;
-    this.shown = sign && { ...sign, age: same ? this.shown.age + 1 : 0, text: words };
+    this.shown = sign && { ...sign, age: same ? this.shown.age + 1 : 0, text: words, danger: !!(s.fighting || s.air || s.heat || s.shift || s.wave) };
     this.app.painter.lesson = this.shown;
     if (sign?.id === 'flash' && (this.asked = (this.asked || 0) + 1) > 600) { this.shown = null; this.learn('flash'); }
     // On a touch screen the button itself beckons as well.

@@ -82,7 +82,8 @@
       const size = 10.5 * Math.sqrt(this.small) * (this.small > 1.4 ? 1.12 : 1);
       const small = size * 0.82;
       const pop = Math.min(1, (m.age + 1) / 7);
-      const stage = !IN_SHIP.has(m.id) && K.DEMOS[m.id] ? this.demoOf(m.id) : null;
+      // In a fight, or against the clock, the button and a few words have to do: a stage would hide what is falling.
+      const stage = !(m.danger && m.text.includes('{')) && !IN_SHIP.has(m.id) && K.DEMOS[m.id] ? this.demoOf(m.id) : null;
       const zoom = 0.92 * Math.sqrt(this.small);
       const k0 = this.small;
       g.save();
