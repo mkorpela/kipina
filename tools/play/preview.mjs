@@ -4,9 +4,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { open } from './browser.mjs';
 
-const MOMENTS = [['lamps5', 1188], ['story', 2940]]; // which run, and at which step
+// Which run, at which step, which spot of the picture goes to the middle of its panel, and how wide the picture is.
+const MOMENTS = [['lamps', 319, [0.81, 0.74, 1480]], ['ride', 636, [0.49, 0.27, 1250]]];
 const { page, problems, close } = await open({ width: 1280, height: 720, scale: 2 });
-const runs = MOMENTS.map(([name, at]) => ({ at, ...JSON.parse(readFileSync(`out/runs/${name}.json`, 'utf8')) }));
+const runs = MOMENTS.map(([name, at, look]) => ({ at, look, ...JSON.parse(readFileSync(`out/runs/${name}.json`, 'utf8')) }));
 const picture = await page.evaluate((runs) => {
   const a = K.app;
   a.keep = () => {};
@@ -54,7 +55,7 @@ const picture = await page.evaluate((runs) => {
     g.stroke();
     g.clip();
     const s = shots[i];
-    const [fx, fy, w] = [[0.62, 0.72, 1080], [0.52, 0.56, 920]][i];
+    const [fx, fy, w] = runs[i].look;
     const h = (w * s.height) / s.width;
     g.drawImage(s, 920 - fx * w, [155, 490][i] - fy * h, w, h);
     g.restore();
