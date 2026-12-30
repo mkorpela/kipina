@@ -85,7 +85,7 @@ async function size(phone, [width, height, sides = 0, bottom = 0]) {
   const panels = await page.evaluate(async () => {
     const gift = (g) => ({ ...g, head: g.name, boom: g.sound, gift: true });
     window.panels = [...K.INTRO.map((p, i) => [`intro${i + 1}`, p]), ...Object.entries(K.GIFTS).filter(([, g]) => g.art).map(([k, g]) => [`gift-${k}`, gift(g)]), ...Object.entries(K.GAVE).filter(([, g]) => g.art).map(([k, g]) => [`gave-${k}`, gift(g)]), ...K.PAGES.map((p, i) => [`page${i + 1}`, { ...p, page: `Page ${i + 1} of 8` }]),
-      ...K.ENDING.map((p, i) => [`end${i + 1}`, p]), ['foxes', K.ENDING_17], ['foxes-awake', K.ENDING_17_AWAKE], ['end-tuuli', { ...K.ENDING.at(-1), text: K.ENDING_TUULI }], ...K.OUTSIDE.map((p, i) => [`outside${i + 1}`, p]), ['secret', { ...K.SECRET, text: K.SECRET_17.replace('We are keeping', `${K.SECRET_UNTO}We are keeping`) }], ['letter', { letter: true }]];
+      ...K.ENDING.map((p, i) => [`end${i + 1}`, p]), ['foxes', K.ENDING_17], ...K.OUTSIDE.map((p, i) => [`outside${i + 1}`, p]), ['secret', { ...K.SECRET, text: K.SECRET.text.replace('We are keeping', `${K.SECRET_UNTO}We are keeping`) }], ['letter', { letter: true }]];
     await Promise.all(window.panels.map(([, p]) => p.art && K.app.art.get(p.art)));
     return window.panels.map(([n]) => n);
   });
@@ -130,9 +130,9 @@ async function size(phone, [width, height, sides = 0, bottom = 0]) {
   }));
   await shot('play');
   // Every hint, with its picture and its words, stays clear of the buttons and of the first lamps of health.
-  for (const id of ['station', 'drop', 'bounce', 'mend', 'fizz', 'empty', 'field', 'field2', 'crackle', 'ride']) {
+  for (const id of ['station', 'drop', 'bounce', 'mend', 'fizz', 'empty', 'field', 'field2', 'crackle']) {
     say(`the hint ${id}`, await page.evaluate(async (id) => {
-      const text = { mend: K.TIP_MEND, fizz: K.TIP_FIZZ, empty: K.TIP_EMPTY, field: K.TIP_FIELD[0], field2: K.TIP_FIELD[1], crackle: K.TIP_EEL, ride: K.MOTHS.ride }[id] || K.TIPS.find((t) => t.id === id).text;
+      const text = { mend: K.TIP_MEND, fizz: K.TIP_FIZZ, empty: K.TIP_EMPTY, field: K.TIP_FIELD[0], field2: K.TIP_FIELD[1], crackle: K.TIP_EEL }[id] || K.TIPS.find((t) => t.id === id).text;
       const e = $('tip');
       e.style.transition = 'none';
       K.app.note(text, 380, K.TIP_PICTURES[id]);
@@ -242,7 +242,9 @@ async function touches() {
   const falls = await page.evaluate(async () => {
     const a = K.app;
     const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
-    const save = [2, 1, a.now.taken, 0, 3, 5000, 0, 64, 0, 57, 5, 2, 0, 0, 1];
+    // Two lamps that are not on the bridge, where the Warden puts them out.
+    const lamps = 3 << 10;
+    const save = [2, 1, a.now.taken, 0, 3, 5000, 0, 64, 0, 57, lamps, 2, 0, 0, 1];
     a.goOn(save);
     const offers = [];
     for (let i = 1; i <= 4; i++) { a.now.deaths = i; a.ease(a.now); offers.push(a.screen); if (a.screen && i > 3) a.close(); if (i === 3) { await wait(400); $('ease-yes').click(); } }
@@ -251,7 +253,7 @@ async function touches() {
     a.settings();
     const word = $('o-courage').textContent;
     $('o-courage').click();
-    return { offers, gentle, word, back: a.now.maxHp, same: [2, 4, 8, 9, 10, 11, 12, 14].every((i) => kept[i] === a.engine.save()[i]) && kept[9] === 57 && kept[10] === 5 && kept[3] === 0 };
+    return { offers, gentle, word, back: a.now.maxHp, same: [2, 4, 8, 9, 10, 11, 12, 14].every((i) => kept[i] === a.engine.save()[i]) && kept[9] === 57 && kept[10] === lamps && kept[3] === 0 };
   });
   say(JSON.stringify(falls) === JSON.stringify({ offers: [null, null, 'ease', null], gentle: { max: 7, sturdy: 1 }, word: 'Switch to Brave', back: 4, same: true }), `falls: ${JSON.stringify(falls)}`);
   say(!problems.length, problems.join(' | '));

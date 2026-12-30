@@ -34,6 +34,8 @@ pub const ICE: u8 = 17
 pub const TANK: u8 = 18
 /// The sluice door of the bilge, which opens once no water stands against it.
 pub const SLUICE: u8 = 19
+/// Beds, buckets and boxes in the doorway of the bridge. It takes two to bring them down.
+pub const PILE: u8 = 20
 
 /// Something the map places in the world: its letter and the tile it stands in.
 @derive(Copy)
@@ -68,8 +70,6 @@ pub struct World {
     thawed: bool
     /// How high the water stands in the bilge.
     water: f32
-    /// Somebody has told the big moths to mind their wings.
-    friends: bool
     /// How fast the player is moving. In water the tail only glows while it moves.
     stir: f32
     /// How fast it goes sideways, and whether the claws have just come out.
@@ -77,6 +77,10 @@ pub struct World {
     claws: bool
     /// A moth sits on the tail already.
     sat: bool
+    /// The pile in the doorway of the bridge has come down.
+    down: bool
+    /// The lit lamp that the Warden is after, or NOWHERE.
+    lure: f32
 }
 
 /// A camera room, in screens.
@@ -162,6 +166,7 @@ priv fn tile_of(letter: u8) -> u8 {
         'I' => ICE,
         '&' => TANK,
         '~' => SLUICE,
+        '@' => PILE,
         _ => AIR,
     }
 }
@@ -196,7 +201,7 @@ pub fn World.new() -> World {
     }
     for m in later { marks.push(m) }
     for m in newest { marks.push(m) }
-    World { tiles, marks, skills: SKILLS, gentle: false, shut: false, warm: false, open_a: 0, open_b: 0, lit: false, power: false, thawed: false, water: LEVELS[0], friends: false, stir: 0.0, run: 0.0, claws: false, sat: false }
+    World { tiles, marks, skills: SKILLS, gentle: false, shut: false, warm: false, open_a: 0, open_b: 0, lit: false, power: false, thawed: false, water: LEVELS[0], stir: 0.0, run: 0.0, claws: false, sat: false, down: false, lure: NOWHERE }
 }
 
 /// The tile at a column and row. Everything off the map is hull.
@@ -274,6 +279,7 @@ pub fn World.stops(w: World, tile: u8, phasing: bool) -> bool {
         ICE => !w.thawed,
         TANK => true,
         SLUICE => w.water < SILL_TOP,
+        PILE => !w.down,
         _ => false,
     }
 }

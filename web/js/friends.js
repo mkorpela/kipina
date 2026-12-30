@@ -6,7 +6,7 @@
   const near = (a, b, by) => Math.abs(a - b) < by;
   const roomOf = (x, y) => K.RECTS.findIndex((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
   // The one bit for each thing that somebody gives. As in engine/body.blood.
-  const G = K.GOT = { EMBER: 1 << 21, NIGHT_LIGHT: 1 << 22, STREAK: 1 << 23, BELL: 1 << 24, SPRING: 1 << 25, OIL: 1 << 26, LANTERN: 1 << 27, DYES: 1 << 28, FRIENDS: 1 << 29, WHISTLE: 1 << 30, CONFISCATED: 1 << 31 };
+  const G = K.GOT = { EMBER: 1 << 21, NIGHT_LIGHT: 1 << 22, COURIER: 1 << 23, BELL: 1 << 24, SPRING: 1 << 25, OIL: 1 << 26, LANTERN: 1 << 27, DYES: 1 << 28, WHISTLE: 1 << 30, CONFISCATED: 1 << 31 };
   const LOOSE = ['tray', 'cushion', 'seat', 'lid'];
   // The colours of the scarf, and its shadow. The first is the one Kipinä came with.
   K.SCARVES = [['#e8571f', '#a92f16'], ['#2f8fe0', '#1a5596'], ['#4fae46', '#2b6a2a'], ['#9a5fe0', '#5c3496'], ['#f07ab0', '#a8437a']];
@@ -61,6 +61,7 @@
     whereIs(who) {
       const e = this.engine;
       if (who === 'tuuli') { const m = this.tuuliAt === 'bed' ? { col: e.pod.col + 2.6, row: e.pod.row } : e.stool; return [m.col * 16 + 8, m.row * 16 - 20]; }
+      if (who === 'courier' && this.engine && K.app.now?.mate.how) return [K.app.now.mate.x + 5, K.app.now.mate.y - 12];
       if (who === 'courier') { const m = e.finds.find((f) => f.what === 'L'); return [m.col * 16 + 8, m.row * 16 - 20]; }
       return null;
     },
@@ -167,13 +168,12 @@
       const x = m.col * 16 + 8;
       const y = m.row * 16 + 17;
       if (!this.sees(x, y - 40, 0, 40)) return;
-      const awake = !!(s.abilities & G.STREAK);
+      const awake = !!(s.abilities & G.COURIER);
       const k = 0.5 + 0.5 * Math.sin(this.time * 0.03);
       const since = this.stirred ? this.time - this.stirred.at : 999;
-      const shiver = since < 70 && !awake ? Math.sin(since * 1.1) * 0.9 * (1 - since / 70) : 0;
-      const high = 25 * (awake ? K.ATLAS.oldFoxHi[3] / K.ATLAS.oldFox[3] : 1);
-      this.place(awake ? 'oldFoxHi' : 'oldFox', x + shiver, y, { high, tall: awake ? 1 + Math.sin(this.time * 0.07) * 0.012 : 1, face: awake && s.x < x ? -1 : 1 });
-      this.glow(x - 3, y - 4, awake ? 40 : 26 + 6 * k, `rgba(255,190,90,${0.35 + 0.2 * k})`);
+      const shiver = since < 70 ? Math.sin(since * 1.1) * 0.9 * (1 - since / 70) : 0;
+      if (!awake) this.place('oldFox', x + shiver, y, { high: 25 });
+      if (!awake) this.glow(x - 3, y - 4, 26 + 6 * k, `rgba(255,190,90,${0.35 + 0.2 * k})`);
       if (!(s.taken & (1 << i))) { this.place('envelope', x + 14, y - 26 + Math.sin(this.time * 0.05) * 2, { wide: 14, mid: true }); return; }
       // What it would take to wake it, in pictures: what is there already is in colour.
       if (awake || !near(s.x, x, 120)) return;

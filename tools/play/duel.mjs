@@ -31,7 +31,9 @@ export const DUELS = {
   // In the pool, and with all the breath in the world.
   eel: { kind: 11, letter: 'q', moves: 3, cells: 2, from: [84, 99], at: [97, 98], skills: [[26, 3, 200, 0.16, 60000, 1]] },
   stoker: { kind: 6, letter: 'K', moves: 3, cells: 3, from: [157, 82], at: [167, 82], limit: 180 },
-  warden: { kind: 3, letter: 'W', moves: 7, cells: 5, at: [111, 14], limit: 180 },
+  // Nobody gets there without Courier 17, and some come out of it alone. The two lamps are where a bulb can be had.
+  warden: { kind: 3, letter: 'W', moves: 7, cells: 5, at: [108, 14], limit: 180, earned: 1 << 23, lamps: [96, 113] },
+  alone: { kind: 3, letter: 'W', moves: 7, cells: 5, at: [108, 14], limit: 180, lamps: [96, 113] },
   // The rooms against the clock. Each crack and the loose thing to press over it, nearest first, before the air is gone the first time.
   leak: { kind: 14, letter: 'A', moves: 3, cells: 3, from: [36, 90], at: [36, 90], limit: 90, plugs: [[3, 2], [2, 1], [0, 0]] },
   shift: { kind: 13.5, letter: 'C', moves: 3, cells: 3, from: [136, 99], at: [134, 99], limit: 120 },
@@ -41,6 +43,7 @@ export async function arena() {
   const { K, e } = await engine();
   const dice = e.findDice();
   const at = Object.fromEntries(K.HEAD.map((n, i) => [n, i]));
+  const MATE = K.HEAD.length + 47; // where the sheet tells about Courier 17
   const B = K.BUTTON;
   const memory = () => e.e.memory.buffer;
   // The quickest way from crack to crack, which the made-up people follow as well as they can. For each: how to have all the time in the world, the letter, and what says that it is done.
@@ -95,7 +98,7 @@ export async function arena() {
     let cells = d.cells + (night ? 1 : 0);
     e.finds.forEach((f, i) => { if (f.what === '+' && cells > 0) { cells--; taken |= 1 << i; } });
     e.drop();
-    e.load([3, 0, taken, 0, 1, 0, 0, gentle ? 1 : 0, earned, 0, 0, 0, 0, 0, 0], seed);
+    e.load([3, 0, taken, 0, 1, 0, 0, gentle ? 1 : 0, earned | (d.earned || 0), 0, 0, 0, 0, 0, 0], seed);
     for (const more of d.skills || []) e.e.kip_skill(e.game, ...more);
     if (skill) e.e.kip_skill(e.game, d.kind * 2 + (night ? 1 : 0), ...skill);
     const [col, row] = d.from || [97, 14];
@@ -106,6 +109,7 @@ export async function arena() {
     let f;
     const look = () => { e.e.kip_read(e.game, e.sheet, 512); f = new Float32Array(memory(), e.sheet, 512); };
     const foe = K.HEAD_LEN;
+    const bridge = (d.lamps || []).map((c) => 1 << e.lamps.findIndex((l) => l.col === c && l.row === 14));
     const goal = d.cross ? d.cross * 16 : cross ? (c + 7) * 16 : 0;
     const timed = route || d.letter === 'C';
     const prize = task ? task.prize : 524288;
@@ -129,7 +133,8 @@ export async function arena() {
     const owned = () => (task?.over && f[at[task.over]]) || (f[at.abilities] | (f[at.abilitiesHigh] << 16)) & prize;
     const over = () => { if (timed) return owned(); if (goal) return f[at.x] > goal; if (d.letter === 'K') return f[at.warm]; if (d.letter === 'W') return f[at.freed]; count(); return left <= 0; };
     const acts = [0, 0, B.JUMP, B.STRIKE, B.STRIKE, B.JUMP | B.STRIKE, d.moves & 2 ? B.DASH : 0, B.DOWN | B.STRIKE, B.UP | B.STRIKE];
-    const any = () => who === 'leak' || f[at.wet] ? [0, B.LEFT, B.RIGHT][rnd(3)] | [0, B.UP, B.DOWN][rnd(3)] | (who !== 'leak' && !rnd(3) ? B.STRIKE : rnd(4) ? 0 : rnd(4) ? B.JUMP : B.DASH) : [0, B.LEFT, B.RIGHT][rnd(3)] | acts[rnd(acts.length)];
+    const lamp = () => d.lamps && f[at.near] === 108 && f[at.charge] >= 3 && f[at.hp] < f[at.maxHp];
+    const any = () => lamp() && !rnd(4) ? B.SPARK : who === 'leak' || f[at.wet] ? [0, B.LEFT, B.RIGHT][rnd(3)] | [0, B.UP, B.DOWN][rnd(3)] | (who !== 'leak' && !rnd(3) ? B.STRIKE : rnd(4) ? 0 : rnd(4) ? B.JUMP : B.DASH) : [0, B.LEFT, B.RIGHT][rnd(3)] | acts[rnd(acts.length)];
     const plan = (start) => { const out = [...start]; while (out.length < LONG) { const m = any(); for (let i = m === B.DOWN ? 5 + rnd(9) : rnd(3); i >= 0 && out.length < LONG; i--) out.push(m); } return out; };
 
     // How far along the way to the next valve this place is. Off the way counts against it.
@@ -141,7 +146,7 @@ export async function arena() {
       // Loose things drift off, so close to one it is where it is now that counts.
       if (grab) {
         let close = 90;
-        for (let i = K.HEAD.length; i < K.HEAD_LEN; i += 3) if (f[i] && !f[i + 2]) close = Math.min(close, Math.hypot(f[i] - f[at.x] - 5, f[i + 1] - f[at.y] - 7));
+        for (let i = K.HEAD.length; i < K.HEAD.length + 12; i += 3) if (f[i] && !f[i + 2]) close = Math.min(close, Math.hypot(f[i] - f[at.x] - 5, f[i + 1] - f[at.y] - 7));
         if (close < 90) return n * 900 + 400 - close * 2;
       }
       let [top, spot] = [-Infinity, 0];
@@ -154,8 +159,12 @@ export async function arena() {
     e.settle();
     let best = plan([]);
     let frames = 0;
+    let full = f[at.charge];
     let knocks = 0;
     let at_thing = 0;
+    // Lamps lit, drops of light taken, and whether the courier has had to sit down.
+    const tally = { lit: 0, healed: 0, mate: 0, burns: [] };
+    const burning = bridge.map(() => 0);
     // What the machine did, by the number of each state, and how often.
     const did = {};
     let state = -1;
@@ -187,6 +196,8 @@ export async function arena() {
         if (route) score += along() + (foeHp - left) * 12;
         if (d.letter === 'C') { const [sum, near] = crowd(); score += Math.max(-4, mob - sum) * 7 - (near < 26 ? 6 : near > 150 ? 3 : 0); }
         const away = timed ? 0 : goal ? Math.max(0, goal - f[at.x]) : near;
+        // Whoever is hurt and has light in the tail goes to a dark lamp when there is time for it.
+        if (d.lamps && f[at.charge] >= 3 && f[at.hp] < f[at.maxHp]) score -= Math.min(...d.lamps.map((c, i) => (f[at.lamps1] & bridge[i] ? 400 : Math.abs(c * 16 + 3 - f[at.x])))) * 0.05;
         score += (f[at.hp] - hp) * 60 + (goal || timed ? 0 : (foeHp - left) * 9) - away * (goal ? 0.12 : 0.03);
         if (score > top) { top = score; best = way; }
       }
@@ -202,12 +213,23 @@ export async function arena() {
         frames++;
         if (!goal && f[foe + 7] !== state) { state = f[foe + 7]; did[state] = (did[state] || 0) + 1; }
         if (f[at.hp] < had) knocks += had - f[at.hp];
+        if (d.lamps) {
+          if (f[at.hp] > had) tally.healed++;
+          if (f[at.charge] < full - 1) tally.lit++;
+          full = f[at.charge];
+          if (f[MATE] === 5 && !tally.mate) tally.mate = frames / 60;
+          // How long a lamp burns.
+          bridge.forEach((b, i) => {
+            if (f[at.lamps1] & b) burning[i]++;
+            else { if (burning[i]) tally.burns.push(burning[i] / 60); burning[i] = 0; }
+          });
+        }
         if (route && f[at.spiked]) return { won: false, secs: frames / 60, knocks };
-        if (f[at.dead]) return { won: false, secs: frames / 60, knocks, did };
-        if (over()) return { won: true, secs: frames / 60, knocks, did };
+        if (f[at.dead]) return { won: false, secs: frames / 60, knocks, did, ...tally };
+        if (over()) return { won: true, secs: frames / 60, knocks, did, ...tally };
       }
       best = plan(best.slice(1));
     }
-    return { won: false, late: true, secs: frames / 60, knocks, did };
+    return { won: false, late: true, secs: frames / 60, knocks, did, ...tally };
   };
 }

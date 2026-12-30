@@ -64,6 +64,9 @@ pub fn on_rail(at: f32) -> (f32, f32) {
     RAIL[RAIL.len() - 1]
 }
 
+/// No floor, or no foe.
+const NOBODY: u64 = 999
+
 /// Which floor that is, counted from the lowest, or none in a shaft.
 priv fn floor_at(at: f32) -> u64 {
     for i in 0..FLOORS.len() { if at >= FLOORS[i].0 && at <= FLOORS[i].1 { return i } }

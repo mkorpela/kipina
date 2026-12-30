@@ -3,6 +3,7 @@
 ///   #  hull, can be climbed with the claws     o  slick hull, cannot be climbed
 ///   =  ledge, solid from above only            ^  spikes
 ///   %  static, crossed only while dashing      D  a gate, shut during a fight
+///   @  whatever the Warden has piled up in the doorway of the bridge
 ///   u  updraft                                 B  boiler door, open once the Stoker is calm
 ///   x y  plates that open the shutters X Y for a while    z  lamp-eye that opens the shutter Z
 ///   H  bulkhead, shut until the first lamp is lit
@@ -21,7 +22,7 @@
 ///   k j  nuts and a spare cell that came later, in rooms that a new move is worth going back to
 ///   i  the brass nose, which smells out the next place on the map
 ///   c  crawler    f  wisp    t  sentry    r  tumbler    d  doorman    h  great stamp    K  the Stoker    W  the Warden
-///   p  carrier, full of mites    q  eel    m  three moths    w  a very big one
+///   p  carrier, full of mites    q  eel    m  three moths
 namespace kipina
 
 pub const SCREEN_W: u64 = 30
@@ -372,9 +373,9 @@ const STAIR: str = """
     ##uuu..............oo===....##
     ##uuu..............oo.......##
     ##uuu....*.........oo.......##
-    ##uuu...===........oo....===..
-    ##uuu..............oo.........
-    ##uuu.l.d..........oo..S......
+    ##uuu...===........oo....===@@
+    ##uuu..............oo.......@@
+    ##uuu.l.d..........oo..S....@@
     ############......############
     ############......############
     """
@@ -394,7 +395,7 @@ const ARENA: str = """
     ##..........................##
     DD....===............===....##
     DD..........................##
-    DD....l..............W....l.##
+    DD....l...........W....l....##
     ##############################
     ##############################
     """
@@ -569,7 +570,7 @@ const OUTSIDE_EAST: str = """
     ............................##
     ............................##
     ...........................###
-    ..........w................###
+    ..........m................###
     .......................6...###
     ......................===..###
     ...........................###

@@ -103,12 +103,12 @@ priv fn Sheet.put(mut s: Sheet, mut out: [f32], v: f32) {
 @inline
 priv fn Sheet.flag(mut s: Sheet, mut out: [f32], v: bool) { s.put(mut out, if v { 1.0 } else { 0.0 }) }
 
-pub const HEAD: u64 = 144
+pub const HEAD: u64 = 160
 pub const FOE_LEN: u64 = 13
 pub const SHOT_LEN: u64 = 5
 pub const EVENT_LEN: u64 = 4
 
-/// Write the frame: 144 numbers about the player and the game, then foes, shots and events.
+/// Write the frame: 160 numbers about the player and the game, then foes, shots and events.
 /// `web/js/engine.js` names every slot. Answers how many numbers there were.
 @export("kip_read")
 pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
@@ -208,7 +208,6 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
     s.put(mut out, b.dash_y)
     s.flag(mut out, g.knows_moths())
     s.flag(mut out, g.drained)
-    s.put(mut out, if g.mount == NOBODY { 0.0 } else { g.mount.to_f32() + 1.0 })
     for i in 0..4u64 {
         let t = if i < g.loose.len() { g.loose[i] } else { Loose { x: 0.0, y: 0.0, vx: 0.0, vy: 0.0, plugs: 0, swing: 0 } }
         s.put(mut out, t.x)
@@ -220,6 +219,18 @@ pub fn kip_read(game: u64, mut out: [f32]) -> u32 {
     // The drops of light at each lamp, and a part of the next one.
     for i in 0..32u64 { s.put(mut out, g.glow_of(i)) }
     s.put(mut out, g.purses.to_f32())
+    // Courier 17, and the pile in the doorway of the bridge.
+    s.put(mut out, g.mate.how.to_f32())
+    s.put(mut out, g.mate.x)
+    s.put(mut out, g.mate.y)
+    s.put(mut out, g.mate.pose.to_f32())
+    s.put(mut out, g.mate.hp.to_f32())
+    s.put(mut out, g.mate.mercy.to_f32())
+    s.put(mut out, g.mate.strike.to_f32())
+    s.put(mut out, g.mate.aim.to_f32())
+    s.put(mut out, g.mate_hp().to_f32())
+    s.put(mut out, g.rocking.to_f32())
+    s.flag(mut out, g.world.down)
     s.at = HEAD
     for f in g.foes {
         s.put(mut out, f.kind.to_f32())

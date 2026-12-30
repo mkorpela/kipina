@@ -72,21 +72,7 @@ K.Meetings = {
         if (!s.done) this.soon(620, () => this.speaker.say('boots'));
         return true;
       case E.STIRRED: this.stirs(e, s); return true;
-      case E.LOOKED:
-        play('moth');
-        fx.ring(e.x, e.y, 60, '#ffe29a', 34);
-        fx.burst(e.x, e.y, 26, 1.6, ['#ffe29a', '#d9c2ff', '#ffffff'], 1.6, -0.01, 60);
-        this.note(K.MOTHS.big, 360);
-        return true;
       case E.GAVE: this.gave(e.value, s); return true;
-      case E.BUFFETED:
-        play('flap');
-        fx.word(pick(['FWUMP!', 'WHOOF!', 'FLAP!']), mid, s.y - 20, 16, '#e7dcff', '#5a4490');
-        fx.puff(mid, s.y + 7, 7, 14, '#cfc4e6');
-        fx.bump(3);
-        this.input.rumble(0.5, 0.1, 120);
-        this.tip('buffeted', K.MOTHS.buffeted);
-        return true;
       case E.SETTLED:
         play('settle');
         fx.burst(mid - s.face * 8, s.y + 5, 5, 0.8, ['#d9c2ff', '#ffffff'], 1.2, 0, 30);
@@ -98,13 +84,6 @@ K.Meetings = {
       case E.SCATTERED: play('flap'); play('shine'); fx.ring(mid, s.y + 7, 26, '#ffd257', 16); fx.burst(mid, s.y + 4, 12, 1.8, ['#d9c2ff', '#8a74c4'], 1.5, 0, 34); return true;
       case E.GRABBED: play('grab'); fx.ring(e.x, e.y, 22, '#ffe29a', 14); return true;
       case E.LET_GO: play('grab'); return true;
-      case E.MOUNTED:
-        play('settle'); play('flap');
-        fx.word('HUP!', mid, s.y - 20, 17, '#fdfaf0', '#6a4fb0');
-        fx.puff(mid, s.y + 14, 7, 18, '#cfc4e6');
-        this.tip('ride', K.MOTHS.ride);
-        return true;
-      case E.HOPPED_OFF: play('jump'); play('flap'); fx.puff(mid, s.y + 14, 6, 12, '#cfc4e6'); return true;
       case E.SPOTTED:
         play('warn');
         fx.ring(e.x, e.y, 34, '#ff5a3c', 20);
@@ -199,6 +178,7 @@ K.Meetings = {
     p.tending = 14;
     const has = [e.value & 1, e.value & 2, e.value & 4];
     if (has.every(Boolean)) {
+      p.oldIs.woke = p.time;
       ['bell', 'winding', 'hello'].forEach((n, i) => this.soon(6 + i * 34, () => this.sound.fxPlay(n)));
       this.soon(10, () => p.fx.word('DING DONG!', e.x, e.y - 40, 20, '#fdfaf0', '#c98a1f'));
       this.soon(46, () => p.fx.word('KRRRK-TIK-TIK!', e.x, e.y - 34, 18, '#fdfaf0', '#3a6fc0'));
@@ -224,7 +204,7 @@ K.Meetings = {
       this.input.rumble(0.4, 0.8, 300);
       this.tell([{ ...it, head: it.name, boom: it.sound, gift: true }], () => {
         this.close();
-        if (bit === 23) this.soon(20, () => this.painter.fx.say(K.COURIER.talk[1], 'courier', 260));
+        if (bit === 23) this.soon(20, () => this.painter.fx.say(this.nextLine('courier', K.COURIER.talk), 'courier', 260));
         if (bit === 31) this.soon(20, () => this.painter.fx.say(K.CURFEW.off, 'curfew', 200));
       });
     });
@@ -244,10 +224,10 @@ K.Meetings = {
 
   // ── The creature book ────────────────────────────────────────────────────
 
-  // Somebody small has written down what the moths want, one of them has had its look, or the letter is read.
-  mothsExplained(s) { return !!s && (!!s.done || !!(s.abilities & K.GOT.FRIENDS) || this.engine.finds.some((f, i) => f.what === 'M' && s.taken & (1 << i))); },
+  // Somebody small has written down what the moths want, or the letter is read.
+  mothsExplained(s) { return !!s && (!!s.done || this.engine.finds.some((f, i) => f.what === 'M' && s.taken & (1 << i))); },
 
-  pageOf(f) { return K.BOOK.find((b) => b.kind === f.kind && !!b.night === (f.kind === 4 && f.night)); },
+  pageOf(f) { return K.BOOK.find((b) => b.kind === f.kind); },
 
   // A creature counts as met once it has been in sight for a moment. A guardian has to wait until the
   // fight is over, since the news would lie on its bar of health.
@@ -266,7 +246,7 @@ K.Meetings = {
     for (const f of s.foes) {
       if (f.hp <= 0 || f.x < x || f.y < y || f.x > x + K.VIEW_W - 12 || f.y > y + K.VIEW_H - 12) continue;
       met(this.pageOf(f));
-      if (f.night && f.kind !== 4) met(K.BOOK.find((b) => b.id === 'night'));
+      if (f.night) met(K.BOOK.find((b) => b.id === 'night'));
     }
   },
 

@@ -9,7 +9,7 @@ const store = {};
 const ctx = vm.createContext({ K, console, document: { getElementById: () => null }, localStorage: {}, Math, Set, Object });
 K.memory = { get: (k) => store[k] ?? null, set: (k, v) => { store[k] = v; } };
 K.options = { scarf: 0 };
-K.GOT ||= { NIGHT_LIGHT: 1 << 22, STREAK: 1 << 23, FRIENDS: 1 << 29 };
+K.GOT ||= { NIGHT_LIGHT: 1 << 22, COURIER: 1 << 23 };
 K.App = class {};
 vm.runInContext(readFileSync('web/js/meet.js', 'utf8'), ctx);
 Object.assign(K.App.prototype, K.Meetings);
@@ -27,7 +27,7 @@ const talk = (a, s, times) => { const ids = []; for (let i = 0; i < times; i++) 
   console.log(`quiet game: ${ids.length} things said in ${said.length} bubbles, ${new Set(said).size} different`);
 }
 {
-  const [a] = make(); store.tuuli = []; a.remember(); a.tips.add('ride');
+  const [a] = make(); store.tuuli = []; a.remember();
   K.options.scarf = 1;
   const all = { ...base, hp: 1, abilities: -1 >>> 0, seen: -1 >>> 0, lamps: 0x7ffffff, nuts: 200, deaths: 9, drained: 1, escaped: 1, done: 1, has: 'L' };
   const ids = new Set([...talk(a, { ...all, done: 0 }, 120), ...talk(a, all, 60)]);

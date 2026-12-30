@@ -79,7 +79,5 @@ const pinned = (dx, dy) => Object.fromEntries(Object.entries(K.MOTH).map(([n, [x
 K.FOES[4].at = pinned(51, 10);
 // On a tail its wings are down most of the time, and those are in the middle.
 K.MOTH_SITS = pinned(42, -40);
-// A moth as big as a rowing boat.
-K.BIG_MOTH = { ...K.FOES[4], w: 56, h: 34, scale: 0.36 };
 // The night shift stands just like its daytime self.
 for (const f of K.FOES) for (const n of Object.keys(f.at)) if (K.ATLAS[`${n}X`]) f.at[`${n}X`] = f.at[n];

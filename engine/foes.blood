@@ -7,8 +7,7 @@ pub const CRAWLER: u8 = 0
 pub const WISP: u8 = 1
 pub const SENTRY: u8 = 2
 pub const WARDEN: u8 = 3
-/// It hurts nobody. The big ones outside do not know their own strength, though. For a moth, `night`
-/// means that it is one of those.
+/// It hurts nobody. It only wants to see the light.
 pub const MOTH: u8 = 4
 pub const TUMBLER: u8 = 5
 pub const STOKER: u8 = 6
@@ -35,8 +34,6 @@ pub const STUNNED: u8 = 7
 pub const KNEEL: u8 = 8
 /// Waiting for the fight to start.
 pub const WATCH: u8 = 9
-/// A big moth with a fox on its back.
-pub const BEAR: u8 = 10
 /// No order to follow any more: a machine about its old work, after the letter.
 pub const CALM: u8 = 11
 
@@ -72,6 +69,8 @@ pub struct Foe {
     daze: u8
     /// A wisp only pretends to dive this time.
     feint: u8
+    /// The last swipe of Courier 17 that hit it.
+    nip: u32
 }
 
 @derive(Copy)
@@ -100,7 +99,7 @@ pub fn Foe.size(f: Foe) -> (f32, f32) {
         CRAWLER => (20.0, 13.0),
         WISP => (14.0, 16.0),
         SENTRY => (16.0, 18.0),
-        MOTH => if f.night { (56.0, 34.0) } else { (26.0, 16.0) },
+        MOTH => (26.0, 16.0),
         TUMBLER => (17.0, 16.0),
         STOKER => (34.0, 36.0),
         DOORMAN => (18.0, 24.0),
@@ -136,6 +135,7 @@ pub fn Foe.plain(kind: u8) -> Foe {
         id: 0,
         daze: 0,
         feint: 0,
+        nip: 0,
     }
 }
 
@@ -145,7 +145,7 @@ pub fn Foe.from_mark(m: Mark) -> Option<Foe> {
         'c' => CRAWLER,
         'f' => WISP,
         't' => SENTRY,
-        'm' | 'w' => MOTH,
+        'm' => MOTH,
         'r' => TUMBLER,
         'K' => STOKER,
         'd' => DOORMAN,
@@ -156,7 +156,6 @@ pub fn Foe.from_mark(m: Mark) -> Option<Foe> {
         _ => return .None,
     }
     let f = Foe.plain(kind)
-    f.night = m.what == 'w'
     let (wide, high) = f.size()
     f.x = m.col.to_f32() * TILE + (TILE - wide) * 0.5
     f.y = (m.row + 1).to_f32() * TILE - high
@@ -174,9 +173,10 @@ pub fn Foe.at_ease(f: Foe) -> bool { f.state == KNEEL || f.state == WATCH || f.s
 /// Alive, and so without any orders about lights. Everything else on board has them.
 pub fn Foe.alive(f: Foe) -> bool { f.kind == MOTH }
 
-/// How many bulbs a touch of it costs. The night shift and a guardian at full tilt hit twice as hard.
+/// How many bulbs a touch of it costs. The night shift hits twice as hard, and so does a guardian that charges or
+/// comes down on somebody.
 pub fn Foe.weight(f: Foe) -> u8 {
-    if f.night || ((f.kind == WARDEN || f.kind == STOKER) && f.state == RUSH) { 2 } else { 1 }
+    if f.night || ((f.kind == WARDEN || f.kind == STOKER) && f.state == RUSH) || (f.kind == WARDEN && f.state == LEAP) { 2 } else { 1 }
 }
 
 /// A solid hit stops an ordinary machine that is just gathering itself to attack, and pushes a
@@ -606,53 +606,29 @@ const STILL: f32 = 0.35
 /// player could wait for them anywhere on the ship.
 const HOME_X: f32 = 130.0
 const HOME_Y: f32 = 120.0
-/// How near it has to be for a good look, and how long that takes.
-const LOOKS_FROM: f32 = 62.0
-pub const LOOKS_FOR: u32 = 100
-
-/// Sail to and fro around home, and go and look at any light nearby. A small one settles on whoever
-/// carries it and stands still, and is gone with the first step. Then the next one has its turn. A big one comes much too close, unless the light holds still
-/// and lets itself be looked at. After that they all know how big they are.
+/// Sail to and fro around home, and go and look at any light nearby. It settles on whoever carries it and stands
+/// still, and is gone with the first step. Then the next one has its turn.
 priv fn Foe.glide(mut f: Foe, w: World, px: f32, py: f32, mut events: Vec<Event>) {
     let (wide, high) = f.size()
     let mid_x = f.x + wide * 0.5
     let mid_y = f.y + high * 0.5
-    let waits = !f.night && f.state != CROUCH && (w.stir > STILL || w.sat)
-    // A friend comes down beside whoever stands still, low enough to climb on.
-    // It keeps still for a while longer, so that they can.
-    if f.night { f.left = if w.stir < STILL { 110 } else { tick(f.left) } }
-    let kneels = f.night && w.friends && f.left > 0
-    let holds = kneels && f.left < 110 && distance(px - mid_x) < 80.0 && distance(py - mid_y) < 90.0
-    let dx = px - mid_x + if waits { (f.left.to_f32() - 1.0) * 22.0 } else if kneels { sign(mid_x - px) * 40.0 } else { 0.0 }
-    let dy = py - mid_y + if f.night { if kneels { -7.0 } else if w.friends { -64.0 } else { 0.0 } } else if waits { SEAT_Y - WAITS } else { SEAT_Y }
+    let waits = f.state != CROUCH && (w.stir > STILL || w.sat)
+    let dx = px - mid_x + if waits { (f.left.to_f32() - 1.0) * 22.0 } else { 0.0 }
+    let dy = py - mid_y + if waits { SEAT_Y - WAITS } else { SEAT_Y }
     let away = std.f32.sqrt(dx * dx + dy * dy) + 0.01
-    let from_home = distance(px - f.home_x) + distance(py - f.home_y)
-    let visits = if f.night { from_home < 260.0 || w.friends } else if room_at(f.home_x, f.home_y) == CURFEW_ROOM { distance(px - f.home_x - 13.0) < SPOT && distance(py - f.home_y) < 40.0 } else { distance(px - f.home_x) < HOME_X && distance(py - f.home_y) < HOME_Y }
+    let visits = if room_at(f.home_x, f.home_y) == CURFEW_ROOM { distance(px - f.home_x - 13.0) < SPOT && distance(py - f.home_y) < 40.0 } else { distance(px - f.home_x) < HOME_X && distance(py - f.home_y) < HOME_Y }
     match f.state {
-        // It hangs in the air and looks. Whoever moves now startles it.
-        VOLLEY => {
-            f.vx = toward(f.vx, std.num.clamp(dx * 0.02, -0.4, 0.4), 0.1)
-            f.vy = toward(f.vy, std.num.clamp((dy - 30.0) * 0.03, -0.6, 0.6), 0.1)
-            f.face = sign(px - mid_x)
-            if away > 180.0 { f.enter(WANDER) } else if w.stir > STILL { f.enter(RUSH) }
-        }
         RUSH => {
             // Off to see the light.
-            let speed = if f.night && !w.friends { std.num.min(0.8 + f.clock.to_f32() * 0.02, 2.6) } else { std.num.clamp(away * 0.06, 0.3, 2.3) }
-            f.vx = toward(f.vx, if holds { 0.0 } else { dx / away * speed }, 0.12)
-            f.vy = toward(f.vy, if holds { 0.0 } else { dy / away * speed }, 0.12)
+            let speed = std.num.clamp(away * 0.06, 0.3, 2.3)
+            f.vx = toward(f.vx, dx / away * speed, 0.12)
+            f.vy = toward(f.vy, dy / away * speed, 0.12)
             if distance(f.vx) > 0.2 { f.face = sign(f.vx) }
-            if f.night && !w.friends && w.stir < STILL && away < LOOKS_FROM && away > 26.0 {
-                f.enter(VOLLEY)
-            } else if f.night && !w.friends && away < 26.0 {
-                events.push(Event { what: BUFFETED, x: mid_x, y: mid_y, value: 0 })
-                f.enter(RECOVER)
-                f.rest = 110
-            } else if !f.night && !waits && away < 5.0 {
+            if !waits && away < 5.0 {
                 events.push(Event { what: SETTLED, x: mid_x, y: mid_y, value: f.left.to_u32() })
                 f.enter(CROUCH)
             }
-            if (away > 180.0 && !kneels) || !visits { f.enter(WANDER) }
+            if away > 180.0 || !visits { f.enter(WANDER) }
         }
         CROUCH => {
             // It has a seat, for as long as the fox does not stir.
@@ -671,14 +647,14 @@ priv fn Foe.glide(mut f: Foe, w: World, px: f32, py: f32, mut events: Vec<Event>
         }
         _ => {
             // Everyone in a cloud has a corner of its own.
-            let own = f.home_x + if f.night { 0.0 } else { (f.left.to_f32() - 1.0) * 26.0 }
+            let own = f.home_x + (f.left.to_f32() - 1.0) * 26.0
             if f.x > own + f.roam { f.face = -1.0 }
             if f.x < own - f.roam { f.face = 1.0 }
             let beat = ((f.clock + f.left.to_u32() * 53) % 160).to_f32() / 80.0 - 1.0
             let goal = f.home_y + (distance(beat) - 0.5) * 22.0
             f.vx = toward(f.vx, f.face * 0.6, 0.03)
             f.vy = toward(f.vy, std.num.clamp((goal - f.y) * 0.05, -0.9, 0.9), 0.06)
-            if f.rest == 0 && f.hurt == 0 && away < (if kneels { 900.0 } else { 140.0 }) && visits { f.enter(RUSH) }
+            if f.rest == 0 && f.hurt == 0 && away < 140.0 && visits { f.enter(RUSH) }
         }
     }
     f.sail(w)
@@ -693,10 +669,9 @@ pub fn Foe.circle(mut f: Foe, w: World, x: f32, y: f32) {
     if f.state != WANDER { f.enter(WANDER) }
     f.clock += 1
     let turn = f.clock + f.left.to_u32() * 50
-    let round: f32 = if f.night { 46.0 } else { 20.0 + f.left.to_f32() * 8.0 }
-    let up: f32 = if f.night { 24.0 } else { 0.0 }
+    let round = 20.0 + f.left.to_f32() * 8.0
     let to_x = x + sway(turn) * round - wide * 0.5 - f.x
-    let to_y = y - up + sway(turn + 37) * round * 0.5 - high * 0.5 - f.y
+    let to_y = y + sway(turn + 37) * round * 0.5 - high * 0.5 - f.y
     f.vx = toward(f.vx, std.num.clamp(to_x * 0.07, -1.8, 1.8), 0.09)
     f.vy = toward(f.vy, std.num.clamp(to_y * 0.07, -1.8, 1.8), 0.09)
     if distance(f.vx) > 0.2 { f.face = sign(f.vx) }
@@ -1083,6 +1058,8 @@ const WARDEN_FALL: f32 = 0.3
 const WARDEN_JUMP: f32 = 6.9
 /// Frames a leap lasts, up and down.
 const WARDEN_AIR: f32 = 46.0
+/// A lamp that is closer than this it leaps on. To any other it runs.
+const LUNGE: f32 = 150.0
 
 priv fn Foe.guard(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, mut events: Vec<Event>, mut rng: u64) {
     let (wide, high) = f.size()
@@ -1090,11 +1067,20 @@ priv fn Foe.guard(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, 
     let skill = w.skill(f)
     let angry = f.hp <= skill.hp / 2
     let warn = if angry { skill.warn * 3 / 4 } else { skill.warn }
+    // The order stands: a lamp comes before any fox, and there is no time to lose.
+    let lit = w.lure != NOWHERE
+    let goal = if lit { w.lure } else { px }
     match f.state {
         WANDER => {
             f.vx = 0.0
-            f.face = sign(px - mid)
-            if f.clock > (if angry { skill.rest * 3 / 5 } else { skill.rest }) {
+            f.face = sign(goal - mid)
+            let rest = if angry { skill.rest * 3 / 5 } else { skill.rest }
+            if lit {
+                if f.clock > rest / 2 {
+                    f.enter(if distance(goal - mid) < LUNGE { CROUCH } else { WIND_UP })
+                    events.push(Event { what: LURED, x: mid, y: f.y, value: f.state.to_u32() })
+                }
+            } else if f.clock > rest {
                 let roll = random(mut rng) % 100
                 let close = distance(px - mid) < 90.0
                 if roll < (if close { 55 } else { 35 }) {
@@ -1110,11 +1096,11 @@ priv fn Foe.guard(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, 
         CROUCH => if f.clock > warn * 5 / 6 {
             f.enter(LEAP)
             f.vy = -WARDEN_JUMP
-            f.vx = std.num.clamp((px - mid) / WARDEN_AIR, -4.2, 4.2)
+            f.vx = std.num.clamp((goal - mid) / WARDEN_AIR, -4.2, 4.2)
         }
         LEAP => {}
         WIND_UP => {
-            f.face = sign(px - mid)
+            f.face = sign(goal - mid)
             if f.clock > warn { f.enter(RUSH) }
         }
         RUSH => f.vx = f.face * skill.speed * (if angry { 1.18 } else { 1.0 })

@@ -39,6 +39,7 @@ K.App = class {
     this.ways = new K.Ways(this);
     this.remember();
     this.painter.onStop = (name) => this.sound.fxPlay(name);
+    this.painter.onClink = () => this.sound.fxPlay('nut');
     this.painter.onNut = () => this.sound.fxPlay('nut');
     // Every piece of the glass has its own note, each higher than the one before.
     this.painter.onBulb = (nth) => { this.sound.note(nth); this.input.rumble(0.1, 0.3, 60); };
@@ -141,7 +142,7 @@ K.App = class {
   // ── What each event looks and sounds like ────────────────────────────────
 
   react(e, s) {
-    if (this.meets(e, s)) return;
+    if (this.meets(e, s) || this.metMate(e, s)) return;
     const E = K.EV;
     const fx = this.painter.fx;
     const p = this.painter;
@@ -558,7 +559,7 @@ K.App = class {
     const say = (id) => this.speaker.say(id);
     if (s.done) { say('morning'); if (room === 3) say('water'); if (room === 13) this.soon(150, () => say('again')); return; }
     if (room === 13 && s.abilities & 4 && !s.freed && !this.hatchTold) { this.hatchTold = true; this.soon(40, () => this.note(this.goal(this.now), 480, K.goalDemo(this.now))); }
-    if (room === 13) { this.soon(150, () => say('knock')); if (s.moths && !(s.abilities & K.GOT.FRIENDS)) this.soon(400, () => say('bigmoth')); }
+    if (room === 13) { this.soon(150, () => say('knock')); if (s.moths) this.soon(400, () => say('shadow')); }
     if (room === 2 && s.abilities & 4) say('dent');
     if (!s.sturdy && [6, 8, 10].includes(room)) say('night');
     if (room === 10 && s.warm) return;
@@ -579,7 +580,6 @@ K.App = class {
     fx.burst(e.x + 4, e.y - 20, 14, 1.8, ['#ffd257', '#fff3c4'], 1.8, -0.02, 44);
     this.input.rumble(0.2, 0.6, 120);
     const n = K.count(s.lamps);
-    (this.painter.poured ||= [])[e.value] = this.painter.time;
     this.painter.pour(e.value, n);
     if (n === 1) this.note(K.FIRST_LAMP, 300, 'drop');
     if (!s.done) this.speaker.say({ 1: 'first', 5: 'five', 14: 'fourteen' }[n]);
@@ -828,8 +828,8 @@ K.App = class {
     Object.assign(this.painter, { pet: null, melted: this.now.thawed ? 1 : 0, tuuliAt: 'post', wokeUp: 0, stirred: null, floats: undefined, looseWas: null, stops: null, trip: null, eyes: null });
     this.painter.lights = [];
     this.painter.newHall();
-    Object.assign(this.painter, { loot: [], poured: [], pulse: null, dark: undefined, darkIn: undefined, reach: undefined, blaze: 0, burst: null, end: null, over: [] });
-    Object.assign(this.painter, { hadNuts: false, bulbs: undefined, wentOut: undefined, held: undefined, thought: null, shows: null });
+    Object.assign(this.painter, { loot: [], junk: [], hung: null, pulse: null, dark: undefined, darkIn: undefined, reach: undefined, blaze: 0, burst: null, end: null, over: [] });
+    Object.assign(this.painter, { hadNuts: false, bulbs: undefined, wentOut: undefined, wentOn: undefined, sockets: undefined, rail: 0, held: undefined, thought: null, shows: null });
     this.ways.recall();
     this.speaker.clear();
     $('tip').classList.remove('show');
@@ -990,11 +990,9 @@ K.App = class {
     this.sound.play('dawn', 2.5);
     const pages = this.pages(s);
     const panels = [...K.ENDING];
-    const foxes = this.has(s, 'L');
-    if (foxes) panels.splice(-1, 0, s.abilities & K.GOT.STREAK ? K.ENDING_17_AWAKE : K.ENDING_17);
-    if (s.abilities & K.GOT.NIGHT_LIGHT) panels.push({ ...panels.pop(), text: K.ENDING_TUULI });
+    panels.splice(-1, 0, K.ENDING_17);
     if (pages === 8) {
-      const words = foxes ? K.SECRET_17 : K.SECRET.text;
+      const words = K.SECRET.text;
       panels.push({ ...K.SECRET, text: this.has(s, 'M') ? words.replace('We are keeping', `${K.SECRET_UNTO}We are keeping`) : words });
     }
     panels.push(...K.OUTSIDE);
@@ -1217,7 +1215,7 @@ K.App = class {
     if (s.abilities & 262144) add('diver', K.PRIZES.diver.name, K.PRIZES.diver.text, 'more');
     if (s.abilities & 524288) add('card', K.PRIZES.card.name, K.PRIZES.card.text, 'card');
     if (s.abilities & 1048576) add('crack1', K.PRIZES.dust.name, K.PRIZES.dust.text, 'dust');
-    for (const bit of [21, 22, 23, 25, 26, 30, 31]) if (s.abilities & (1 << bit) && !((bit === 25 || bit === 26) && s.abilities & K.GOT.STREAK)) { const it = K.GAVE[bit]; add({ 21: 'ember', 22: 'nightlight', 23: 'strip', 25: 'mainspring', 26: 'oilcan', 30: 'whistle', 31: 'lastbulb' }[bit], it.name || it.head, it.short || it.note, it.demo); }
+    for (const bit of [21, 22, 23, 25, 26, 30, 31]) if (s.abilities & (1 << bit) && !((bit === 25 || bit === 26) && s.abilities & K.GOT.COURIER)) { const it = K.GAVE[bit]; add({ 21: 'ember', 22: 'nightlight', 23: 'strip', 25: 'mainspring', 26: 'oilcan', 30: 'whistle', 31: 'lastbulb' }[bit], it.name || it.head, it.short || it.note, it.demo); }
     if (K.count(s.lamps) >= K.FLASH_LAMPS) add('drop', K.GAVE[32].name, K.GAVE[32].short, 'flash');
     if (this.has(s, 'i')) add('nose', K.GIFTS.i.name, K.GIFTS.i.text, 'nose');
     for (const i of [4, 5, 6]) if (s.abilities & (1 << (i - 1))) add(`stamp${i}`, K.GIFTS[i].name, K.GIFTS[i].text, K.GIFTS[i].demo);
@@ -1492,7 +1490,7 @@ K.App = class {
   }
 };
 
-Object.assign(K.App.prototype, K.Meetings, K.Travel);
+Object.assign(K.App.prototype, K.Meetings, K.MateTalk, K.Travel);
 
 // An iPhone's browser keeps its bars. Only a game on the home screen has the whole screen to itself.
 K.barred = () => /iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;

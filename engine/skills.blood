@@ -27,16 +27,16 @@ pub const SKILLS: [Skill; 29] = [
     Skill { hp: 3, warn: 26, speed: 1.83, rest: 34, span: 18 },
     Skill { hp: 5, warn: 27, speed: 2.42, rest: 15, span: 18 },
     // the Warden
-    Skill { hp: 60, warn: 35, speed: 5.72, rest: 32, span: 65 },
+    Skill { hp: 84, warn: 22, speed: 6.4, rest: 14, span: 60 },
     Skill { hp: 34, warn: 36, speed: 4.0, rest: 44, span: 54 },
     // the moth
     Skill { hp: 1, warn: 0, speed: 0.6, rest: 0, span: 0 },
-    Skill { hp: 4, warn: 0, speed: 0.6, rest: 0, span: 0 },
+    Skill { hp: 1, warn: 0, speed: 0.6, rest: 0, span: 0 },
     // the tumbler
     Skill { hp: 4, warn: 32, speed: 2.53, rest: 66, span: 167 },
     Skill { hp: 5, warn: 31, speed: 3.46, rest: 73, span: 106 },
     // the Stoker
-    Skill { hp: 38, warn: 35, speed: 3.96, rest: 47, span: 79 },
+    Skill { hp: 32, warn: 35, speed: 3.96, rest: 47, span: 79 },
     Skill { hp: 22, warn: 36, speed: 3.3, rest: 50, span: 70 },
     // the doorman
     Skill { hp: 5, warn: 24, speed: 3.58, rest: 65, span: 28 },

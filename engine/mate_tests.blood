@@ -1,0 +1,416 @@
+/// Courier 17 at the player's side, the pile in the doorway of the bridge, and the fight behind it.
+namespace kipina
+
+/// Somebody with all the moves on the top deck, with the courier up and about.
+priv fn two_of_us(col: u64, row: u64) -> Game {
+    let g = one_of_us(col, row)
+    g.abilities |= COURIER
+    g.seat_mate()
+    g
+}
+
+priv fn one_of_us(col: u64, row: u64) -> Game {
+    let g = Game.new(false, 5)
+    g.world.power = true
+    g.world.warm = true
+    g.world.thawed = true
+    g.abilities = CLAWS | PHASE | FLARE
+    g.set_down(col, row)
+    g
+}
+
+priv fn Game.set_down(mut g: Game, col: u64, row: u64) {
+    g.body = Body.new(col.to_f32() * TILE + 3.0, row.to_f32() * TILE + 2.0)
+    let (x, y) = g.middle()
+    g.room = room_at(x, y)
+    g.mercy = 0
+    g.resting = false
+    for _ in 0..12 { g.tick(0) }
+}
+
+/// Press these buttons for so many frames, and count an event.
+priv fn Game.press(mut g: Game, input: u32, frames: u32, what: u8) -> u32 {
+    let times: u32 = 0
+    for _ in 0..frames {
+        g.tick(input)
+        for e in g.events { if e.what == what { times += 1 } }
+    }
+    times
+}
+
+priv fn Game.mate_apart(g: Game) -> f32 { distance(g.mate.x - g.body.x) + distance(g.mate.y - g.body.y) }
+
+priv fn warden_at(g: Game) -> u64 {
+    for i in 0..g.foes.len() { if g.foes[i].kind == WARDEN { return i } }
+    999
+}
+
+/// On the bridge, with the doors just shut.
+priv fn on_the_bridge(two: bool, seed: u64) -> Game {
+    let g = if two { two_of_us(92, 14) } else { one_of_us(92, 14) }
+    g.rng = seed
+    g.world.down = true
+    assert g.press(RIGHT, 60, FIGHT) == 1
+    g
+}
+
+@timeout(ms: 60000)
+test "Courier 17 goes where the player went, a moment later, and is never in a wall" {
+    for seed in 1..5u64 {
+        let g = two_of_us(130, 14)
+        let dice = seed * 7919
+        let input: u32 = 0
+        let away: u32 = 0
+        for i in 0..6000u32 {
+            if i % 9 == 0 { input = random(mut dice) & (LEFT | RIGHT | UP | DOWN | JUMP | DASH | STRIKE) }
+            g.hp = g.max_hp()
+            g.tick(input)
+            if g.mate.how == FOLLOWS && g.mate.len >= BEHIND { assert !g.world.blocked(g.mate.x + 0.5, g.mate.y + 0.5, BODY_W - 1.0, BODY_H - 1.0, true) }
+            if g.mate.how == FOLLOWS && g.mate_apart() > 260.0 { away += 1 }
+        }
+        assert away < 200
+    }
+}
+
+test "it keeps away a little when the player stands still, and comes along again" {
+    let g = two_of_us(64, 14)
+    let _ = g.press(RIGHT, 40, 0)
+    let _ = g.press(0, 60, 0)
+    assert g.mate_apart() > 10.0 && g.mate_apart() < 60.0
+    let _ = g.press(LEFT, 60, 0)
+    let _ = g.press(0, 60, 0)
+    assert g.mate_apart() < 60.0
+}
+
+test "it stays on the top deck, waits where it stood, and comes along when it is fetched" {
+    let g = two_of_us(66, 14)
+    let _ = g.press(RIGHT, 20, 0)
+    let (x, y) = (g.mate.from_x, g.mate.from_y)
+    // Far below, and somewhere else.
+    g.body = Body.new(33.0 * TILE + 3.0, 65.0 * TILE + 2.0)
+    g.room = room_at(g.body.x, g.body.y)
+    assert g.press(0, 2, STAYED) == 1 && g.mate.how == SITS
+    let _ = g.press(0, 100, 0)
+    assert distance(g.mate.x - x) < 6.0 && distance(g.mate.y - y) < 24.0
+    g.body = Body.new(g.mate.x - 30.0, g.mate.y)
+    g.room = STAIR_ROOM
+    assert g.press(0, 3, JOINED) == 1 && g.mate.how == FOLLOWS
+}
+
+/// Everywhere on the top deck that a fox can stand, and back to the bridge by any other way.
+test "whoever leaves it somewhere finds it at the bridge again" {
+    let left: u32 = 0
+    for row in [14u64, 31] {
+        for col in 0..200u64 {
+            let (x, y) = (col.to_f32() * TILE + 3.0, (row + 1).to_f32() * TILE - BODY_H)
+            let g = two_of_us(66, 14)
+            if !on_deck(x, y) || room_at(x, y) == ARENA_ROOM || col % 5 != 1 { continue }
+            if g.world.blocked(x, y, BODY_W, BODY_H, true) || !g.world.blocked(x, y + 3.0, BODY_W, BODY_H, true) || g.world.touches(x - 8.0, y, 26.0, 20.0, SPIKES) { continue }
+            g.body = Body.new(x, y)
+            g.room = room_at(x, y)
+            g.foes.clear()
+            let _ = g.press(0, 60, 0)
+            g.body = Body.new(33.0 * TILE + 3.0, 65.0 * TILE + 2.0)
+            g.room = room_at(g.body.x, g.body.y)
+            assert g.press(0, 400, STAYED) == 1
+            assert room_at(g.mate.x, g.mate.y) == STAIR_ROOM && !g.world.blocked(g.mate.x, g.mate.y, BODY_W, BODY_H, true)
+            // In front of the pile.
+            g.body = Body.new(82.0 * TILE + 3.0, 15.0 * TILE - BODY_H)
+            g.room = STAIR_ROOM
+            assert g.press(0, 5, JOINED) == 1 && g.mate.how == FOLLOWS
+            left += 1
+        }
+    }
+    assert left > 12
+}
+
+test "after waking up it is beside the player on the top deck, and otherwise at the station by the bridge" {
+    let g = two_of_us(83, 14)
+    g.mate.hp = 1
+    g.wake()
+    assert g.mate.hp == g.mate_hp()
+    let (x, y) = g.middle()
+    assert (g.mate.how == FOLLOWS) == on_deck(x, y)
+    if g.mate.how == SITS { assert room_at(g.mate.x, g.mate.y) == STAIR_ROOM && !g.world.blocked(g.mate.x, g.mate.y, BODY_W, BODY_H, true) }
+    // Somebody who has not woken it up yet is alone.
+    assert one_of_us(83, 14).mate.how == AWAY
+}
+
+test "one fox makes the pile rock but cannot bring it down, whatever it does" {
+    for stamps in [0u32, AIRMAIL, AIRMAIL | EXPRESS | FAST] {
+        for seed in 1..7u64 {
+            let g = one_of_us(84, 14)
+            g.abilities |= stamps | STICKERS
+            let dice = seed * 104729
+            let input: u32 = 0
+            let rocked: u32 = 0
+            for i in 0..4000u32 {
+                if i % 300 == 0 {
+                    g.rocking = 0
+                    g.set_down(84, 14)
+                }
+                if i % 5 == 0 {
+                    let roll = random(mut dice)
+                    input = RIGHT | (if roll & 3 == 0 { 0 } else { DASH }) | (if roll & 16 != 0 { JUMP } else { 0 }) | (if roll & 32 != 0 { STRIKE } else { 0 }) | (if roll & 192 == 0 { DOWN } else { 0 })
+                    if roll & 3840 == 0 { input = input ^ RIGHT | LEFT }
+                }
+                // A dash needs a fresh press.
+                g.hp = g.max_hp()
+                g.tick(if i % 2 == 0 { input } else { input & (0xffff ^ DASH) })
+                for e in g.events { if e.what == ROCKED { rocked += 1 } }
+                assert !g.world.down
+            }
+            assert rocked > 10
+        }
+    }
+}
+
+test "claws only rattle the pile" {
+    let g = one_of_us(86, 14)
+    let _ = g.press(RIGHT, 40, 0)
+    assert g.press(RIGHT | STRIKE, 2, RATTLED) == 1
+    assert g.rocking == 0 && !g.world.down
+}
+
+test "two foxes bring the pile down, from near and from far, and it stays down" {
+    for stamps in [0u32, AIRMAIL, FAST] {
+        for run in [0u32, 4, 9, 15, 22, 30] {
+            for wait in [0u32, 20, 90] {
+                let g = two_of_us(82, 14)
+                g.abilities |= stamps
+                let _ = g.press(RIGHT, 14 + run, 0)
+                let _ = g.press(0, wait, 0)
+                let fell: u32 = 0
+                // Dash after dash, as anybody would.
+                for _ in 0..6 {
+                    if g.world.down { break }
+                    fell += g.press(RIGHT | DASH, 2, TOPPLED)
+                    fell += g.press(RIGHT, 70, TOPPLED)
+                }
+                assert fell == 1 && g.world.down
+                let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
+                assert back.world.down
+            }
+        }
+    }
+}
+
+test "whoever has been on the bridge in an older save finds the pile gone, and Tuuli has given the bell" {
+    let g = one_of_us(84, 14)
+    g.freed = true
+    g.abilities |= NIGHT_LIGHT
+    let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
+    assert back.world.down && back.abilities & BELL != 0
+    g.freed = false
+    let .Some(early) = Game.load(g.save(), 1) else { assert false; return }
+    assert !early.world.down
+}
+
+test "it goes through the doorway and over to the other side without ever being in a wall" {
+    // From close behind, from up on the ledge outside, and from as far away as it may come from. The player climbs
+    // as high as the hall goes meanwhile, and stands in the doorway once the Warden is freed.
+    for col in 82..93u64 {
+        for up in 0..2u64 {
+            for steer in [0u32, LEFT | JUMP, RIGHT | JUMP] {
+                let g = on_the_bridge(true, col)
+                g.mate.x = col.to_f32() * TILE + 2.0
+                g.mate.y = if up == 1 && col < 88 { 11.0 * TILE } else { 14.0 * TILE }
+                g.mate.how = FOLLOWS
+                g.lose_track()
+                for i in 0..110u32 {
+                    g.hp = g.max_hp()
+                    g.mate.hp = 9
+                    if i % 12 < 6 { g.tick(steer) } else { g.tick(steer & ~JUMP) }
+                    let shut = g.world.shut
+                    g.world.shut = false
+                    assert !g.world.blocked(g.mate.x + 0.5, g.mate.y + 0.5, BODY_W - 1.0, BODY_H - 1.0, true)
+                    g.world.shut = shut
+                }
+                assert g.mate.how == MIRRORS
+            }
+        }
+    }
+}
+
+test "on the bridge it does everything on the other side" {
+    let g = on_the_bridge(true, 3)
+    g.foes[warden_at(g)].hp = 60
+    let _ = g.press(0, 50, 0)
+    assert g.mate.how == MIRRORS || g.mate.how == CROSSES
+    let middle = 105.0 * TILE
+    for i in 0..200u32 {
+        g.hp = g.max_hp()
+        g.mate.hp = 4
+        g.tick(if i % 60 < 30 { RIGHT | (if i % 60 < 12 { JUMP } else { 0 }) } else { LEFT })
+        if g.mate.how != MIRRORS || g.room != ARENA_ROOM { continue }
+        assert distance(g.mate.x + g.body.x + BODY_W - middle * 2.0) < 0.1 && g.mate.y == g.body.y
+        assert !g.world.blocked(g.mate.x + 0.5, g.mate.y + 0.5, BODY_W - 1.0, BODY_H - 1.0, true)
+        assert (g.mate.pose & FACES_RIGHT != 0) == (g.body.face < 0.0)
+    }
+}
+
+test "one spark lights both lamps on the bridge, and each fox has a drop of its own" {
+    let g = on_the_bridge(true, 3)
+    let i = warden_at(g)
+    let _ = g.press(0, 60, 0)
+    assert g.mate.how == MIRRORS
+    g.foes[i].enter(STUNNED)
+    g.foes[i].x = 105.0 * TILE - 20.0
+    g.shots.clear()
+    g.set_down(96, 14)
+    g.charge = 9
+    g.hp = 2
+    g.mercy = 200
+    g.mate.hp = 2
+    g.mate.mercy = 200
+    assert g.press(SPARK, 1, LIT) == 2 && g.charge == 6
+    assert g.press(0, 40, MENDED) == 1 && g.hp == 3 && g.mate.hp == 3
+}
+
+test "when it has had enough it sits down for the rest of the fight, and the player goes on alone" {
+    let g = on_the_bridge(true, 3)
+    let i = warden_at(g)
+    let _ = g.press(0, 60, 0)
+    g.mate.hp = 1
+    g.mate.mercy = 0
+    g.foes[i].enter(STUNNED)
+    g.foes[i].x = g.mate.x - 10.0
+    g.foes[i].y = 14.0 * TILE + 16.0 - 46.0
+    assert g.press(0, 2, MATE_OUT) == 1 && g.mate.how == OUT
+    for _ in 0..200 {
+        g.hp = g.max_hp()
+        g.tick(0)
+    }
+    assert g.mate.how == OUT
+    g.shots.clear()
+    // The Warden can still be hurt.
+    g.foes[i].enter(STUNNED)
+    g.foes[i].y = 14.0 * TILE + 16.0 - 46.0
+    g.foes[i].x = g.body.x + 16.0
+    g.mercy = 60
+    g.body.face = 1.0
+    let had = g.foes[i].hp
+    let _ = g.press(STRIKE, 2, 0)
+    assert g.foes[i].hp < had
+    // And once it is over, or tried again, it is up again.
+    g.wake()
+    assert g.mate.hp == g.mate_hp() && g.mate.how != OUT
+}
+
+test "its claws count, and the last blow may be its own" {
+    let g = on_the_bridge(true, 3)
+    let i = warden_at(g)
+    let _ = g.press(0, 60, 0)
+    g.shots.clear()
+    g.foes[i].enter(STUNNED)
+    g.foes[i].hp = 1
+    g.foes[i].y = 14.0 * TILE + 16.0 - 46.0
+    // It faces the other way, so the machine stands on its other side.
+    g.body.face = -1.0
+    g.foes[i].x = across(g.body.x) + 16.0
+    g.mate.mercy = 60
+    assert g.press(STRIKE, 6, FREED) == 1 && g.freed
+    let _ = g.press(0, 120, 0)
+    assert g.mate.how == FOLLOWS
+}
+
+/// How long a lamp burns on the bridge, when somebody lights it, takes the drop and runs.
+priv fn burns_for(gentle: bool, two: bool, right: bool, seed: u64) -> (u32, bool) {
+    let g = on_the_bridge(two, seed)
+    g.world.gentle = gentle
+    g.mercy = 240
+    let _ = g.press(0, 60 + (seed % 7).to_u32() * 23, 0)
+    let col: u64 = if right { 113 } else { 96 }
+    g.set_down(col, 14)
+    // Standing still at the lamp, even if something has just knocked it over.
+    g.body = Body.new(col.to_f32() * TILE + 3.0, g.body.y)
+    g.body.y = 15.0 * TILE - BODY_H
+    g.charge = 9
+    g.hp = 2
+    g.mercy = 60
+    if g.press(SPARK, 1, LIT) == 0 { return (0, false) }
+    let healed = g.press(0, 44, MENDED) > 0
+    let frames: u32 = 44
+    while frames < 1200 {
+        g.hp = 3
+        g.mate.hp = 3
+        // Off to the middle and up on a ledge, out of its way.
+        g.tick(if frames % 40 < 20 { JUMP } else { 0 } | (if right { LEFT } else { RIGHT }))
+        frames += 1
+        let nth: u32 = 0
+        let lit = false
+        for m in g.world.marks {
+            if m.what != 'l' { continue }
+            let (x, y) = m.middle()
+            if room_at(x, y) == ARENA_ROOM && g.lamps & (1u32 << nth) != 0 { lit = true }
+            nth += 1
+        }
+        if !lit { return (frames, healed) }
+    }
+    (frames, healed)
+}
+
+test "a swipe hits once, also with a dash in the middle of it" {
+    for wait in 0..12u32 {
+        let g = on_the_bridge(false, 3)
+        g.set_down(100, 14)
+        let i = warden_at(g)
+        g.foes[i].enter(STUNNED)
+        g.foes[i].x = g.body.x + 16.0
+        g.foes[i].y = 15.0 * TILE - 46.0
+        g.body.face = 1.0
+        g.mercy = 200
+        let before = g.foes[i].hp
+        let _ = g.press(STRIKE, 1, 0)
+        let _ = g.press(0, wait, 0)
+        let _ = g.press(RIGHT | DASH, 2, 0)
+        let _ = g.press(RIGHT, 24, 0)
+        assert before - g.foes[i].hp == 1
+    }
+}
+
+test "a drop that has left the lamp still falls when the lamp goes dark, and no other one grows" {
+    let g = on_the_bridge(false, 3)
+    g.foes.clear()
+    g.set_down(96, 14)
+    g.charge = 9
+    g.hp = 1
+    assert g.press(SPARK, 1, LIT) == 1
+    assert g.press(0, 8, MENDED) == 0
+    g.lamps = 0
+    assert g.press(0, 30, MENDED) == 1 && g.hp == 2
+    assert g.press(0, 700, MENDED) == 0
+    // Whoever is late finds nothing.
+    g.charge = 9
+    assert g.press(SPARK, 1, LIT) == 1
+    g.lamps = 0
+    g.set_down(105, 14)
+    let _ = g.press(0, 60, 0)
+    g.set_down(96, 14)
+    assert g.press(0, 60, MENDED) == 0
+}
+
+@timeout(ms: 60000)
+test "the Warden puts out whatever is lit, long before the next drop, but not before the first one" {
+    let longest: u32 = 0
+    let all: u32 = 0
+    let healed: u32 = 0
+    for gentle in [false, true] {
+        for two in [false, true] {
+            for right in [false, true] {
+                for seed in 1..13u64 {
+                    let (frames, drop) = burns_for(gentle, two, right, seed)
+                    if frames == 0 { continue }
+                    all += 1
+                    if drop { healed += 1 }
+                    if frames > longest { longest = frames }
+                }
+            }
+        }
+    }
+    let _ = dbg(longest)
+    let _ = dbg(all)
+    let _ = dbg(healed)
+    assert all > 80 && longest < 600
+    assert healed * 10 >= all * 9
+}

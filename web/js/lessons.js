@@ -34,7 +34,6 @@ K.Lessons = class {
       case E.KICKED: this.learn('kick'); break;
       case E.DASHED: this.learn('dash'); break;
       case E.FLARED: this.learn('flare'); break;
-      case E.DAZZLED: this.learn('dazzle'); break;
       case E.SEALED: this.learn('plug'); break;
       case E.FLASHED: this.learn('flash'); break;
     }
@@ -68,14 +67,6 @@ K.Lessons = class {
     if (s.room === 0 && !this.knows('rest') && !s.stops) {
       const p = engine.stations.find((m) => m.col > 30 && m.col < 60 && m.row > 51 && m.row < 68);
       return { id: 'rest', x: p.col * 16 + 8, y: p.row * 16 - 40 };
-    }
-    if (s.fighting === 1 && !this.knows('dazzle')) {
-      const w = s.foes.find((f) => f.kind === 3);
-      const arena = K.RECTS[9];
-      const dark = engine.lamps.filter((m, i) => !(s.lamps & (1 << i)) && m.col * 16 > arena.x && m.col * 16 < arena.x + arena.w && m.row * 16 < arena.h);
-      if (!w || w.hp > s.most / 2 || !dark.length) return null;
-      const near = dark.reduce((a, b) => (Math.abs(b.col * 16 - s.x) < Math.abs(a.col * 16 - s.x) ? b : a));
-      return { id: s.charge < cost ? 'run' : 'dazzle', ...lampOf(near) };
     }
     // While the air runs out: the nearest crack.
     if (s.air && !this.knows('plug')) {

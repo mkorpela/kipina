@@ -1,5 +1,5 @@
-/// Everybody on the ship who can be talked to, and what they give: the guardians once they are calm, Tuuli,
-/// Courier 17, and the moths. And the moths, which can cover a light.
+/// Everybody on the ship who can be talked to, and what they give: the guardians once they are calm, Tuuli and
+/// Courier 17. And the moths, which can cover a light.
 namespace kipina
 
 /// Old ice, the bed behind it, and the stool at the post office where Tuuli sits once she is up.
@@ -41,6 +41,12 @@ pub fn Game.guardian_in_reach(g: Game) -> Option<Mark> {
     .None
 }
 
+/// The Stoker does not wait to be asked. As soon as it has sat down and somebody is about, it holds out the ember.
+pub fn Game.hand_over(mut g: Game) {
+    if g.abilities & EMBER != 0 || !g.world.warm || g.room != FURNACE_ROOM || !g.body.grounded { return }
+    for f in g.foes { if f.kind == STOKER && f.state == KNEEL && f.clock >= 150 { g.talk_to_stoker() } }
+}
+
 /// The Stoker hands over an ember the first time, and talks after that.
 pub fn Game.talk_to_stoker(mut g: Game) {
     g.say(TALKED, SAYS_STOKER)
@@ -55,17 +61,22 @@ pub fn Game.melt(mut g: Game, at: Mark) {
     g.events.push(Event { what: THAWED, x: x + TILE, y, value: if warm { 1 } else { 0 } })
 }
 
-/// Tuuli wakes up and gives away the one light that nobody would leave on for her.
+/// Tuuli wakes up and gives away the one light that nobody would leave on for her, and the bell that she took
+/// to bed so that she would hear if somebody came.
 pub fn Game.talk_to_tuuli(mut g: Game, at: Mark) {
     let (x, y) = at.middle()
     let first = g.abilities & NIGHT_LIGHT == 0
     g.events.push(Event { what: if at.what == BED { WOKE_TUULI } else { TALKED }, x, y, value: SAYS_TUULI })
-    if first { g.give(NIGHT_LIGHT) }
+    if first {
+        g.give(NIGHT_LIGHT)
+        g.give(BELL)
+    }
 }
 
-/// Courier 17 has slept for too long for one spark. It takes a bell, a spring and some oil.
+/// Courier 17 has slept for too long for one spark. It takes a bell, a spring and some oil. Then it gets up and
+/// comes along.
 pub fn Game.talk_to_courier(mut g: Game) {
-    if g.abilities & STREAK != 0 {
+    if g.abilities & COURIER != 0 {
         g.say(TALKED, SAYS_COURIER)
         return
     }
@@ -74,7 +85,15 @@ pub fn Game.talk_to_courier(mut g: Game) {
     if g.abilities & SPRING != 0 { has |= 2 }
     if g.abilities & OIL != 0 { has |= 4 }
     g.say(STIRRED, has)
-    if has == 7 { g.give(STREAK) }
+    if has == 7 {
+        g.give(COURIER)
+        g.raise_mate(find_courier(g.world))
+    }
+}
+
+priv fn find_courier(w: World) -> Mark {
+    for m in w.marks { if m.what == 'L' { return m } }
+    Mark { what: 'L', col: 1, row: 1 }
 }
 
 /// Has the player read about the moths? There are none to be seen until the log, or a paper, has told of
@@ -93,10 +112,6 @@ pub fn Game.knows_moths(g: Game) -> bool {
 /// Small moths come in threes.
 pub fn flock(mut foes: Vec<Foe>, fresh: Foe) {
     let f = fresh
-    if f.night {
-        foes.push(f)
-        return
-    }
     if room_at(f.home_x, f.home_y) == CURFEW_ROOM {
         // In the sleeping corridor each one minds a spot of its own.
         f.left = 1
@@ -127,8 +142,6 @@ pub fn Game.bring_moths(mut g: Game) {
 /// The lamp that this moth would fly round: the nearest lit one it can see, unless a tail is nearer still.
 pub fn Game.lamp_for(g: Game, f: Foe, glows: bool) -> Option<(f32, f32)> {
     if f.rest > 0 || f.hurt > 0 || f.state == RECOVER || f.state == VOLLEY { return .None }
-    // A friend leaves any lamp for whoever stands and waits for it.
-    if f.night && g.world.friends && g.waited > 20 { return .None }
     let (wide, high) = f.size()
     let (x, y) = (f.x + wide * 0.5, f.y + high * 0.5)
     let (px, py) = g.middle()
@@ -150,80 +163,6 @@ pub fn Game.lamp_for(g: Game, f: Foe, glows: bool) -> Option<(f32, f32)> {
         }
     }
     best
-}
-
-// ── On a moth's back ───────────────────────────────────────────────────────
-
-/// Nobody is carrying the player.
-pub const NOBODY: u64 = 999
-/// How far below the top of its picture the back is, and how fast it flies with somebody on it.
-const SADDLE: f32 = 12.0
-const FLIGHT: f32 = 3.1
-const LIFT: f32 = 2.4
-
-/// Whoever comes down on the back of a friend stays there.
-pub fn Game.mount_up(mut g: Game) {
-    let b = g.body
-    if g.mount != NOBODY || !g.world.friends || b.grounded || b.vy < 0.0 || b.dash > 0 || b.lock > 0 { return }
-    let (x, _) = g.middle()
-    for i in 0..g.foes.len() {
-        let f = g.foes[i]
-        if f.kind != MOTH || !f.night || f.hp == 0 || room_at(f.home_x, f.home_y) != g.room { continue }
-        let under = b.y + BODY_H - f.y - SADDLE
-        if under < -2.0 || under > 10.0 || distance(x - f.x - 28.0) > 22.0 { continue }
-        g.mount = i
-        f.enter(BEAR)
-        g.foes[i] = f
-        g.say(MOUNTED, 0)
-        return
-    }
-}
-
-/// Let it fly on alone.
-pub fn Game.dismount(mut g: Game) {
-    if g.mount < g.foes.len() {
-        g.foes[g.mount].enter(WANDER)
-        g.foes[g.mount].rest = 40
-    }
-    g.mount = NOBODY
-}
-
-/// It flies wherever its rider looks, but never out of its own hall.
-pub fn Game.fly(mut g: Game, input: u32) {
-    let f = g.foes[g.mount]
-    let r = ROOMS[g.room]
-    let steer: f32 = (if input & RIGHT != 0 { 1.0 } else { 0.0 }) - (if input & LEFT != 0 { 1.0 } else { 0.0 })
-    let climb: f32 = (if input & DOWN != 0 { 1.0 } else { 0.0 }) - (if input & UP != 0 { 1.0 } else { 0.0 })
-    f.vx = toward(f.vx, steer * FLIGHT, if steer == 0.0 { 0.06 } else { 0.13 })
-    f.vy = toward(f.vy, climb * LIFT + sway(f.clock) * 0.25, 0.12)
-    if steer != 0.0 {
-        f.face = steer
-        g.body.face = steer
-    }
-    f.clock += 1
-    // Moth and rider need room together.
-    let tall = 34.0 - SADDLE + BODY_H
-    let (left, top) = ((r.col * SCREEN_W).to_f32() * TILE, (r.row * SCREEN_H).to_f32() * TILE)
-    let (right, bottom) = (left + (r.wide * SCREEN_W).to_f32() * TILE, top + (r.high * SCREEN_H).to_f32() * TILE)
-    let x = std.num.clamp(f.x + f.vx, left + 4.0, right - 60.0)
-    if g.world.blocked(x + 8.0, f.y + SADDLE - BODY_H, 40.0, tall, false) { f.vx = 0.0 } else { f.x = x }
-    let y = std.num.clamp(f.y + f.vy, top + BODY_H + 4.0, bottom - 38.0)
-    if g.world.blocked(f.x + 8.0, y + SADDLE - BODY_H, 40.0, tall, false) { f.vy = 0.0 } else { f.y = y }
-    g.foes[g.mount] = f
-    g.body.x = f.x + 28.0 - BODY_W * 0.5 - f.face * 3.0
-    g.body.y = f.y + SADDLE - BODY_H
-    g.body.vx = f.vx
-    g.body.vy = 0.0
-    g.body.grounded = false
-    g.body.sliding = false
-    g.body.dash_ready = true
-    g.body.flare_ready = true
-}
-
-/// The big moths know how big they are, and keep their distance.
-pub fn Game.befriend(mut g: Game) {
-    g.abilities |= FRIENDS
-    g.world.friends = true
 }
 
 /// The spring and the oil lie about in the ship like finds, but there is no room left in the save for more

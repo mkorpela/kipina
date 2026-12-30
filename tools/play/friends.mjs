@@ -20,8 +20,10 @@ for (const c of cases) {
     let bits = 0;
     a.input.bits = () => bits;
     const { engine } = a;
+    // Once it is awake, Courier 17 is wherever it sits.
+    const mate = a.engine.read().mate;
     const stoker = () => a.engine.read().foes.find((f) => f.kind === 6);
-    const at = { stool: engine.stool, bed: engine.pod, courier: engine.finds.find((m) => m.what === 'L'), post: engine.post, stoker: stoker() && { col: Math.floor(stoker().x / 16), row: Math.floor((stoker().y + 30) / 16) } }[who];
+    const at = { stool: engine.stool, bed: engine.pod, courier: mate.how ? { col: Math.floor((mate.x + 5) / 16), row: Math.floor((mate.y + 7) / 16) } : engine.finds.find((m) => m.what === 'L'), post: engine.post, stoker: stoker() && { col: Math.floor(stoker().x / 16), row: Math.floor((stoker().y + 30) / 16) } }[who];
     if (!at) return { error: 'nobody there' };
     const screens = [];
     const run = async (n) => {

@@ -11,7 +11,7 @@ test, and only then does the page learn to draw it.
 
 Blood is newer than most of what a model has read. Read the skill that ships with the compiler
 (`share/skill/SKILL.md` in its download) before writing any, and trust the compiler's messages: they name the
-line and usually the fix. This project uses Blood 0.0.26.
+line and usually the fix. This project uses Blood 0.0.28.
 
 ## Things that cost us time
 
@@ -19,7 +19,8 @@ line and usually the fix. This project uses Blood 0.0.26.
 - `if x is .Some(f)` and `for f in g.foes` give a **copy**. Change `g.foes[i]`, or copy to a `let`, change that and
   write it back: `let f = g.foes[i]` … `g.foes[i] = f`.
 - `priv` means private to the file. Tests are other files, so what they call must be `pub`. A `pub` that only tests
-  use is a lint finding (`unwired_export`): keep such helpers `priv` in the test file.
+  use is a lint finding (`unwired_export`): keep such helpers `priv` in the test file. A plain `fn` in one test file can
+  be called from another. Two helpers may not share a name, even if both are `priv`.
 - `Vec.remove` can fail and wants handling. `retain { f => … }` is simpler.
 - A list of floats needs its type on the first number: `[41.0f32, 45.0]`. Characters are `'a'`. Optional is `Option<T>`.
 - There is no formatter. `blood lint` must say 0 findings.
@@ -45,6 +46,22 @@ Commit `wasm.js` and the ways in `tools/play/ways` together with the rules. The 
 the tests of the rules before a commit that changes them.
 
 A new `.blood` file also goes into the list in `tools/fresh.sh`.
+
+## To prove that nobody gets stuck
+
+Blood's own model checker comes as the package `verify` (`test_deps` in `package.blood`, pinned in `package.lock`; commit
+both). `engine/way_tests.blood` uses it for the way to the last guardian. When a step of the story changes:
+
+- Change the small model first (`step_of`: what a step needs, what it gives). `explore` goes through every order, and
+  the liveness check asks whether the end can still be reached from everywhere. It answers in a second.
+- Then let `sp.refine` compare every step with the real rules, legal and illegal ones alike. A model that passes on its
+  own proves only things about the model.
+- Make a step in the real game out of a save, not out of played frames, or each run takes minutes instead of seconds.
+  The price: whatever a save puts right is not proved. Ours put the second fox by the bridge, so the proof never saw
+  that somebody could leave it elsewhere. The coded player's run in one go did. Such things need a test of their own.
+- Give every model a mutant: a ship that is built wrong. A check that does not notice it checks nothing.
+- What can be reached on foot stands in one table (`PLACES` in `route_tests.blood`), which the walks through the map
+  check and the model reads.
 
 ## To add a machine
 

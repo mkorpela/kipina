@@ -36,7 +36,8 @@ const WANT = {
   'stamp night': { knocks: [0.8, 0.35, 0.1], secs: 2.2 },
   'carrier night': { knocks: [2.8, 1.5, 0.6], secs: 10 },
   stoker: { won: [0.2, 0.65, 0.95], secs: 45 },
-  warden: { won: [0.04, 0.6, 0.95], secs: 60 },
+  // With Courier 17 on the other side. What comes of it without, see `alone` in the checks.
+  warden: { won: [0.04, 0.6, 0.95], secs: 65 },
   leak: { won: [0.25, 0.65, 0.93], secs: 24 },
   shift: { won: [0.25, 0.7, 0.96], secs: 45 },
 };
@@ -59,7 +60,7 @@ const REACH = {
   'stamp night': [[1, 1], [14, 26], [0.4, 1.2], [10, 60], [20, 60]],
   'carrier night': [[4, 8], [18, 38], [1.8, 3.6], [15, 80], [18, 50]],
   stoker: [[24, 44], [20, 44], [3.0, 5.4], [18, 60], [36, 90]],
-  warden: [[34, 60], [15, 44], [3.6, 6.0], [16, 56], [28, 74]],
+  warden: [[60, 104], [17, 36], [4.6, 7.4], [8, 40], [36, 80]],
   // How fast the air runs out for every open crack, and what each plug gives back.
   leak: [[1, 1], [1, 1], [0.03, 0.06], [0, 30], [1, 1]],
   // Machines at once, the first gap and the last one, and the seconds until the bell.
@@ -153,6 +154,8 @@ if (what === 'check') {
       const [mash, usual] = await Promise.all(['masher', 'usual'].map((person) => run({ who, person })));
       judge(WANT[who].won ? mash.won < 0.1 : mash.knocks > usual.knocks * 1.6, `hammering at the ${who}: ${pc(mash.won).trim()} won with ${mash.knocks.toFixed(1)} knocks, against ${pc(usual.won).trim()} with ${usual.knocks.toFixed(1)}`);
     }),
+    // Courier 17 is a help, but whoever sees it sit down early can still win.
+    Promise.all(['warden', 'alone'].map((who) => run({ who, person: 'usual' }))).then(([two, one]) => judge(one.won > 0.1 && one.won < two.won, `the warden with Courier 17 ${pc(two.won).trim()}, and without ${pc(one.won).trim()}`)),
     // A sticker helps, but does not win by itself.
     ...['stoker', 'warden'].map(async (who) => {
       const [none, star, three] = await Promise.all([sticker(5), sticker(2), sticker(0) | sticker(2) | sticker(4)].map((earned) => run({ who, person: 'usual', earned })));

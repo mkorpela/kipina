@@ -22,7 +22,7 @@ same() {
   echo "NOT the same there and here:"; echo "$odd"; return 1
 }
 case "$1" in
-  push) tar cf - --exclude=node_modules --exclude=web/art --exclude=web/music --exclude=web/js/atlas.js --exclude=web/js/wasm.js package.blood engine tools web $2 2>/dev/null | ssh -o BatchMode=yes "$HOST" "mkdir -p $DIR && cd $DIR && rm -rf engine && tar xf -"; same || true ;;
+  push) tar cf - --exclude=node_modules --exclude=web/art --exclude=web/music --exclude=web/js/atlas.js --exclude=web/js/wasm.js package.blood package.lock engine tools web $2 2>/dev/null | ssh -o BatchMode=yes "$HOST" "mkdir -p $DIR && cd $DIR && rm -rf engine && tar xf -"; same || true ;;
   run) shift; ssh -o BatchMode=yes "$HOST" "cd $DIR && . ../env.sh && $*" ;;
   pull) ssh -o BatchMode=yes "$HOST" "cd $DIR && COPYFILE_DISABLE=1 tar cf - $2" | tar xf - ;;
   send) COPYFILE_DISABLE=1 tar cf - $2 | ssh -o BatchMode=yes "$HOST" "cd $DIR && tar xf -" ;;

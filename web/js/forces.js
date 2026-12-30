@@ -40,7 +40,6 @@
         side(c1 - c0, (k) => [c0 + k, r1 - 1], (k) => [c0 + k, r1], (k, n) => ({ x: (c0 + k) * 16, y: r1 * 16, long: n * 16, up: false, way: -1 }));
       }
       this.rings = [];
-      this.streaks = [];
     },
 
     // Where Kipinä is seen from a curtain or a doorway: how far along it, and how far to the side.
@@ -64,9 +63,6 @@
       }
       this.floats = floats;
       this.rings = this.rings.filter((o) => ++o.age < 80);
-      // The blue streak of Courier 17 stays in the air for a moment.
-      this.streaks = this.streaks.filter((o) => ++o.age < 16);
-      if (s.dash > 0 && s.abilities & 1 << 23) this.streaks.push({ x: s.x + 5, y: s.y + 7, age: 0 });
       // Bubbles from the snout.
       if (s.wet && this.time % 34 === 0) this.fx.add(3, (i) => ({ kind: 'bubble', x: s.x + 5 + s.face * 7, y: s.y + 3, vx: s.face * 0.2 + (Math.random() - 0.5) * 0.4, vy: -0.4, fall: -0.035, drag: 0.96, size: 1 + i * 0.5, life: Math.min(90, 12 + Math.max(0, s.y - this.level(s, s.x)) * 1.5), color: '#d8fff8' }));
     },
@@ -172,29 +168,6 @@
         g.restore();
         if (shock > 0.05) this.glow(c.x + c.w / 2, c.y + c.h / 2, 90, `rgba(120,230,255,${0.5 * shock})`);
       });
-    },
-
-    drawStreaks() {
-      const g = this.g;
-      const all = this.streaks;
-      if (all.length < 2) return;
-      g.save();
-      g.globalCompositeOperation = 'lighter';
-      g.lineCap = 'round';
-      for (const [color, wide] of [['60,120,255', 13], ['90,200,255', 7], ['240,252,255', 2.4]]) {
-        for (let i = 1; i < all.length; i++) {
-          const [a, b] = [all[i - 1], all[i]];
-          if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 20) continue;
-          const k = 1 - b.age / 16;
-          g.strokeStyle = `rgba(${color},${0.7 * k})`;
-          g.lineWidth = wide * k + 0.5;
-          g.beginPath();
-          g.moveTo(a.x, a.y);
-          g.lineTo(b.x, b.y);
-          g.stroke();
-        }
-      }
-      g.restore();
     },
 
     // ── Water ──────────────────────────────────────────────────────────────

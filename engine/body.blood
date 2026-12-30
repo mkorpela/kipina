@@ -45,19 +45,18 @@ pub const DIVER: u32 = 262144
 pub const OVERTIME: u32 = 524288
 pub const DUST: u32 = 1048576
 /// Given by those who were asleep or angry: the Stoker's ember, which melts old ice, Tuuli's night light,
-/// which charges the tail of whoever stands still, and Courier 17's blue streak, a dash that hits.
+/// which charges the tail of whoever stands still. And Courier 17 is awake, and comes along on the top deck.
 pub const EMBER: u32 = 1 << 21
 pub const NIGHT_LIGHT: u32 = 1 << 22
-pub const STREAK: u32 = 1 << 23
-/// What it takes to wake Courier 17: a doorbell, a mainspring and a drop of oil.
+pub const COURIER: u32 = 1 << 23
+/// What it takes to wake Courier 17: the doorbell that Tuuli took to bed, a mainspring and a drop of oil.
 pub const BELL: u32 = 1 << 24
 pub const SPRING: u32 = 1 << 25
 pub const OIL: u32 = 1 << 26
 /// More from the post office: a moth that comes along, and dyes for the scarf. Only the page uses them.
 pub const LANTERN: u32 = 1 << 27
 pub const DYES: u32 = 1 << 28
-/// The big moths outside have been spoken to, and the Warden has lent out its whistle.
-pub const FRIENDS: u32 = 1 << 29
+/// The Warden has lent out its whistle.
 pub const WHISTLE: u32 = 1 << 30
 /// The bulb that the Curfew took away from Tuuli.
 pub const CONFISCATED: u32 = 1 << 31
@@ -81,8 +80,8 @@ const CUT: f32 = 0.75
 const FALL: f32 = 0.34
 pub const DASH_SPEED: f32 = 5.6
 pub const DASH_FRAMES: u8 = 10
-const DASH_REST: u8 = 24
-const AIRMAIL_REST: u8 = 13
+pub const DASH_REST: u8 = 24
+pub const AIRMAIL_REST: u8 = 13
 /// Outside, everything falls this much slower.
 const LIGHT: f32 = 0.4
 const LIGHT_FALL_MAX: f32 = 2.4

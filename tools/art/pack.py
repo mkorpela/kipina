@@ -65,6 +65,12 @@ SHEETS = {
     'props-15': (3, 1, 256, [None, None, 'lastbulb']),
     'props-18': (3, 1, 300, ['tank0', 'tank1', None]),
     'props-19': (3, 1, 230, ['purse', 'drop', 'plate']),
+    'props-20': (3, 2, 330, ['pile', 'fallen', None, 'dentedCan', 'pillow', None]),
+    # Courier 17 stands exactly as Kipinä does. Its names begin with old.
+    'old-run': (3, 2, 256, ['oldRun1', 'oldRun2', 'oldRun3', 'oldRun4', 'oldRun5', 'oldRun6']),
+    'old-air': (3, 2, 256, ['oldLeap', 'oldApex', 'oldFall', 'oldDash', 'oldCling', 'oldFlip']),
+    'old-strike': (3, 2, 256, ['oldWind', 'oldSwipe', 'oldFollow', 'oldUp', 'oldDown', 'oldHurt']),
+    'old-rest': (3, 2, 256, ['oldIdle1', 'oldIdle2', 'oldLook', None, 'oldSit', 'oldOff']),
     'props-17': (3, 1, 340, ['stop0', 'stop1', 'stop2']),
     'foe-curfew': (2, 2, 330, ['curfew', 'curfewSees', 'curfewRuns', 'curfewZzz']),
     'meter-bulbs': (2, 1, 190, ['bulb1', 'bulb0']),

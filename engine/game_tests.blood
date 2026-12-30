@@ -10,7 +10,7 @@ priv fn fresh() -> Game {
 }
 
 /// Drop the player into a tile with these abilities, past the mercy of waking up.
-priv fn Game.put(mut g: Game, col: u64, row: u64) {
+fn Game.put(mut g: Game, col: u64, row: u64) {
     g.body = Body.new(col.to_f32() * TILE + 3.0, row.to_f32() * TILE + 2.0)
     let (x, y) = g.middle()
     g.room = room_at(x, y)
@@ -20,7 +20,7 @@ priv fn Game.put(mut g: Game, col: u64, row: u64) {
 }
 
 /// Hold these buttons for some frames and count how often `what` happened.
-priv fn Game.hold(mut g: Game, input: u32, frames: u32, what: u8) -> u32 {
+fn Game.hold(mut g: Game, input: u32, frames: u32, what: u8) -> u32 {
     let times: u32 = 0
     for _ in 0..frames {
         g.tick(input)
@@ -185,25 +185,27 @@ test "running fills the tail, a spark lights a lamp, and its drops of light mend
     g.put(53, 65)
     assert g.hold(SPARK, 2, LIT) == 1
     assert g.charge == 1 && g.lamps != 0
-    // Three drops the first time, and what nobody needs stays where it is.
-    assert g.hold(0, 60, MENDED) == 2
-    assert g.hp == 4 && g.hold(0, 700, MENDED) == 0
+    // One drop at once, and one more every ten seconds for as long as anybody needs it.
+    assert g.hold(0, 60, MENDED) == 1 && g.hp == 3
+    g.hp = 1
+    for _ in 0..3 { assert g.hold(0, 530, MENDED) == 0 && g.hold(0, 70, MENDED) == 1 }
+    // What nobody needs stays where it is, and only one waits.
+    assert g.hp == 4 && g.hold(0, 1900, MENDED) == 0
     let lamp = g.lamps.trailing_zeros().to_u64()
     assert g.drops[lamp] == 1
-    // From then on there is one at a time, and always another one.
     g.hp = 1
-    assert g.hold(0, 60, MENDED) == 1
-    for _ in 0..2 { assert g.hold(0, 610, MENDED) == 1 }
-    assert g.hp == 4
-    // Lighting it again after it went out does not bring the three back.
+    assert g.hold(0, 20, MENDED) == 1
+    // Lighting it again after it went out gives one again.
     g.lamps = 0
     g.tick(0)
     g.charge = 9
     g.hp = 1
-    assert g.hold(SPARK, 2, LIT) == 1 && g.hold(0, 60, MENDED) == 0
+    assert g.hold(SPARK, 2, LIT) == 1 && g.hold(0, 60, MENDED) == 1
+    g.hp = g.max_hp()
+    let _ = g.hold(0, 610, 0)
     // It stays lit, also in a save, and somebody who comes back finds a drop.
     let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
-    assert back.lamps == g.lamps && back.poured == g.poured && back.drops[lamp] == 1
+    assert back.lamps == g.lamps && back.drops[lamp] == 1
 }
 
 test "spikes cost health and put the player back on safe ground" {
@@ -364,8 +366,9 @@ test "the Warden uses every attack and never leaves the arena" {
     assert leaps > 3 && rushes > 3 && volleys > 3
 }
 
-/// Bring the Warden down to its last blow and land it.
-priv fn free_the_warden(mut g: Game) {
+/// Bring the Warden down to its last blow and land it, before it has had time for one of its own.
+fn free_the_warden(mut g: Game) {
+    g.mercy = 120
     let _ = g.hold(RIGHT, 60, FIGHT)
     let i = warden_of(g)
     g.foes[i].hp = 1
@@ -374,8 +377,16 @@ priv fn free_the_warden(mut g: Game) {
     g.shots.clear()
     g.mercy = 60
     g.body.face = 1.0
-    g.foes[i].x = g.body.x + 16.0
+    g.stand_warden(g.body.x + 16.0)
     let _ = g.hold(STRIKE, 2, FREED)
+}
+
+/// Put the Warden on the floor here, whatever it was in the middle of.
+priv fn Game.stand_warden(mut g: Game, x: f32) {
+    let i = warden_of(g)
+    g.foes[i].x = x
+    g.foes[i].y = (ARENA_FLOOR + 1).to_f32() * TILE - 46.0
+    g.foes[i].vy = 0.0
 }
 
 test "the last blow frees the Warden, and giving it the letter brings the dawn" {
@@ -435,9 +446,10 @@ test "after the letter no machine hunts any more, and a moth sits at every lit l
     assert moths == 3
 }
 
-test "at half its strength the Warden puts the lamps out, and lighting one dazzles it" {
+test "at half its strength the Warden puts the lamps out, and lighting one does not stop it" {
     let g = enter_arena()
     g.lamps = 0xffff_ffff
+    g.mercy = 120
     let _ = g.hold(RIGHT, 60, FIGHT)
     let i = warden_of(g)
     g.foes[i].hp = SKILLS[WARDEN.to_u64() * 2].hp / 2 + 1
@@ -445,7 +457,7 @@ test "at half its strength the Warden puts the lamps out, and lighting one dazzl
     g.shots.clear()
     g.mercy = 200
     g.body.face = 1.0
-    g.foes[i].x = g.body.x + 16.0
+    g.stand_warden(g.body.x + 16.0)
     assert g.hold(STRIKE, 2, WENT_OUT) == 2
     // In the middle of a leap, too.
     let _ = g.hold(0, 60, WENT_OUT)
@@ -453,10 +465,8 @@ test "at half its strength the Warden puts the lamps out, and lighting one dazzl
     g.foes[i].vy = -6.0
     g.charge = 9
     g.body = Body.new(96.0 * TILE + 3.0, ARENA_FLOOR.to_f32() * TILE + 2.0)
-    assert g.hold(SPARK, 1, DAZZLED) == 1
-    assert g.foes[i].state == STUNNED
-    let _ = g.hold(0, 20, 0)
-    assert g.foes[i].state == STUNNED
+    assert g.hold(SPARK, 1, LIT) == 1 && !g.saw(DAZZLED)
+    assert g.foes[i].state != STUNNED
 }
 
 test "a hit in time stops a crawler that is about to charge" {
@@ -475,12 +485,13 @@ test "a hit in time stops a crawler that is about to charge" {
 
 test "dying in the fight opens the gate and heals the Warden" {
     let g = enter_arena()
+    g.mercy = 120
     let _ = g.hold(RIGHT, 60, FIGHT)
     let i = warden_of(g)
     g.foes[i].hp = 5
     g.hp = 1
     g.mercy = 0
-    g.foes[i].x = g.body.x
+    g.stand_warden(g.body.x)
     let died = g.hold(0, 5, DIED)
     assert died == 1
     let _ = g.hold(0, 160, WOKE)
@@ -557,33 +568,31 @@ test "moths are soft, good to bounce on, and worth nothing" {
     assert g.foes[0].hp == 0 && g.hp == 4 && g.nuts == 0
 }
 
-test "a swipe or a spark kills a moth, a big one takes more, and nobody hurts one after the letter" {
-    for big in 0..2u8 {
-        for told in 0..2u8 {
-            for spark in 0..2u8 {
-                let g = fresh()
-                g.done = told == 1
+test "a swipe or a spark kills a moth, and nobody hurts one after the letter" {
+    for told in 0..2u8 {
+        for spark in 0..2u8 {
+            let g = fresh()
+            g.done = told == 1
+            g.put(38, 65)
+            g.foes.clear()
+            g.abilities = if spark == 1 { RETURN } else { 0 }
+            let blows: u32 = 0
+            g.only('m', 39, 65)
+            g.foes[0].hp = g.world.skill(g.foes[0]).hp
+            for _ in 0..8 {
+                if g.foes[0].hp == 0 { break }
                 g.put(38, 65)
-                g.foes.clear()
-                g.abilities = if spark == 1 { RETURN } else { 0 }
-                let blows: u32 = 0
-                g.only(if big == 1 { 'w' } else { 'm' }, 39, 65)
-                g.foes[0].hp = g.world.skill(g.foes[0]).hp
-                for _ in 0..8 {
-                    if g.foes[0].hp == 0 { break }
-                    g.put(38, 65)
-                    g.body.face = 1.0
-                    g.shots.clear()
-                    g.strike = 0
-                    g.strike_rest = 0
-                    g.foes[0].x = g.body.x + if spark == 1 { 60.0 } else { 14.0 }
-                    g.foes[0].y = g.body.y + 2.0
-                    g.foes[0].enter(WANDER)
-                    g.foes[0].rest = 200
-                    blows += g.hold(STRIKE, 1, FLUFFED) + g.hold(0, 14, FLUFFED)
-                }
-                if told == 1 { assert g.foes[0].hp > 0 } else { assert g.foes[0].hp == 0 && blows == if big == 1 { 4 } else { 1 } }
+                g.body.face = 1.0
+                g.shots.clear()
+                g.strike = 0
+                g.strike_rest = 0
+                g.foes[0].x = g.body.x + if spark == 1 { 60.0 } else { 14.0 }
+                g.foes[0].y = g.body.y + 2.0
+                g.foes[0].enter(WANDER)
+                g.foes[0].rest = 200
+                blows += g.hold(STRIKE, 1, FLUFFED) + g.hold(0, 14, FLUFFED)
             }
+            if told == 1 { assert g.foes[0].hp > 0 } else { assert g.foes[0].hp == 0 && blows == 1 }
         }
     }
 }
@@ -667,7 +676,7 @@ test "the Stoker's fire burns in front of it and nowhere else" {
     }
 }
 
-priv fn calm_the_stoker(mut g: Game) {
+fn calm_the_stoker(mut g: Game) {
     let _ = g.hold(RIGHT, 60, FIGHT)
     let i = stoker_of(g)
     g.foes[i].hp = 1
@@ -751,6 +760,7 @@ test "the shelf costs more than is given once, but nobody has to fight for hours
     for m in g.world.marks { if m.what == PURSE { once += 15 } }
     let all: u32 = 0
     for thing in SHELF { all += thing.0 }
+    assert SHELF.len() == 6
     assert all > once + machines * 3 / 2 && all <= once + machines * 5
     // Nothing on it is small change, and the map, which everybody wants first, is no bargain. Only the dyes, which make
     // nobody stronger, can be had on the first visit: else that one is for nothing, and people forget the place.
@@ -1120,7 +1130,7 @@ test "lamps are the same with a guardian in the room" {
     }
     g.lamps = 1u32 << lamp
     g.hp = 1
-    assert g.hold(0, 590, MENDED) == 0 && g.hold(0, 620, MENDED) == 2
+    assert g.hold(0, 580, MENDED) == 0 && g.hold(0, 620, MENDED) == 2
     assert g.hp == 3 && g.lamps == 1u32 << lamp
 }
 
@@ -1569,7 +1579,7 @@ priv fn Game.valve(g: Game, nth: u64) -> Mark {
 }
 
 /// Stand at a mark and press the spark button.
-priv fn Game.spark_at(mut g: Game, m: Mark) {
+fn Game.spark_at(mut g: Game, m: Mark) {
     g.body = Body.new(m.col.to_f32() * TILE + 3.0, (m.row + 1).to_f32() * TILE - BODY_H)
     let (x, y) = g.middle()
     g.room = room_at(x, y)
@@ -2369,28 +2379,7 @@ test "a lit lamp is brighter than a tail, and moths come back to it after a scar
     assert distance(g.foes[0].x + wide * 0.5 - lx) < 30.0 && distance(g.foes[0].y + high * 0.5 - ly) < 24.0
 }
 
-test "a big moth knocks whoever runs about, until somebody holds still and lets it look" {
-    let g = fresh()
-    g.foes.clear()
-    g.put(145, 14)
-    g.charge = 9
-    g.only('w', 145, 9)
-    // Somebody who walks to and fro is run over, but not hurt. A spark says nothing to it.
-    let hit: u32 = 0
-    for i in 0..12u32 { hit += g.hold(if i % 2 == 0 { RIGHT } else { LEFT }, 40, BUFFETED) }
-    assert hit >= 1 && g.hp == 4 && !g.world.friends
-    g.foes[0].enter(WANDER)
-    g.foes[0].rest = 0
-    assert g.hold(0, 40, LOOKED) == 0
-    assert g.hold(0, 600, LOOKED) == 1 && g.world.friends
-    let calm: u32 = 0
-    for i in 0..12u32 { calm += g.hold(if i % 2 == 0 { RIGHT } else { LEFT }, 40, BUFFETED) }
-    assert calm == 0
-    let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
-    assert back.world.friends
-}
-
-test "the Stoker gives an ember, the ember melts the ice, and Tuuli under it gives away her night light" {
+test "the Stoker gives an ember, the ember melts the ice, and Tuuli under it gives away her night light and a bell" {
     let g = fresh()
     let ice = find_mark(g, FROST)
     let bed = find_mark(g, BED)
@@ -2401,12 +2390,10 @@ test "the Stoker gives an ember, the ember melts the ice, and Tuuli under it giv
     g.world.warm = true
     g.wake()
     g.put(172, 82)
-    let _ = g.hold(0, 170, TALKED)
+    // It does not wait to be asked.
+    assert g.hold(0, 170, GAVE) == 1 && g.abilities & EMBER != 0
     let stoker = g.foes[stoker_of(g)]
     g.body.x = stoker.x - 14.0
-    g.tick(0)
-    g.tick(SPARK)
-    assert g.saw(TALKED) && g.saw(GAVE) && g.abilities & EMBER != 0
     g.tick(0)
     g.tick(SPARK)
     assert g.saw(TALKED) && !g.saw(GAVE)
@@ -2415,7 +2402,7 @@ test "the Stoker gives an ember, the ember melts the ice, and Tuuli under it giv
     g.spark_at(ice)
     assert g.world.thawed && !g.world.blocked(ice.col.to_f32() * TILE + 16.0, ice.row.to_f32() * TILE, 8.0, 8.0, false)
     g.spark_at(bed)
-    assert g.saw(WOKE_TUULI) && g.abilities & NIGHT_LIGHT != 0
+    assert g.saw(WOKE_TUULI) && g.abilities & (NIGHT_LIGHT | BELL) == NIGHT_LIGHT | BELL
     // Then she sits at the post office, and the tail fills while standing still.
     g.spark_at(find_mark(g, STOOL))
     assert g.saw(TALKED)
@@ -2440,34 +2427,22 @@ test "Courier 17 wakes up for a bell, a spring and some oil, and for nothing les
     for part in [b"a", b"b"] {
         g.tick(0)
         g.spark_at(old)
-        assert g.saw(STIRRED) && g.abilities & STREAK == 0
+        assert g.saw(STIRRED) && g.abilities & COURIER == 0
         let m = find_mark(g, part[0])
         g.put(m.col, m.row)
     }
     assert g.abilities & (SPRING | OIL) == SPRING | OIL
     g.foes.clear()
     g.spark_at(old)
-    assert g.abilities & STREAK == 0
+    assert g.abilities & COURIER == 0
     g.abilities |= BELL
     g.tick(0)
     g.spark_at(old)
-    assert g.saw(GAVE) && g.abilities & STREAK != 0
-    g.tick(0)
-    g.spark_at(old)
+    assert g.saw(GAVE) && g.abilities & COURIER != 0 && g.mate.how == FOLLOWS
+    // From then on it can be talked to wherever it is.
+    let _ = g.hold(0, 60, 0)
+    g.tick(SPARK)
     assert g.saw(TALKED)
-}
-
-test "with the blue streak a dash hits what it goes through, once" {
-    for (streak, hits) in [(0u32, 0u32), (STREAK, 1)] {
-        let g = fresh()
-        g.put(33, 65)
-        g.only('t', 36, 65)
-        g.abilities = PHASE | streak
-        g.body.face = 1.0
-        assert g.hold(DASH | RIGHT, 18, STRUCK) == hits
-        // And there is time to get clear, which there is not without it.
-        assert (g.hp == 4) == (streak != 0)
-    }
 }
 
 test "the night shift hits twice as hard, in the gentle way to play as well" {
@@ -2513,58 +2488,6 @@ test "the Warden lends out its whistle after the ending, and it calls the machin
     assert g.whistle(true) && g.nights(999) > quiet + 15
     let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
     assert back.long_night && g.whistle(false) && g.nights(999) == quiet
-}
-
-test "a big moth that has had its look comes down to whoever waits, and carries them round the hall" {
-    let g = fresh()
-    g.foes.clear()
-    g.put(150, 14)
-    g.only('w', 166, 4)
-    g.befriend()
-    assert g.hold(0, 400, MOUNTED) == 0
-    let f = g.foes[0]
-    let feet = g.body.y + BODY_H
-    // Beside the fox, with its back low enough for one hop, and not on top of it.
-    assert f.y + 12.0 < feet && f.y + 12.0 > feet - 40.0
-    assert distance(f.x + 28.0 - g.body.x - 5.0) > 25.0 && distance(f.x + 28.0 - g.body.x - 5.0) < 60.0
-    let up: u32 = 0
-    let from_x = f.x + 28.0
-    for i in 0..90u32 {
-        let (x, _) = g.middle()
-        let way = if x < from_x - 6.0 { RIGHT } else if x > from_x + 6.0 { LEFT } else { 0 }
-        g.tick(if g.mount == NOBODY { way | if i < 14 { JUMP } else { 0 } } else { 0 })
-        for e in g.events { if e.what == MOUNTED { up += 1 } }
-    }
-    assert up == 1 && g.mount == 0
-    // Round the whole hall, into every corner and wall. It never leaves it and is never stuck in anything.
-    let left: f32 = 9999.0
-    let right: f32 = 0.0
-    let top: f32 = 9999.0
-    let seed: u64 = 77
-    let hold: u32 = 0
-    for i in 0..6000u32 {
-        if i % 45 == 0 {
-            seed = (seed * 48271 + 11) % 2147483647
-            let way = [LEFT, RIGHT, UP, DOWN, LEFT | UP, RIGHT | UP, LEFT | DOWN, RIGHT | DOWN][seed / 97 % 8]
-            hold = way
-        }
-        g.tick(if i < 500 { RIGHT | UP } else if i < 1100 { LEFT | UP } else { hold })
-        assert g.mount == 0 && g.room == OUTSIDE_ROOM && g.hp >= 4
-        assert !g.world.blocked(g.body.x, g.body.y, BODY_W, BODY_H, false)
-        left = std.num.min(left, g.body.x)
-        right = std.num.max(right, g.body.x)
-        top = std.num.min(top, g.body.y)
-    }
-    assert left < 126.0 * TILE && right > 170.0 * TILE && top < 3.0 * TILE
-    // One jump, and off again.
-    let from = g.body.y
-    assert g.hold(JUMP, 3, HOPPED_OFF) == 1 && g.mount == NOBODY && g.body.y < from
-    // Whoever is not a friend yet is no seat.
-    let h = fresh()
-    h.foes.clear()
-    h.put(150, 14)
-    h.only('w', 150, 11)
-    assert h.hold(JUMP, 60, MOUNTED) == 0
 }
 
 /// Somebody with the hands of a person: runs to the next moth, needs a moment to stop, and sets off again some
@@ -3003,7 +2926,9 @@ test "a wisp darts away from claws that come too early, and always warns before 
 test "saves from before the flash still open, and know it if enough lamps are lit" {
     let save: [u32; 15] = [3, 0, 1, 1, 7, 900, 2, 0, 0, 77, 0b111, 1, 0, 2, 3]
     let .Some(g) = Game.load(save, 1) else { assert false; return }
-    assert g.flash && g.nuts == 77 && g.poured == 0b111 && g.purses == 0 && g.paid[0] == 0
+    assert g.flash && g.nuts == 77 && g.purses == 0 && g.paid[0] == 0
+    // Two of the lamps are the ones on the bridge, and they are out until the Warden is calm.
+    assert g.lamps == 1
     let few = save
     few[10] = 1
     let .Some(h) = Game.load(few, 1) else { assert false; return }

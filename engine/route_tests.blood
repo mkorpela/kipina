@@ -9,6 +9,7 @@ priv fn ship(warm: bool) -> World {
     w.open_b = 1
     w.lit = true
     w.power = true
+    w.down = true
     w
 }
 
@@ -53,7 +54,7 @@ priv fn Search.found(s: Search, m: Mark) -> bool {
     false
 }
 
-priv fn find(w: World, what: u8) -> Mark {
+fn find(w: World, what: u8) -> Mark {
     for m in w.marks { if m.what == what { return m } }
     Mark { what, col: 1, row: 1 }
 }
@@ -95,9 +96,30 @@ test "the first room stays shut until its lamp is lit, and has no dead end" {
     assert s.count(w, 'l') == 1 && s.count(w, 'S') == 1 && s.count(w, '*') == 1
 }
 
+/// The places that the story leads to, and which of them can be reached with these moves and doors. The tests below
+/// walk the whole ship to show that this is so, and way_tests.blood takes their word for it.
+pub const PLACES: [u8; 10] = ['1', '2', '3', 'a', 'b', 'K', FROST, BED, 'L', 'W']
+
+pub fn within_reach(what: u8, w: World, moves: u32) -> bool {
+    match what {
+        '1' => true
+        '2' | 'a' | FROST => moves & CLAWS != 0
+        'b' | 'K' => moves & PHASE != 0
+        BED => moves & PHASE != 0 && w.thawed
+        '3' => moves & PHASE != 0 && w.warm
+        'L' => moves & FLARE != 0
+        _ => moves & FLARE != 0 && w.down
+    }
+}
+
+priv fn assert_places(s: Search, w: World, moves: u32) {
+    for what in PLACES { assert s.found(find(w, what)) == within_reach(what, w, moves) }
+}
+
 test "with no abilities only the claws are in reach" {
     let w = ship(false)
     let s = explore(w, start_of(w), 0)
+    assert_places(s, w, 0)
     assert s.found(find(w, '1'))
     assert !s.found(find(w, '2')) && !s.found(find(w, '3')) && !s.found(find(w, 'W'))
 }
@@ -105,6 +127,7 @@ test "with no abilities only the claws are in reach" {
 test "the claws open the way to the dash and no further" {
     let w = ship(false)
     let s = explore(w, start_of(w), CLAWS)
+    assert_places(s, w, CLAWS)
     assert s.found(find(w, '2'))
     // The garden and the hall of lost parcels open early.
     assert s.found(find(w, 'Q')) && s.found(find(w, 'N')) && s.count(w, 'g') == 4
@@ -117,6 +140,7 @@ test "the claws open the way to the dash and no further" {
 test "the dash opens the way to the Stoker, who keeps the flare" {
     let w = ship(false)
     let s = explore(w, start_of(w), CLAWS | PHASE)
+    assert_places(s, w, CLAWS | PHASE)
     assert s.found(find(w, 'K'))
     assert !s.found(find(w, '3'))
     assert !s.found(find(w, 'L')) && !s.found(find(w, 'W'))
@@ -129,6 +153,7 @@ test "the dash opens the way to the Stoker, who keeps the flare" {
 test "a calm Stoker opens the way to the flare and no further" {
     let w = ship(true)
     let s = explore(w, start_of(w), CLAWS | PHASE)
+    assert_places(s, w, CLAWS | PHASE)
     assert s.found(find(w, '3'))
     assert !s.found(find(w, 'L')) && !s.found(find(w, 'W'))
 }
@@ -148,7 +173,9 @@ test "the puzzle rooms keep what is behind their shutters" {
 @timeout(ms: 120000)
 test "with everything, the whole ship is in reach" {
     let w = ship(true)
+    w.thawed = true
     let s = explore(w, start_of(w), CLAWS | PHASE | FLARE)
+    assert_places(s, w, CLAWS | PHASE | FLARE)
     assert s.found(find(w, 'W')) && s.found(find(w, 'L'))
     assert s.found(find(w, '4')) && s.found(find(w, '5')) && s.found(find(w, '6'))
     assert s.count(w, '*') == 8
@@ -156,6 +183,19 @@ test "with everything, the whole ship is in reach" {
     assert s.found(find(w, 'E')) && s.found(find(w, 'M'))
     assert s.count(w, 'n') == 4
     assert s.count(w, 's') == 4 && s.count(w, 'g') == 4 && s.count(w, 'l') == 27
+}
+
+@timeout(ms: 120000)
+test "nothing but the pile in its doorway keeps anybody from the bridge, and nobody gets round it" {
+    let w = ship(true)
+    w.down = false
+    w.thawed = true
+    let s = explore(w, start_of(w), CLAWS | PHASE | FLARE)
+    assert_places(s, w, CLAWS | PHASE | FLARE)
+    assert !s.found(find(w, 'W')) && s.found(find(w, 'L'))
+    for at in 0..s.been.len() {
+        if s.been[at] { assert room_at((at % MAP_W).to_f32() * TILE, (at / MAP_W).to_f32() * TILE) != ARENA_ROOM }
+    }
 }
 
 @timeout(ms: 120000)
@@ -171,7 +211,9 @@ test "the bed in the ice is in reach once the ice has melted" {
     let w = ship(true)
     assert !explore(w, start_of(w), CLAWS | PHASE).found(find(w, BED))
     w.thawed = true
-    assert explore(w, start_of(w), CLAWS | PHASE).found(find(w, BED))
+    let s = explore(w, start_of(w), CLAWS | PHASE)
+    assert s.found(find(w, BED))
+    assert_places(s, w, CLAWS | PHASE)
 }
 
 /// The rooms that were open, as bits. A doorway with a curtain in it is not a room yet.

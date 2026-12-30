@@ -141,15 +141,17 @@
       for (const o of s.shots) this.hole(o.x + 4, o.y + 4, 36, 0.85);
       for (const o of s.loose) if (o.plugs) this.hole(o.x, o.y, 26, g(0.4));
       for (const o of this.loot || []) this.hole(o.x, o.y, 15, g(0.5));
+      if (s.mate.how) this.hole(s.mate.x + 5, s.mate.y + 6, s.mate.how === 5 ? 30 : 56, g(0.85));
+      if (this.pile && !s.down) this.hole(this.pile.x + this.pile.w / 2, this.pile.y + 26, 40, g(0.5));
       if (s.echo) this.hole(s.echoX + 5, s.echoY + 7, 40, g(0.8));
       for (const f of s.foes) {
         if (f.hp <= 0) continue;
-        const kind = f.kind === 4 && f.night ? K.BIG_MOTH : K.FOES[f.kind];
+        const kind = K.FOES[f.kind];
         const [fx, fy] = [f.x + kind.w / 2, f.y + kind.h / 2];
         const big = f.kind === 3 || f.kind === 6;
         // Whatever is about to strike lights up.
         const warns = f.state === 1 || f.state === 5 || f.state === 2;
-        if (f.kind === 4) this.hole(fx, fy, big || f.night ? 60 : 24, g(f.state === 4 ? 0 : 0.42));
+        if (f.kind === 4) this.hole(fx, fy, 24, g(f.state === 4 ? 0 : 0.42));
         else if (f.kind === 12) this.beamHole(f, g(1));
         else this.hole(fx, fy, big ? 90 : warns ? 44 : 30, g(big ? 0.9 : warns ? 0.85 : f.daze ? 0.7 : 0.34));
       }

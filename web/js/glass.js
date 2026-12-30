@@ -201,12 +201,12 @@
 
     // ── Drops of light ─────────────────────────────────────────────────────
 
-    // Where the drops of a lamp hang. The first three jump out of it.
+    // Where the drops of a lamp hang. Each one jumps out of it.
     dropAt(i, k, n) {
       const [x, y] = this.lampAt(this.engine.lamps[i]);
       const low = this.engine.lamps[i].low;
       const to = [x + (k - (n - 1) / 2) * 14, low ? y - 5 : y + 15 + (k % 2) * 4];
-      const since = this.time - (this.poured?.[i] ?? -999);
+      const since = this.time - (this.dripped?.[i] ?? -999);
       if (since >= 30) return to;
       const t = since / 30;
       return [x + (to[0] - x) * t, y + (to[1] - y) * t - Math.sin(t * Math.PI) * 24];
@@ -221,6 +221,8 @@
         if (!this.sees(lx, ly, 0, 0, 40)) return;
         const v = s.glows[i];
         const n = Math.floor(v);
+        if (n > (this.hung?.[i] ?? n)) (this.dripped ||= [])[i] = this.time;
+        (this.hung ||= [])[i] = n;
         if (!n) {
           // The next one, still growing.
           const part = v - n;

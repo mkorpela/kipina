@@ -72,7 +72,7 @@ pub const BRIGHTER: u8 = 51
 pub const POWERED: u8 = 52
 /// Mites come out of a carrier: 1 for the night shift, and 2 more when it breaks.
 pub const SPILLED: u8 = 61
-/// Lamplight dazzles the Warden.
+/// A flash dazzles the Warden.
 pub const DAZZLED: u8 = 53
 /// The bilge: a valve is opened (value: which), the breath runs out, and all of the water has a way out.
 pub const TURNED: u8 = 54
@@ -95,16 +95,14 @@ pub const REPELLED: u8 = 66
 /// Into the water (value 0) or out of it (value 1).
 pub const SPLASHED: u8 = 69
 /// Somebody says something (value: who), ice melts (value 1) or is only cold (value 0), Tuuli wakes up,
-/// Courier 17 stirs (value: what is there of bell 1, spring 2 and oil 4), a big moth has seen enough.
+/// Courier 17 stirs (value: what is there of bell 1, spring 2 and oil 4).
 pub const TALKED: u8 = 70
 pub const THAWED: u8 = 71
 pub const WOKE_TUULI: u8 = 72
 pub const STIRRED: u8 = 73
-pub const LOOKED: u8 = 74
 /// An ability from somebody or from a shelf of its own. The value is its bit.
 pub const GAVE: u8 = 75
-/// A big moth comes too close, a small one sits down, and all of them are shaken off.
-pub const BUFFETED: u8 = 76
+/// A moth sits down, and all of them are shaken off.
 pub const SETTLED: u8 = 77
 pub const SCATTERED: u8 = 78
 /// A loose thing at the long window is taken hold of, let go of or knocked away.
@@ -115,9 +113,6 @@ pub const KNOCKED: u8 = 81
 pub const SPOTTED: u8 = 82
 pub const HALTED: u8 = 83
 pub const CAUGHT: u8 = 84
-/// Up on a big moth, and off again.
-pub const MOUNTED: u8 = 85
-pub const HOPPED_OFF: u8 = 86
 /// The hatch of a station that is a tube stop: somebody would like to travel.
 pub const BOARDING: u8 = 87
 /// A machine without orders says good day.
@@ -131,6 +126,17 @@ pub const FLASHED: u8 = 91
 pub const RIPENED: u8 = 92
 pub const PAID: u8 = 93
 pub const STASHED: u8 = 94
+/// Courier 17 comes along, stays behind at the edge of the top deck, is hurt, and has had enough.
+pub const JOINED: u8 = 95
+pub const STAYED: u8 = 96
+pub const MATE_HURT: u8 = 97
+pub const MATE_OUT: u8 = 98
+/// The pile in the doorway of the bridge: claws rattle it, a dash makes it rock (value 1 for the courier's), and
+/// a second one brings it down. Then the Warden turns to a lamp that somebody has lit.
+pub const RATTLED: u8 = 99
+pub const ROCKED: u8 = 100
+pub const TOPPLED: u8 = 101
+pub const LURED: u8 = 102
 
 @derive(Copy)
 pub struct Event {
@@ -155,14 +161,14 @@ const GUARDIAN_HURT: u8 = 24
 
 /// The shelf at the post office: a price in brass nuts and the ability it gives. Whoever finishes the
 /// story can buy about half of it, and all of it costs a little more than there is to earn on the way. See tools/play/purse.mjs.
-pub const SHELF: [(u32, u32); 7] = [(120, CHART), (50, BELL), (100, FAST), (110, THRIFTY), (150, SPARE), (30, DYES), (170, LANTERN)]
+pub const SHELF: [(u32, u32); 6] = [(120, CHART), (100, FAST), (110, THRIFTY), (150, SPARE), (30, DYES), (170, LANTERN)]
 /// How far a swipe pushes back whoever has no weight.
 const RECOIL: f32 = 0.7
-const STRIKE_FRAMES: u8 = 13
+pub const STRIKE_FRAMES: u8 = 13
 /// The claws are out while the strike timer is above this.
-const STRIKE_ENDS: u8 = 5
+pub const STRIKE_ENDS: u8 = 5
 const STRIKE_REST: u8 = 21
-const MERCY: u8 = 80
+pub const MERCY: u8 = 80
 /// How long it takes to go out and to wake up again: the first time, and every time after that. A button
 /// skips both once this many frames of it have been seen.
 const FIRST_DEATH: u8 = 150
@@ -192,7 +198,7 @@ pub const ABOVE: u8 = 1
 pub const BELOW: u8 = 2
 
 /// A place that no machine can see.
-const NOWHERE: f32 = -9999.0
+pub const NOWHERE: f32 = -9999.0
 
 /// One remembered frame of the player.
 @derive(Copy)
@@ -229,11 +235,9 @@ pub struct Game {
     rub: f32
     /// Frames until the next drop of light can be taken.
     mending: u8
-    /// The drops of light waiting at each lamp, how far the next one has grown, and one bit for each lamp
-    /// that has given its first three.
+    /// The drop of light waiting at each lamp, and how far the next one has grown.
     drops: [u8; 32]
     ripe: [u32; 32]
-    poured: u32
     /// The flash: whether Kipinä knows how, how long the button has been held, and the Warden's hand over its eyes.
     flash: bool
     gather: u8
@@ -313,8 +317,6 @@ pub struct Game {
     /// Loose things in that hall, and which of them is in the paws, or EMPTY.
     loose: Vec<Loose>
     holding: u64
-    /// The big moth that carries the player, or NOBODY.
-    mount: u64
     /// Frames of standing still.
     waited: u32
     /// Frames of breath left under water, and whether the player was in it a frame ago.
@@ -322,8 +324,9 @@ pub struct Game {
     was_wet: bool
     /// Frames of leaning on static.
     press: u8
-    /// The swing that a blue streak counts as.
-    streak: u32
+    /// Courier 17, and frames for which the pile in the doorway of the bridge still rocks.
+    mate: Mate
+    rocking: u8
     /// The whole ship is on the night shift, because somebody asked for it.
     long_night: bool
     /// The last bulb has held once since the last rest.
@@ -376,7 +379,6 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
         mending: 0,
         drops: [0; 32],
         ripe: [0; 32],
-        poured: 0,
         flash: false,
         gather: 0,
         shade: 0,
@@ -433,12 +435,12 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
         sealed: 0,
         loose: [],
         holding: EMPTY,
-        mount: NOBODY,
         waited: 0,
         breath: 0,
         was_wet: false,
         press: 0,
-        streak: 0,
+        mate: Mate.new(),
+        rocking: 0,
         long_night: false,
         borrowed: false,
         echo: SILENT,
@@ -506,7 +508,6 @@ pub fn Game.restock(mut g: Game, except: u64) {
         }
     }
     g.foes = kept
-    g.mount = NOBODY
     if except != CURFEW_ROOM { g.post_curfew() }
     if g.done { g.let_moths_in(except) }
 }
@@ -542,6 +543,7 @@ pub fn Game.duel(mut g: Game, letter: u8, night: bool, col: u32, row: u32, at_co
     g.shots.clear()
     g.world.power = true
     g.freed = letter != 'W'
+    g.world.down = true
     g.world.warm = letter != 'K'
     g.fighting = false
     // Nobody leaves. A guardian shuts the gates by itself.
@@ -556,6 +558,8 @@ pub fn Game.duel(mut g: Game, letter: u8, night: bool, col: u32, row: u32, at_co
         if night { g.world.call_up(mut f) }
         g.foes.push(f)
     }
+    // The way to the bridge gives enough static for one lamp.
+    if letter == 'W' { g.charge = LAMP_COST }
     if letter == CLOCK { g.clock_in() }
     if letter == CRACK { g.run_air() }
 }
@@ -629,6 +633,10 @@ pub fn Game.wake(mut g: Game) {
     g.restock(999)
     let (x, y) = g.middle()
     g.room = room_at(x, y)
+    g.rocking = 0
+    g.seat_mate()
+    // Until it is calm, the Warden puts out every lamp on the bridge again.
+    if !g.freed { g.darken(ARENA_ROOM) }
     g.seen |= 1u32 << g.room.to_u32()
     g.aim_camera(1.0)
     g.say(WOKE, 0)
@@ -686,6 +694,7 @@ pub fn Game.tick(mut g: Game, input: u32) {
             g.body.held = input
             g.mercy = MERCY
             g.hold_fire()
+            g.lose_track()
         }
         g.aim_camera(0.12)
         return
@@ -703,6 +712,7 @@ pub fn Game.tick(mut g: Game, input: u32) {
     g.mercy = tick(g.mercy)
     g.shoved = tick(g.shoved)
     g.hush = tick(g.hush)
+    g.rocking = tick(g.rocking)
 
     g.move_body(input)
     g.swing_claws(input)
@@ -724,22 +734,13 @@ pub fn Game.tick(mut g: Game, input: u32) {
     g.find_purses()
     g.grow_garden()
     g.run_parcels()
+    g.hand_over()
+    g.run_mate()
     g.aim_camera(0.12)
 }
 
 priv fn Game.move_body(mut g: Game, input: u32) {
-    if g.mount != NOBODY {
-        let pressed = input & (0xffff ^ g.body.held)
-        if g.body.lock == 0 && pressed & (JUMP | DASH) == 0 {
-            g.body.held = input
-            g.fly(input)
-            return
-        }
-        // Off its back just like off the ground.
-        g.dismount()
-        if g.body.lock == 0 { g.body.coyote = 7 }
-        g.say(HOPPED_OFF, 0)
-    }
+    let dashing = g.body.dash > 0
     let did = g.body.step(g.world, input, g.abilities)
     g.body.held = input
     match did {
@@ -750,11 +751,10 @@ priv fn Game.move_body(mut g: Game, input: u32) {
         .Dashed => {
             g.say(DASHED, 0)
             g.shake_moths()
-            g.swing += 1
-            g.streak = g.swing
         }
         .Landed => g.say(LANDED, 0),
     }
+    if (dashing || did == .Dashed || g.body.dash > 0) && g.world.touches(g.body.x + g.body.face * 2.0, g.body.y, BODY_W, BODY_H, PILE) { g.shove_pile(false) }
     g.splash()
     g.lean_on_static(input)
 
@@ -765,7 +765,6 @@ priv fn Game.move_body(mut g: Game, input: u32) {
         return
     }
     if g.body.grounded { g.remember_safe_ground() }
-    g.mount_up()
 }
 
 /// Into the water, or out of it.
@@ -844,6 +843,8 @@ priv fn Game.swing_claws(mut g: Game, input: u32) {
         }
         g.say(SWUNG, g.aim.to_u32())
         g.throw_sparks()
+        let (x, y, wide, high) = g.reach()
+        if !g.world.down && g.world.touches(x, y, wide, high, PILE) { g.events.push(Event { what: RATTLED, x: x + wide * 0.5, y: y + high * 0.5, value: 0 }) }
     } else if g.again && g.strike == STRIKE_ENDS {
         // The same swing over again, as a carbon copy.
         g.again = false
@@ -861,7 +862,7 @@ priv fn Game.swing_claws(mut g: Game, input: u32) {
     let (px, _) = g.middle()
     for i in 0..g.foes.len() {
         let f = g.foes[i]
-        if f.hp == 0 || f.swing == g.swing || f.at_ease() || i == g.mount { continue }
+        if f.hp == 0 || f.swing == g.swing || f.at_ease() { continue }
         let (fw, fh) = f.size()
         if !overlap(x, y, wide, high, f.x, f.y, fw, fh) { continue }
         landed = true
@@ -890,6 +891,12 @@ priv fn Game.swing_claws(mut g: Game, input: u32) {
 
 /// One blow to a foe, by the claws or by a spark. A guardian never loses more than one at a time.
 pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
+    let (px, _) = g.middle()
+    g.hit_from(i, swing, damage, spark, px, g.aim)
+}
+
+/// The same from somebody who stands at `px` and swipes that way.
+pub fn Game.hit_from(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool, px: f32, aim: u8) {
     let f = g.foes[i]
     let (fw, fh) = f.size()
     let guardian = f.kind == WARDEN || f.kind == STOKER
@@ -901,14 +908,13 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
     }
     let at_x = f.x + fw * 0.5
     let at_y = f.y + fh * 0.5
-    let (px, _) = g.middle()
-    if f.kind == STAMPER || f.kind == CURFEW || (f.shielded(px) && (g.aim != BELOW || spark)) {
+    if f.kind == STAMPER || f.kind == CURFEW || (f.shielded(px) && (aim != BELOW || spark)) {
         g.freeze = 3
         g.events.push(Event { what: BLOCKED, x: at_x + if f.kind == DOORMAN { f.face * 10.0 } else { 0.0 }, y: at_y, value: f.kind.to_u32() })
         g.foes[i] = f
         return
     }
-    if f.kind == TUMBLER && f.state == RUSH && (g.aim != BELOW || spark) {
+    if f.kind == TUMBLER && f.state == RUSH && (aim != BELOW || spark) {
         // A rolling tumbler is all armour, but can be sent back.
         f.face = g.body.face
         f.clock = 0
@@ -939,8 +945,8 @@ pub fn Game.hit_foe(mut g: Game, i: u64, swing: u32, damage: u8, spark: bool) {
         g.events.push(Event { what: DISCHARGED, x: at_x, y: at_y, value: g.world.skill(f).span })
     }
     if f.kind == WISP {
-        f.vx = if g.aim == AHEAD { g.body.face * 2.6 } else { 0.0 }
-        f.vy = if g.aim == ABOVE { -2.4 } else if g.aim == BELOW { 2.4 } else { -0.6 }
+        f.vx = if aim == AHEAD { g.body.face * 2.6 } else { 0.0 }
+        f.vy = if aim == ABOVE { -2.4 } else if aim == BELOW { 2.4 } else { -0.6 }
     }
     let half = g.world.skill(f).hp / 2
     if guardian && before > half && f.hp <= half {
@@ -1017,26 +1023,48 @@ priv fn Game.darken(mut g: Game, room: u64) {
     }
 }
 
-/// The Warden has not looked into a lamp for a hundred years. It drops whatever it was doing.
-pub fn Game.dazzle(mut g: Game) {
-    if !g.fighting || g.room != ARENA_ROOM { return }
-    for i in 0..g.foes.len() {
-        if g.foes[i].kind != WARDEN { continue }
-        let f = g.foes[i]
-        f.enter(STUNNED)
-        g.foes[i] = f
-        g.events.push(Event { what: DAZZLED, x: f.x + 20.0, y: f.y, value: 0 })
+/// The lit lamp on the bridge that is nearest to this point, or NOWHERE.
+priv fn Game.lit_near(g: Game, x: f32) -> f32 {
+    let best = NOWHERE
+    let nth: u32 = 0
+    for m in g.world.marks {
+        if m.what != 'l' { continue }
+        let lit = g.lamps & (1u32 << nth) != 0
+        nth += 1
+        let (lx, ly) = m.middle()
+        if lit && room_at(lx, ly) == ARENA_ROOM && distance(lx - x) < distance(best - x) { best = lx }
+    }
+    best
+}
+
+/// All lights out is the one rule it has left: whatever lamp the Warden touches goes dark. Somebody who has just
+/// run into a wall touches nothing.
+priv fn Game.snuff(mut g: Game, f: Foe) {
+    if f.state == STUNNED || f.at_ease() { return }
+    let (wide, _) = f.size()
+    let nth: u32 = 0
+    for m in g.world.marks {
+        if m.what != 'l' { continue }
+        let bit = 1u32 << nth
+        nth += 1
+        let (x, y) = m.middle()
+        if g.lamps & bit == 0 || room_at(x, y) != ARENA_ROOM || distance(x - f.x - wide * 0.5) > wide * 0.5 + 4.0 { continue }
+        // In the middle of a leap it is too high up.
+        if f.y + 46.0 < y - 16.0 { continue }
+        g.lamps ^= bit
+        g.events.push(Event { what: WENT_OUT, x, y, value: nth - 1 })
     }
 }
 
 /// The box the claws sweep, as x, y, width and height.
-pub fn Game.reach(g: Game) -> (f32, f32, f32, f32) {
-    let b = g.body
-    let more: f32 = if g.abilities & EXPRESS != 0 { 11.0 } else { 0.0 }
-    match g.aim {
-        ABOVE => (b.x - 9.0, b.y - 25.0 - more, 28.0, 28.0 + more),
-        BELOW => (b.x - 9.0, b.y + BODY_H - 3.0, 28.0, 26.0 + more),
-        _ => (if b.face > 0.0 { b.x + BODY_W - 3.0 } else { b.x + 3.0 - 30.0 - more }, b.y - 6.0, 30.0 + more, 25.0),
+pub fn Game.reach(g: Game) -> (f32, f32, f32, f32) { claws_at(g.body.x, g.body.y, g.body.face, g.aim, if g.abilities & EXPRESS != 0 { 11.0 } else { 0.0 }) }
+
+/// The same for any fox that stands here and swipes that way.
+pub fn claws_at(x: f32, y: f32, face: f32, aim: u8, more: f32) -> (f32, f32, f32, f32) {
+    match aim {
+        ABOVE => (x - 9.0, y - 25.0 - more, 28.0, 28.0 + more),
+        BELOW => (x - 9.0, y + BODY_H - 3.0, 28.0, 26.0 + more),
+        _ => (if face > 0.0 { x + BODY_W - 3.0 } else { x + 3.0 - 30.0 - more }, y - 6.0, 30.0 + more, 25.0),
     }
 }
 
@@ -1162,7 +1190,7 @@ priv fn Game.run_foes(mut g: Game) {
     g.waited = if g.world.stir < 0.1 && g.body.grounded { std.num.min(g.waited + 1, 9999) } else { 0 }
     for i in 0..g.foes.len() {
         let f = g.foes[i]
-        if f.hp == 0 || room_at(f.home_x, f.home_y) != g.room || i == g.mount { continue }
+        if f.hp == 0 || room_at(f.home_x, f.home_y) != g.room { continue }
         if f.kind == MOTH {
             if g.lamp_for(f, glows) is .Some((x, y)) {
                 f.circle(g.world, x, y)
@@ -1171,21 +1199,17 @@ priv fn Game.run_foes(mut g: Game) {
             }
         }
         // Whoever cannot see the light looks right past the fox. A moth only minds the light.
-        let blind = g.misses(f, covered) || (g.hush > 0 && f.state == WANDER && !f.alive() && f.kind != CURFEW) || (f.kind == MOTH && !glows && f.state != CROUCH && !(f.night && g.world.friends) && g.room != CURFEW_ROOM)
-        f.step(g.world, if blind { NOWHERE } else { px }, py, mut g.shots, mut g.events, mut g.rng)
-        if f.kind == MOTH && f.night && f.state == RECOVER && f.clock == 0 && g.mercy == 0 && g.body.dash == 0 {
-            // Wings as wide as a house make some wind.
-            g.body.vx = if px < f.x + 28.0 { -3.4 } else { 3.4 }
-            g.body.vy = -2.4
-            g.body.spring = 10
-            g.body.lock = 14
+        let blind = g.misses(f, covered) || (g.hush > 0 && f.state == WANDER && !f.alive() && f.kind != CURFEW) || (f.kind == MOTH && !glows && f.state != CROUCH && g.room != CURFEW_ROOM)
+        let seen = if blind { NOWHERE } else { px }
+        if f.kind == WARDEN && g.fighting {
+            // With two foxes about it minds the one that is nearer, and a lamp before either of them.
+            let mid = f.x + 20.0
+            let mate_x = g.mate.x + BODY_W * 0.5
+            if g.mate.how == MIRRORS && distance(mate_x - mid) < distance(px - mid) { seen = mate_x }
+            g.world.lure = g.lit_near(mid)
         }
-        if f.kind == MOTH && f.state == VOLLEY && f.clock >= LOOKS_FOR {
-            f.enter(WANDER)
-            f.rest = 200
-            g.befriend()
-            g.events.push(Event { what: LOOKED, x: f.x + 28.0, y: f.y + 17.0, value: 0 })
-        }
+        f.step(g.world, seen, py, mut g.shots, mut g.events, mut g.rng)
+        if f.kind == WARDEN && g.fighting { g.snuff(f) }
         if f.kind == MOTH && f.state == CROUCH { g.world.sat = true }
         if f.kind == STOKER && f.state == CROUCH && f.clock > 10 && g.body.dash == 0 {
             // Its deep breath tugs at anybody in front of it.
@@ -1265,7 +1289,6 @@ priv fn Game.run_shots(mut g: Game) {
 }
 
 priv fn Game.settle_contact(mut g: Game) {
-    if g.body.dash > 0 && g.abilities & STREAK != 0 { g.streak_through() }
     // Dashing passes through trouble.
     if g.mercy > 0 || g.body.dash > 0 || g.spiked > 0 || g.dead > 0 { return }
     let x = g.body.x + 1.0
@@ -1333,21 +1356,6 @@ pub fn Game.lose_bulbs(mut g: Game, n: u8) {
         return
     }
     g.hp = if g.hp > n { g.hp - n } else if g.world.power { 0 } else { 1 }
-}
-
-/// The blue streak of Courier 17: a dash is a blow to whatever it goes through.
-priv fn Game.streak_through(mut g: Game) {
-    let b = g.body
-    for i in 0..g.foes.len() {
-        let f = g.foes[i]
-        if f.hp == 0 || f.kind == MOTH || f.kind == CURFEW || f.kind == STAMPER || f.at_ease() || f.swing >= g.streak || room_at(f.home_x, f.home_y) != g.room { continue }
-        let (fw, fh) = f.size()
-        if overlap(b.x, b.y, BODY_W, BODY_H, f.x, f.y, fw, fh) {
-            g.hit_foe(i, g.streak, 1, true)
-            // Time to get clear of what it went through.
-            if g.mercy < 14 { g.mercy = 14 }
-        }
-    }
 }
 
 priv fn Game.take_hit(mut g: Game, from_x: f32, weight: u8) {
@@ -1422,7 +1430,6 @@ pub fn Game.deliver(mut g: Game) {
         return
     }
     g.done = true
-    g.befriend()
     // The order about lights is withdrawn, on every deck in the same moment.
     g.restock(g.room)
 }
@@ -1487,7 +1494,6 @@ priv fn Game.change_room(mut g: Game) {
     g.room = room
     g.shots.clear()
     g.holding = EMPTY
-    if g.mount != NOBODY { g.dismount() }
     g.forget_puzzle()
     if room == SORTING_ROOM { g.restock_room(room) }
     let news = !g.knows_moths()
@@ -1508,8 +1514,8 @@ pub const SAVE_LEN: u64 = 26
 const SHORT_SAVE_LEN: u64 = 15
 const OLD_SAVE_LEN: u64 = 8
 /// Abilities that no find explains: bought, won or grown.
-const EARNED: u32 = CHART | FAST | THRIFTY | SPARE | STICKERS | ROSE | LIVELY | DIVER | OVERTIME | DUST | EMBER | NIGHT_LIGHT | STREAK
-    | BELL | SPRING | OIL | LANTERN | DYES | FRIENDS | WHISTLE | CONFISCATED
+const EARNED: u32 = CHART | FAST | THRIFTY | SPARE | STICKERS | ROSE | LIVELY | DIVER | OVERTIME | DUST | EMBER | NIGHT_LIGHT | COURIER
+    | BELL | SPRING | OIL | LANTERN | DYES | WHISTLE | CONFISCATED
 
 pub fn Game.save(g: Game) -> [u32; 26] {
     let flags: u32 = 0
@@ -1526,10 +1532,12 @@ pub fn Game.save(g: Game) -> [u32; 26] {
     if g.drained { flags |= 2048 }
     flags |= g.valves.to_u32() << 12
     if g.flash { flags |= 65536 }
+    if g.world.down { flags |= 131072 }
     [SAVE_VERSION, g.abilities, g.taken, g.pod.to_u32(), g.seen, g.frames, g.deaths, flags, g.abilities & EARNED, g.nuts,
         g.lamps, g.seeds, pack_beds(g.beds), g.round, g.stops,
         g.paid[0], g.paid[1], g.paid[2], g.paid[3], g.paid[4], g.paid[5], g.paid[6], g.paid[7],
-        g.poured, g.bags.to_u32() | (g.overtimes.to_u32() << 4) | (g.harvests.to_u32() << 8), g.purses]
+        // Up to version 4 this told which lamps had given their first three drops.
+        0, g.bags.to_u32() | (g.overtimes.to_u32() << 4) | (g.harvests.to_u32() << 8), g.purses]
 }
 
 /// Version 1 knew a smaller ship. These are its finds and pods in the order it numbered them, by
@@ -1584,10 +1592,8 @@ pub fn Game.load(save: [u32], seed: u64) -> Option<Game> {
             if g.pod < NINE_PODS.len() { g.pod = NINE_PODS[g.pod] }
         }
         g.bright = ((save[7] >> 6) & 3).to_u8()
-        g.poured = g.lamps
         if save[0] > 3 {
             for i in 0..8u64 { g.paid[i] = save[15 + i] }
-            g.poured |= save[23]
             g.bags = std.num.min(save[24] & 15, 5).to_u8()
             g.overtimes = std.num.min((save[24] >> 4) & 15, 6).to_u8()
             g.harvests = std.num.min((save[24] >> 8) & 63, 60).to_u8()
@@ -1620,7 +1626,9 @@ pub fn Game.load(save: [u32], seed: u64) -> Option<Game> {
     if g.valves == 15 { g.drained = true }
     g.world.water = g.water_mark()
     g.world.thawed = save[7] & 1024 != 0 || g.done || g.abilities & NIGHT_LIGHT != 0
-    if g.done || g.abilities & FRIENDS != 0 { g.befriend() }
+    // Tuuli has had the bell all along, and whoever has been on the bridge has got past the pile.
+    if g.abilities & NIGHT_LIGHT != 0 { g.abilities |= BELL }
+    g.world.down = save[7] & 131072 != 0 || g.freed || g.done
     // Whoever has a lamp, a move or another room to their name has been through the bulkheads.
     g.world.power = g.lamps != 0 || g.abilities != 0 || g.seen > 1
     g.wake()

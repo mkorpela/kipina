@@ -10,7 +10,9 @@ const saves = [
   // Everything that the shop sells and that somebody gives away, before and after the ending; and the rooms against the clock.
   ['gifts', [3, 0, 0xffffffff, 2, 0xfffff, 900, 0, 8 | 16 | 2 << 6 | 1024, (0x7fe00000 | 65472) >>> 0, 300, 0x3ffff, 4, 0, 3, 0b11111]], ['after', [3, 0, 0xffffffff, 4, 0xfffff, 900, 0, 2 | 4 | 8 | 16 | 3 << 6 | 1024, (0x7fe00000 | 65472) >>> 0, 300, 0x7ffffff, 4, 0, 3, 0b11111]],
   ['bilge', [3, 0, 7, 4, 0xfffff, 900, 0, 8 | 24, 1 << 27, 300, 0xffff, 0, 0, 0, 0b11111], [86, 98]], ['window', [3, 0, 7, 0, 0xfffff, 900, 0, 8 | 24, 0, 300, 0xffff, 0, 0, 0, 0b11111], [36, 92]],
-  ['corridor', [3, 0, 7, 0, 0x1fffff, 900, 0, 8 | 24, 0, 300, 0xffff, 0, 0, 0, 0b11111], [153, 99]], ['ride', [3, 0, 0xffffffff, 1, 0x1fffff, 900, 0, 8 | 24, 1 << 29, 300, 0x1ff, 0, 0, 0, 0b11111], [150, 14]],
+  ['corridor', [3, 0, 7, 0, 0x1fffff, 900, 0, 8 | 24, 0, 300, 0xffff, 0, 0, 0, 0b11111], [153, 99]],
+  // With Courier 17 on the hull, before the pile in the doorway, and on the bridge.
+  ['two', [3, 0, 0xffffffff, 1, 0x1fffff, 900, 0, 8 | 24, 1 << 23, 300, 0x1ff, 0, 0, 0, 0b11111], [150, 14]], ['pile', [3, 0, 0xffffffff, 0, 0x1fffff, 900, 0, 8 | 24, 1 << 23, 300, 0x1ff, 0, 0, 0, 0b11111], [84, 14]], ['bridge', [3, 0, 0xffffffff, 0, 0x1fffff, 900, 0, 8 | 24 | 131072, 1 << 23, 300, 0x1ff, 0, 0, 0, 0b11111], [90, 14]],
   ['stoker', [2, 0, 7, 11, 0xffff, 900, 0, 0, 0, 10, 0, 0, 0, 0, 0xffff]], ['gentle', [2, 0, 7, 10, 0x1ffff, 900, 0, 1 | 24, 1024, 10, 0xff, 2, 0, 0, 0xffff]], ['done', [2, 0, ALL, 13, 0x1ffff, 900, 0, 2 | 4 | 8 | 16, 0, 10, 0xffff, 2, 0, 0, 0xffff]],
 ];
 let failed = 0;

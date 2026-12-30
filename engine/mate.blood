@@ -1,0 +1,426 @@
+/// Courier 17, once it is awake. It keeps to the top deck, where its tail can be seen from far away. There it
+/// comes along in the player's own tracks and does whatever was done there, a moment later. On the bridge it
+/// takes the other side and does everything the other way round.
+///
+/// It needs no eyes and finds no way of its own: it only ever goes where the player has been, so it cannot get
+/// lost or stuck.
+namespace kipina
+
+/// Asleep on the hull, or not awake yet.
+pub const AWAY: u8 = 0
+/// It sits and waits for the player to come by.
+pub const SITS: u8 = 1
+pub const FOLLOWS: u8 = 2
+/// On its way over to the other side of the bridge, and back again after the fight.
+pub const CROSSES: u8 = 3
+pub const MIRRORS: u8 = 4
+/// It has had enough, and sits out the rest of the fight.
+pub const OUT: u8 = 5
+
+/// How it holds itself, as bits. `SWIPES` is only there on the frame a swipe begins.
+pub const FACES_RIGHT: u8 = 1
+pub const STANDS: u8 = 2
+pub const CLINGS: u8 = 4
+pub const DASHES: u8 = 8
+const SWIPES: u8 = 16
+
+/// So many frames behind the player.
+pub const BEHIND: u64 = 24
+const TRACK: u64 = 72
+/// How close it comes when the player stops, and how close the player has to come to fetch it.
+const HEEL: f32 = 24.0
+const FETCH_X: f32 = 80.0
+const FETCH_Y: f32 = 46.0
+/// How long it waits where it was left before it goes back to its post.
+const PATIENCE: u32 = 300
+/// How fast it catches up with where it should be.
+const HURRY: f32 = 8.0
+const CROSS_FRAMES: u32 = 46
+/// How fast it runs through the doorway first.
+const SCURRY: f32 = 5.0
+/// How much it can take on the bridge. Nobody dodges for it, so it is made of tougher stuff than the player.
+const MATE_HP: u8 = 10
+const MATE_STURDY_HP: u8 = 16
+
+/// One frame of the player's way.
+@derive(Copy)
+pub struct Pace {
+    x: f32
+    y: f32
+    how: u8
+    aim: u8
+}
+
+pub struct Mate {
+    how: u8
+    x: f32
+    y: f32
+    pose: u8
+    /// Frames spent like this.
+    clock: u32
+    hp: u8
+    mercy: u8
+    /// Frames of a swipe left, which way it goes, and its number.
+    strike: u8
+    aim: u8
+    swing: u32
+    /// Where a leap across began, and where to sit down.
+    from_x: f32
+    from_y: f32
+    /// The player's way: the last paces, the oldest of them, and how many there are.
+    track: Vec<Pace>
+    head: u64
+    len: u64
+}
+
+pub fn Mate.new() -> Mate {
+    Mate {
+        how: AWAY,
+        x: 0.0,
+        y: 0.0,
+        pose: STANDS,
+        clock: 0,
+        hp: 0,
+        mercy: 0,
+        strike: 0,
+        aim: 0,
+        swing: 0,
+        from_x: 0.0,
+        from_y: 0.0,
+        track: Vec.filled(TRACK, Pace { x: 0.0, y: 0.0, how: 0, aim: 0 }),
+        head: 0,
+        len: 0,
+    }
+}
+
+priv fn Mate.enter(mut m: Mate, how: u8) {
+    m.how = how
+    m.clock = 0
+    m.head = 0
+    m.len = 0
+    m.from_x = m.x
+    m.from_y = m.y
+}
+
+@inline
+priv fn Mate.pace(m: Mate, nth: u64) -> Pace { m.track[(m.head + nth) % TRACK] }
+
+/// The top deck: the hull, the archive under it, the top of the Spine, the stair and the bridge.
+pub fn on_deck(x: f32, y: f32) -> bool {
+    if y >= (2 * SCREEN_H).to_f32() * TILE { return false }
+    let room = room_at(x, y)
+    room == OUTSIDE_ROOM || room == ARCHIVE_ROOM || room == SPINE_ROOM || room == STAIR_ROOM || room == ARENA_ROOM
+}
+
+/// How much it can take.
+pub fn Game.mate_hp(g: Game) -> u8 { if g.sturdy { MATE_STURDY_HP } else { MATE_HP } }
+
+/// After waking up at a station, however it came to that: it is well again, and beside the player if the station
+/// is on the top deck. Otherwise it sits at the one nearest to the bridge.
+pub fn Game.seat_mate(mut g: Game) {
+    if g.abilities & COURIER == 0 { return }
+    let (x, y) = g.middle()
+    g.mate.hp = g.mate_hp()
+    g.mate.mercy = 0
+    g.mate.strike = 0
+    g.mate.pose = STANDS | FACES_RIGHT
+    if on_deck(x, y) {
+        g.mate.x = g.body.x - 18.0
+        g.mate.y = g.body.y
+        g.mate.enter(FOLLOWS)
+        return
+    }
+    let (post_x, post_y) = g.post_of_mate()
+    g.mate.x = post_x
+    g.mate.y = post_y
+    g.mate.enter(SITS)
+}
+
+/// Where it waits: beside the station on the Bridge Stair, which everybody passes who wants to get to the bridge.
+priv fn Game.post_of_mate(g: Game) -> (f32, f32) {
+    for m in g.pods {
+        let (x, y) = m.middle()
+        if room_at(x, y) == STAIR_ROOM { return (m.col.to_f32() * TILE + 3.0 + 20.0, (m.row + 1).to_f32() * TILE - BODY_H) }
+    }
+    (g.mate.x, g.mate.y)
+}
+
+/// Out of a sleep of a hundred years, and up.
+pub fn Game.raise_mate(mut g: Game, at: Mark) {
+    g.mate.x = at.col.to_f32() * TILE + 3.0
+    g.mate.y = (at.row + 1).to_f32() * TILE - BODY_H
+    g.mate.hp = g.mate_hp()
+    g.mate.pose = STANDS | (if g.body.x > g.mate.x { FACES_RIGHT } else { 0 })
+    g.mate.enter(FOLLOWS)
+}
+
+/// Is it close by with nothing to do, so that there is time to talk?
+pub fn Game.mate_in_reach(g: Game) -> Option<Mark> {
+    if g.fighting || !(g.mate.how == SITS || (g.mate.how == FOLLOWS && g.waited > 30)) || distance(g.mate.x - g.body.x) > 30.0 || distance(g.mate.y - g.body.y) > 20.0 { return .None }
+    .Some(mark_at('L', g.mate.x + BODY_W * 0.5, g.mate.y + BODY_H * 0.5))
+}
+
+/// The other side of the bridge, for something as wide as a fox.
+@inline
+pub fn across(x: f32) -> f32 {
+    let r = ROOMS[ARENA_ROOM]
+    (r.col * 2 + r.wide).to_f32() * SCREEN_W.to_f32() * TILE - BODY_W - x
+}
+
+/// As far left as a fox can stand in the hall of the bridge, and how high it stands on the floor there.
+priv fn hall_left() -> f32 { (ROOMS[ARENA_ROOM].col * SCREEN_W + 4).to_f32() * TILE }
+priv fn floor_y() -> f32 { (SCREEN_H - 2).to_f32() * TILE - BODY_H }
+
+/// Its paws, or the player's, seen from the other side.
+priv fn Game.pose(g: Game) -> u8 {
+    let how: u8 = if g.body.face > 0.0 { FACES_RIGHT } else { 0 }
+    if g.body.grounded { how |= STANDS }
+    if g.body.sliding { how |= CLINGS }
+    // The blow that made the pile rock ended the dash.
+    if g.body.dash > 0 || g.rocking == ROCKS { how |= DASHES }
+    how
+}
+
+pub fn Game.run_mate(mut g: Game) {
+    if g.mate.how == AWAY { return }
+    g.mate.clock += 1
+    g.mate.mercy = tick(g.mate.mercy)
+    g.mate.strike = tick(g.mate.strike)
+    let (x, y) = g.middle()
+    if g.fighting && g.room == ARENA_ROOM && g.mate.how < CROSSES {
+        // The doors have shut. Whoever sat too far away has heard it, and just gets in.
+        if distance(g.mate.x - g.body.x) > VIEW_W * 0.5 || distance(g.mate.y - g.body.y) > VIEW_H * 0.5 {
+            g.mate.x = (ROOMS[ARENA_ROOM].col * SCREEN_W + 2).to_f32() * TILE
+            g.mate.y = floor_y()
+        }
+        g.mate.hp = g.mate_hp()
+        g.mate.enter(CROSSES)
+    }
+    match g.mate.how {
+        SITS => {
+            // Whoever leaves it somewhere and comes back by another way would look for it in vain. So once the
+            // player has gone it goes back to its post.
+            if g.mate.clock > PATIENCE && room_at(g.mate.from_x, g.mate.from_y) != g.room {
+                let (post_x, post_y) = g.post_of_mate()
+                g.mate.from_x = post_x
+                g.mate.from_y = post_y
+            }
+            // Back to where it wants to sit, and down to the floor.
+            g.mate.hurry_to(g.mate.from_x, g.mate.from_y)
+            if !g.world.held_up(g.mate.from_x, g.mate.from_y) { g.mate.from_y += 3.0 }
+            g.mate.pose = STANDS | (if x > g.mate.x { FACES_RIGHT } else { 0 })
+            if on_deck(x, y) && distance(g.mate.x - g.body.x) < FETCH_X && distance(g.mate.y - g.body.y) < FETCH_Y && g.dead == 0 {
+                g.mate.enter(FOLLOWS)
+                g.events.push(Event { what: JOINED, x: g.mate.x + 5.0, y: g.mate.y, value: 0 })
+            }
+        }
+        FOLLOWS => g.follow(),
+        CROSSES => {
+            let there = g.fighting
+            let left = hall_left()
+            // The doorway is low, so it is through there on foot before it leaps.
+            if there && g.mate.x < left {
+                g.mate.hurry_to(g.mate.x, floor_y())
+                if g.mate.y > floor_y() - TILE { g.mate.x += SCURRY }
+                g.mate.pose = STANDS | FACES_RIGHT
+                g.mate.enter(CROSSES)
+                return
+            }
+            let (to_x, to_y) = if there { (across(g.body.x), g.body.y) } else { (std.num.clamp(g.body.x - g.body.face * HEEL * 0.8, left, across(left)), g.body.y) }
+            let done = std.num.min(g.mate.clock.to_f32() / CROSS_FRAMES.to_f32(), 1.0)
+            g.mate.x = g.mate.from_x + (to_x - g.mate.from_x) * done
+            // High over whoever stands in between.
+            g.mate.y = std.num.max(g.mate.from_y + (to_y - g.mate.from_y) * done - 300.0 * done * (1.0 - done), 2.0 * TILE + 1.0)
+            g.mate.pose = if to_x > g.mate.from_x { FACES_RIGHT } else { 0 }
+            if g.mate.clock >= CROSS_FRAMES { g.mate.enter(if there { MIRRORS } else { FOLLOWS }) }
+        }
+        MIRRORS => {
+            if !g.fighting {
+                g.mate.enter(CROSSES)
+                return
+            }
+            g.mate.x = across(g.body.x)
+            g.mate.y = g.body.y
+            g.mate.pose = g.pose() ^ FACES_RIGHT
+            if g.strike == STRIKE_FRAMES { g.mate_swipes(g.aim) }
+            g.mate_is_hit()
+        }
+        _ => {
+            // Down on the floor, with the tail still glowing a little.
+            g.mate.pose = STANDS | (g.mate.pose & FACES_RIGHT)
+            if g.mate.y < floor_y() { g.mate.y = std.num.min(g.mate.y + 3.5, floor_y()) }
+            if !g.fighting && g.mate.clock > 90 { g.mate.enter(CROSSES) }
+            return
+        }
+    }
+    g.mate_claws()
+}
+
+/// Along in the player's tracks. It hangs back while the player stands still and nothing is left to do.
+priv fn Game.follow(mut g: Game) {
+    let b = g.body
+    let (x, y) = g.middle()
+    if !on_deck(x, y) {
+        // This is as far as it goes. It sits down where it last stood on something.
+        let (seat_x, seat_y) = (g.mate.from_x, g.mate.from_y)
+        g.mate.enter(SITS)
+        g.mate.from_x = seat_x
+        g.mate.from_y = seat_y
+        g.events.push(Event { what: STAYED, x: g.mate.x + 5.0, y: g.mate.y, value: 0 })
+        return
+    }
+    let now = Pace { x: b.x, y: b.y, how: g.pose(), aim: g.aim }
+    if g.strike == STRIKE_FRAMES { now.how |= SWIPES }
+    let still = false
+    if g.mate.len > 0 {
+        let last = g.mate.pace(g.mate.len - 1)
+        still = distance(last.x - now.x) + distance(last.y - now.y) < 0.05 && now.how & (SWIPES | DASHES) == 0
+    }
+    if !still {
+        if g.mate.len == TRACK {
+            g.mate.head = (g.mate.head + 1) % TRACK
+            g.mate.len -= 1
+        }
+        g.mate.track[(g.mate.head + g.mate.len) % TRACK] = now
+        g.mate.len += 1
+    }
+    // How many paces to take: one behind another, two to catch up, and none at the player's heel.
+    let near = distance(g.mate.x - b.x) < HEEL && distance(g.mate.y - b.y) < 6.0 && g.mate.pose & STANDS != 0
+    let steps: u64 = if g.mate.len > BEHIND + 6 { 2 } else if g.mate.len >= BEHIND || (still && g.mate.len > 1) { 1 } else { 0 }
+    if near && g.all_calm() { steps = 0 }
+    for _ in 0..steps {
+        let p = g.mate.pace(0)
+        g.mate.head = (g.mate.head + 1) % TRACK
+        g.mate.len -= 1
+        g.mate.pose = p.how & (FACES_RIGHT | STANDS | CLINGS | DASHES)
+        g.mate.hurry_to(p.x, p.y)
+        if p.how & SWIPES != 0 { g.mate_swipes(p.aim) }
+        if p.how & DASHES != 0 && g.world.touches(g.mate.x - 3.0, g.mate.y, BODY_W + 6.0, BODY_H, PILE) { g.shove_pile(true) }
+        if p.how & STANDS != 0 && distance(g.mate.x - p.x) < 1.0 {
+            g.mate.from_x = p.x
+            g.mate.from_y = p.y
+        }
+    }
+    if steps == 0 {
+        g.mate.pose &= FACES_RIGHT | STANDS | CLINGS
+        if near && still { g.mate.pose = STANDS | (now.how & FACES_RIGHT) }
+        // Left behind, by a fall into the spikes: it comes straight over.
+        if g.mate.len <= 1 && !near && still { g.mate.hurry_to(b.x - b.face * 18.0, b.y) }
+    }
+}
+
+/// Is there nothing in the tracks ahead but walking?
+priv fn Game.all_calm(g: Game) -> bool {
+    for i in 0..g.mate.len {
+        let how = g.mate.pace(i).how
+        if how & (SWIPES | DASHES) != 0 || how & STANDS == 0 { return false }
+    }
+    true
+}
+
+/// Is there something to sit on right under a fox at this place?
+priv fn World.held_up(w: World, x: f32, y: f32) -> bool {
+    w.blocked(x, y + 3.0, BODY_W, BODY_H, false) || w.touches(x, y + BODY_H, BODY_W, 3.0, LEDGE)
+}
+
+priv fn Mate.hurry_to(mut m: Mate, x: f32, y: f32) {
+    m.x += std.num.clamp(x - m.x, -HURRY, HURRY)
+    m.y += std.num.clamp(y - m.y, -HURRY, HURRY)
+}
+
+/// The player was put back somewhere, so the old tracks lead nowhere.
+pub fn Game.lose_track(mut g: Game) {
+    g.mate.head = 0
+    g.mate.len = 0
+}
+
+priv fn Game.mate_swipes(mut g: Game, aim: u8) {
+    g.mate.strike = STRIKE_FRAMES
+    g.mate.aim = aim
+    g.mate.swing += 1
+}
+
+/// What its claws reach. Every swipe counts once against each machine, and moths are its friends.
+priv fn Game.mate_claws(mut g: Game) {
+    if g.mate.strike <= STRIKE_ENDS { return }
+    let face: f32 = if g.mate.pose & FACES_RIGHT != 0 { 1.0 } else { -1.0 }
+    let (x, y, wide, high) = claws_at(g.mate.x, g.mate.y, face, g.mate.aim, 0.0)
+    let from = g.mate.x + BODY_W * 0.5
+    let room = room_at(from, g.mate.y)
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.hp == 0 || f.kind == MOTH || f.nip == g.mate.swing || f.at_ease() || room_at(f.home_x, f.home_y) != room { continue }
+        let (fw, fh) = f.size()
+        if !overlap(x, y, wide, high, f.x, f.y, fw, fh) { continue }
+        g.foes[i].nip = g.mate.swing
+        // The world only holds its breath for the player's own blows.
+        let still = g.freeze
+        g.hit_from(i, f.swing, 1, false, from, g.mate.aim)
+        if g.freeze < 40 { g.freeze = still }
+    }
+    for i in 0..g.shots.len() {
+        let s = g.shots[i]
+        if s.wave || s.mine || s.life == 0 || !overlap(x, y, wide, high, s.x, s.y, SHOT_SIZE, SHOT_SIZE) { continue }
+        g.shots[i].life = 0
+        g.events.push(Event { what: PARRIED, x: s.x, y: s.y, value: 1 })
+    }
+}
+
+/// On the bridge it can be hurt like anybody else, and goes through trouble in a dash like anybody else.
+priv fn Game.mate_is_hit(mut g: Game) {
+    if g.mate.mercy > 0 || g.mate.pose & DASHES != 0 { return }
+    let (x, y) = (g.mate.x + 1.0, g.mate.y + 2.0)
+    let cost: u8 = 0
+    for f in g.foes {
+        if f.kind != WARDEN || f.at_ease() || f.daze > 0 { continue }
+        let (fw, fh) = f.size()
+        if overlap(x, y, BODY_W - 2.0, BODY_H - 3.0, f.x + 2.0, f.y + 2.0, fw - 4.0, fh - 3.0) { cost = f.weight() }
+    }
+    for i in 0..g.shots.len() {
+        let s = g.shots[i]
+        if cost > 0 || s.mine || s.life == 0 || !overlap(x, y, BODY_W - 2.0, BODY_H - 3.0, s.x + 1.0, s.y + 1.0, SHOT_SIZE - 2.0, SHOT_SIZE + 2.0) { continue }
+        if !s.wave { g.shots[i].life = 0 }
+        cost = 1
+    }
+    if cost == 0 { return }
+    g.mate.mercy = MERCY
+    g.mate.hp = if g.mate.hp > cost { g.mate.hp - cost } else { 0 }
+    let out = g.mate.hp == 0
+    g.events.push(Event { what: if out { MATE_OUT } else { MATE_HURT }, x: x + 4.0, y: y + 5.0, value: g.mate.hp.to_u32() })
+    if out {
+        g.mate.strike = 0
+        g.mate.enter(OUT)
+    }
+}
+
+// ── The door to the bridge ─────────────────────────────────────────────
+
+/// How long the pile rocks after a blow. The fox is thrown head over heels for almost as long, and by the time
+/// it can dash again everything stands still. It takes two.
+pub const ROCKS: u8 = 36
+pub const WINDED: u8 = 30
+const HEAVE: f32 = 2.6
+
+/// A dash into everything that the Warden has piled up in the doorway. One blow makes it rock, and a second one
+/// while it still rocks brings it down.
+pub fn Game.shove_pile(mut g: Game, by_mate: bool) {
+    if g.world.down || g.rocking > ROCKS - 6 { return }
+    let (x, y) = if by_mate { (g.mate.x + BODY_W, g.mate.y + 6.0) } else { (g.body.x + BODY_W, g.body.y + 6.0) }
+    if g.rocking > 0 {
+        g.world.down = true
+        g.rocking = 0
+        g.freeze = 8
+        g.events.push(Event { what: TOPPLED, x, y, value: if by_mate { 1 } else { 0 } })
+    } else {
+        g.rocking = ROCKS
+        g.events.push(Event { what: ROCKED, x, y, value: if by_mate { 1 } else { 0 } })
+    }
+    if by_mate { return }
+    g.body.dash = 0
+    g.body.vx = -g.body.face * HEAVE
+    g.body.vy = -3.2
+    g.body.spring = 8
+    g.body.lock = WINDED
+    g.body.dash_rest = ROCKS
+    g.body.dash_wish = 0
+}

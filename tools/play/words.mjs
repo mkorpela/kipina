@@ -42,7 +42,8 @@ for (const id of Object.keys(K.LESSONS)) check(DEMOS.has(id), `the lesson ${id} 
 
 // Who the story names, and what they are in the ship.
 const foe = (kind, night) => s.foes.some((f) => f.kind === kind && (night === undefined || !!f.night === night));
-const CAST = { Tuuli: () => e.pod && e.stool, Unto: () => foe(4, true), Lokero: () => e.post, Stoker: () => foe(6), Warden: () => foe(3), 'number seventeen': () => e.finds.some((f) => f.what === 'L'), crawler: () => foe(0) };
+// Unto is only told of, by Tuuli and in a picture of the log: nobody has seen him since.
+const CAST = { Tuuli: () => e.pod && e.stool, Unto: () => true, Lokero: () => e.post, Stoker: () => foe(6), Warden: () => foe(3), 'number seventeen': () => e.finds.some((f) => f.what === 'L'), crawler: () => foe(0) };
 for (const [name, there] of Object.entries(CAST)) {
   check(all.some(([, v]) => v.toLowerCase().includes(name.toLowerCase())), `nobody ever speaks of ${name}`);
   check(there(), `the story speaks of ${name}, who is nowhere in the ship`);

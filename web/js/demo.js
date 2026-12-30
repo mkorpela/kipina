@@ -39,15 +39,18 @@
     // ── What can be on the stage ─────────────────────────────────────────────
 
     // Kipinä with its feet at a point. `charge` from 0 to 1 is how blue the tail is.
-    fox(pose, x, y, face = 1, { charge = 0, dim = 1, turn = 0, scarf = 0, size = 1, tail = 1 } = {}) {
+    fox(pose, x, y, face = 1, { charge = 0, dim = 1, turn = 0, scarf = 0, size = 1, tail = 1, old = false } = {}) {
       const g = this.g;
       const k = K.HERO_SCALE;
       const [ax, ay, nx, ny, tx, ty] = K.HERO[pose];
-      const last = this.last || { x, y, at: this.clock - 1 };
+      // The older one swings a tail of its own.
+      const me = old ? (this.second ||= { tail: K.newTail(), scarf: K.newScarf() }) : this;
+      const cloth = old ? K.OLD_SCARF : K.SCARVES[scarf];
+      const last = me.last || { x, y, at: this.clock - 1 };
       const n = Math.min(4, Math.max(0, this.clock - last.at));
       const [vx, vy] = Math.hypot(x - last.x, y - last.y) > 30 ? [0, 0] : [(x - last.x) / (n || 1), (y - last.y) / (n || 1)];
-      for (let i = 0; i < n; i++) { this.tail.step(vx, vy, face); this.scarf.step(vx, vy, face); }
-      if (n || this.clock < last.at) this.last = { x, y, at: this.clock };
+      for (let i = 0; i < n; i++) { me.tail.step(vx, vy, face); me.scarf.step(vx, vy, face); }
+      if (n || this.clock < last.at) me.last = { x, y, at: this.clock };
       const place = (px, py) => [(px - ax) * k * face, (py - ay) * k];
       g.save();
       g.translate(x, y);
@@ -55,15 +58,15 @@
       if (turn) g.rotate(turn * face);
       g.globalAlpha *= dim;
       if (tail) {
-        const tip = K.drawTail(g, this.images.tail, this.tail, ...place(tx, ty), face, 1, charge, charge > 0.3 ? BLUE : EMBER);
+        const tip = K.drawTail(g, this.images.tail, me.tail, ...place(tx, ty), face, 1, charge, charge > 0.3 ? BLUE : EMBER);
         this.glow(...tip, 8 + 16 * charge, `rgba(${charge > 0.3 ? BLUE : EMBER},${0.3 + 0.4 * charge})`);
       }
       const neck = place(nx, ny);
-      K.drawScarf(g, this.scarf, neck[0] - 1.6 * face, neck[1] + 0.3, 1, K.SCARVES[scarf]);
-      K.sprite(g, this.images.sprites, pose, 0, 0, k, face, ax, ay);
+      K.drawScarf(g, me.scarf, neck[0] - 1.6 * face, neck[1] + 0.3, 1, cloth);
+      K.sprite(g, this.images.sprites, old ? K.oldFox(pose) : pose, 0, 0, k, face, ax, ay);
       g.beginPath();
       g.ellipse(...neck, 2.6, 1.2, 0.12 * face, 0, 7);
-      g.fillStyle = K.SCARVES[scarf][0];
+      g.fillStyle = cloth[0];
       g.fill();
       g.restore();
     }
@@ -159,23 +162,20 @@
     // Static in the tail, as at a lamp.
     pips(x, y, have, all = 3) { for (let i = 0; i < all; i++) this.dot(x + (i - (all - 1) / 2) * 6, y, 2, have > i ? '#8af0ff' : '#2a3440', 1.1); }
 
-    // Health as it is in the corner of the picture: the fox behind its porthole, and a string of bulbs.
+    // Health as it is at the edge of the picture: a brass rail of bulbs.
     health(lit, all) {
       if (this.ghost) return;
       const g = this.g;
-      const [x, y] = [10 - this.w / 2, 15 - this.h];
-      const gap = Math.min(8.4, (this.w - 26) / all);
-      g.lineCap = 'round';
-      for (const [c, w] of [[K.INK, 2.4], ['#7d8b70', 0.9]]) { g.beginPath(); g.moveTo(x + 5, y - 5); g.quadraticCurveTo(x + 10 + (all * gap) / 2, y - 4, x + 12 + all * gap, y - 7); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
-      for (let i = 0; i < all; i++) { const bx = x + 13 + i * gap; if (lit > i) this.glow(bx, y + 1, 8, 'rgba(255,195,80,.5)'); this.put(lit > i ? 'bulb1' : 'bulb0', bx, y + 0.6, 10, { mid: true }); }
-      this.dot(x, y, 7.6, '#24485a', 0);
-      g.save();
+      const [x, y] = [4 - this.w / 2, 4 - this.h];
+      const gap = Math.min(8.4, (this.w - 12) / all);
       g.beginPath();
-      g.arc(x, y, 7.4, 0, 7);
-      g.clip();
-      K.sprite(g, this.images.sprites, lit ? 'idle1' : 'hurt', x, y + 0.6, 0.082, 1, ...(lit ? [160, 92] : [104, 80]));
-      g.restore();
-      this.put('ring', x, y, 19, { mid: true });
+      g.roundRect(x, y - 1.6, all * gap + 5, 3.6, 1.8);
+      g.strokeStyle = K.INK;
+      g.lineWidth = 1.8;
+      g.stroke();
+      g.fillStyle = '#b98f45';
+      g.fill();
+      for (let i = 0; i < all; i++) { const bx = x + 2.5 + (i + 0.5) * gap; if (lit > i) this.glow(bx, y + 7, 8, 'rgba(255,195,80,.5)'); this.put(lit > i ? 'bulb1' : 'bulb0', bx, y + 6, 10, { mid: true }); }
     }
 
     // The glass over a station, with so many of its nine pieces full.
@@ -278,7 +278,7 @@
     }
   };
 
-  const extra = (d, t, n) => { d.floor(); const more = t > 46; d.fox(t > 46 && t < 90 ? 'look' : 'idle1', 0, 0); d.health(more ? n + 1 : n, n + 1); if (more) d.ring(23 - d.w / 2 + n * Math.min(8.4, (d.w - 26) / (n + 1)), 15.6 - d.h, (t - 46) * 0.5, `rgba(255,224,138,${1 - at(t, 46, 90)})`); };
+  const extra = (d, t, n) => { d.floor(); const more = t > 46; d.fox(t > 46 && t < 90 ? 'look' : 'idle1', 0, 0); d.health(more ? n + 1 : n, n + 1); if (more) d.ring(6.5 - d.w / 2 + (n + 0.5) * Math.min(8.4, (d.w - 12) / (n + 1)), 10 - d.h, (t - 46) * 0.5, `rgba(255,224,138,${1 - at(t, 46, 90)})`); };
   const crawler = (d, x, face, o) => d.put(d.clock % 16 < 8 ? 'crawl1' : 'crawl2', x, 0, 15, { face, ...o });
   // Kipinä throws a spark, and something happens to it on its way.
   const thrower = (then, foe = 44) => ({
@@ -342,7 +342,6 @@
       if (t > 104 && t < 118) d.put('capsule', b, mix(-78, -46, at(t, 104, 118)), 7, { mid: true, turn: 1.57 });
       if (t > 136) d.fox(t < 170 ? d.stride(t) : 'idle1', mix(b, 62, at(t, 142, 170)), 0);
     } },
-    dazzle: { w: 130, h: 62, long: 140, draw(d, t) { d.floor(); const lit = at(t, 52, 60) * (1 - at(t, 126, 140)); d.lamp(-26, 0, lit); d.key('spark', -46, -36, t > 40 && t < 52); d.fox(t > 42 && t < 62 ? 'mend' : 'idle1', -46, 0, 1, { charge: t < 52 ? 1 : 0.1 }); d.burst(-19, -28, at(t, 52, 84), 60, '#ffe9a8'); d.put(t > 58 ? 'kneel' : 'guard', 32, 0, t > 58 ? 44 : 52, { face: -1 }); if (t > 58) d.stars(32, -48); } },
     flash: { w: 130, h: 56, long: 150, draw(d, t) {
       d.floor();
       const v = at(t, 34, 64);
@@ -382,7 +381,21 @@
     dust: { w: 110, h: 50, long: 110, draw(d, t) { d.floor(); d.fox(t < 20 ? 'idle1' : t < 26 ? 'wind' : t < 34 ? 'swipe' : t < 44 ? 'follow' : 'idle1', -20, 0, 1, { charge: at(t, 50, 78) }); d.swipe(-9, -11, 1, at(t, 25, 40)); if (t < 30) crawler(d, 20, -1); d.burst(20, -8, at(t, 30, 52), 26, '#ffb347'); for (let i = 0; i < 7; i++) { const v = at(t, 38 + i * 2, 66 + i * 2); if (v > 0 && v < 1) d.dot(mix(20 + i * 3, -32, v), -8 - Math.sin(v * 3) * (12 + i * 3), 1.7, '#e6f6ff', 0.8); } d.pips(-20, -36, at(t, 54, 84) * 3.3); } },
     ember: { w: 100, h: 54, long: 130, draw(d, t) { d.floor(); const v = at(t, 50, 100); d.key('spark', -26, -38, t > 34 && t < 46); d.fox(t > 36 && t < 100 ? 'mend' : 'idle1', -22, 0); const g = d.g; g.globalAlpha = 1 - v; g.beginPath(); g.roundRect(6, -44 + 40 * v, 26, 44 - 40 * v, 5); g.fillStyle = '#a9def5'; g.fill(); g.strokeStyle = K.INK; g.lineWidth = 1.8; g.stroke(); g.strokeStyle = '#f4fcff'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(12, -34 + 30 * v); g.lineTo(18, -24 + 20 * v); g.lineTo(14, -12 + 10 * v); g.stroke(); g.globalAlpha = 1; if (t > 40) { d.glow(-6, -13, 16, 'rgba(255,140,60,.7)'); d.put('ember', -6, -13, 13, { mid: true }); } for (let i = 0; i < 3 && v > 0 && v < 1; i++) { const w = (t * 0.03 + i / 3) % 1; d.dot(18 + i * 5 - 5, -30 - w * 22, 2.4 + w * 2, `rgba(240,248,250,${0.8 * (1 - w)})`, 0); } } },
     nightlight: { w: 90, h: 50, long: 150, draw(d, t) { d.floor(); const v = at(t, 20, 120); d.fox('sit', 0, 0, 1, { charge: v }); d.pips(0, -36, v * 3.3); d.put('nightlight', 30, 0, 20); d.glow(30, -10, 18, 'rgba(255,220,130,.5)'); } },
-    streak: { w: 130, h: 46, long: 100, draw(d, t) { d.floor(); const v = soft(at(t, 34, 50)); d.key('dash', -40, -36, t > 26 && t < 38); if (t < 42) crawler(d, 0, -1); d.burst(0, -9, at(t, 41, 62), 30, '#8af0ff'); if (t > 34 && t < 60) d.streak(mix(-40, 40, v), 0, 1, 1 - at(t, 48, 60)); d.fox(t > 34 && t < 52 ? 'dash' : 'idle1', mix(-40, 40, v), t > 34 && t < 52 ? -3 : 0, 1, { charge: 0.7 }); } },
+    // One dash makes it rock. The other fox does the same a moment later, and that is enough.
+    two: { w: 170, h: 66, long: 190, draw(d, t) {
+      d.floor();
+      const falls = at(t, 88, 104);
+      const rocks = t > 50 && t < 88 ? Math.sin((t - 50) * 0.36) * 0.17 * (1 - (t - 50) / 60) : 0;
+      if (falls < 1) { const k = 50 / K.ATLAS.pile[3]; const side = rocks + falls > 0 ? 12 : -12; const [ax, ay] = K.foot('pile'); K.sprite(d.g, d.images.sprites, 'pile', 40 + side, 0, k, 1, ax + side / k, ay, { turn: falls ? 0.17 + falls ** 2 * 1.1 : rocks }); } else d.put('fallen', 44, 0, 28);
+      const run = (when, from) => { const v = soft(at(t, when, when + 12)); const b = at(t, when + 13, when + 32); const x = t < when ? from : mix(from, 24, v) - 18 * b; return [t < when ? 'idle1' : t < when + 13 ? 'dash' : b < 1 ? 'hurt' : 'idle1', x, t < when ? 0 : t < when + 13 ? -3 : -9 * Math.sin(b * Math.PI)]; };
+      d.key('dash', -44, -38, t > 32 && t < 44);
+      const [p2, x2, y2] = run(76, -62);
+      const [p1, x1, y1] = run(38, -40);
+      d.fox(p2, t < 110 ? x2 : 6, y2, 1, { old: true, charge: 0.2 });
+      d.fox(p1, x1, y1);
+      d.burst(24, -14, at(t, 50, 66), 18, '#ffe9a8');
+      d.burst(30, -18, at(t, 88, 112), 34, '#ffe9a8');
+    } },
     whistle: { w: 140, h: 48, long: 130, draw(d, t) { d.floor(); d.fox('up', 0, 0); d.put('whistle', 9, -29, 9, { mid: true }); for (const o of [0, 10, 20]) d.ring(10, -30, 34 * at(t, 26 + o, 60 + o), `rgba(255,255,255,${t > 26 + o ? 1 - at(t, 26 + o, 60 + o) : 0})`, 1.2); const v = soft(at(t, 60, 84)); d.put('crawl1X', mix(-92, -46, v), 0, 17, { face: 1 }); d.put('ball1X', mix(92, 48, v), 0, 17, { face: -1 }); } },
     chart: { w: 100, h: 56, long: 160, draw(d, t) { d.put('mapItem', 0, -28, 56, { mid: true }); for (let i = 0; i < 5; i++) if (t > 20 + i * 18) { d.g.save(); d.g.translate(-24 + i * 12, -34 + ((i * 7) % 16)); const k = 0.9 * Math.min(1, (t - 20 - i * 18) / 8); d.g.scale(k, k); d.app.painter.g2star(d.g); d.g.restore(); } } },
     ring: { w: 100, h: 56, long: 120, draw(d, t) { const swing = Math.sin(t * 0.21) * 0.4; d.put('bell', 0, -28, 42, { mid: true, turn: swing }); for (const s of [-1, 1]) for (const o of [0, 15, 30]) { const v = ((t + o) % 45) / 45; d.g.strokeStyle = `rgba(255,224,138,${1 - v})`; d.g.lineWidth = 1.8; d.g.beginPath(); d.g.arc(0, -24, 20 + 22 * v, s > 0 ? -0.6 : Math.PI - 0.6, s > 0 ? 0.6 : Math.PI + 0.6); d.g.stroke(); } } },

@@ -54,6 +54,7 @@ K.Art = class {
       this.findThings();
       this.findForces();
       this.findFriends();
+      this.findMate();
       this.findLight();
     }
 
@@ -168,6 +169,7 @@ K.Art = class {
       this.stepThings(s);
       this.stepForces(s);
       this.stepFriends(s);
+      this.stepMate(s);
       this.stepStations(s);
       this.stepEyes(s);
       this.stepInk(s);
@@ -264,7 +266,6 @@ K.Art = class {
       if (s.waking) return this.wakingPose(s);
       if (s.spiked || s.mercy > 68) return 'hurt';
       if (s.dash > 0) return 'dash';
-      if (s.riding && !s.strike) return 'sit';
       if (s.strike > 0) {
         if (s.aim === 1) return 'up';
         if (s.aim === 2) return 'down';
@@ -340,19 +341,20 @@ K.Art = class {
       this.drawEcho(s);
       this.drawInk(s);
       this.drawHusks();
+      this.drawPile(s);
       this.drawWater(s, false);
       this.drawTank(s);
       this.drawFoes(was, s, blend);
-      this.drawStreaks();
       this.drawFields(s);
       this.drawLoose(s, true);
+      this.drawMate(was, s, blend);
       this.drawFox(s, px, py, blend);
       this.drawSettled(blend);
-      this.drawFoes(was, s, blend, true);
       this.drawLoose(s, false);
       this.drawPet();
       this.drawShots(was, s, blend);
       this.drawLoot();
+      this.drawJunk();
       this.drawFlaps();
       this.drawHeat(s);
       this.drawWater(s, true);
@@ -417,7 +419,7 @@ K.Art = class {
       };
       const SIZE = [[20, 13], [14, 16], [16, 18], [40, 46], [26, 16], [17, 16], [34, 36], [18, 24], [26, 14], [22, 20], [11, 8], [26, 11]];
       const DOES = ['wanders', 'winds up', 'rushes', 'recovers', 'crouches', 'leaps', 'fires', 'stunned', 'kneels', 'watches'];
-      for (const f of s.foes) if (f.hp > 0 && this.sees(f.x, f.y)) box(f.x, f.y, ...(f.kind === 4 && f.night ? [56, 34] : SIZE[f.kind]), '#ff8a5c', `${DOES[f.state]} ${f.clock}`, `strength ${f.hp}`);
+      for (const f of s.foes) if (f.hp > 0 && this.sees(f.x, f.y)) box(f.x, f.y, ...SIZE[f.kind], '#ff8a5c', `${DOES[f.state]} ${f.clock}`, `strength ${f.hp}`);
       for (const o of s.shots) box(o.x, o.y, 8, 8, o.kind > 1 ? '#8dff9a' : '#ff5a6e');
       this.engine.lamps.forEach((m, i) => { if (s.lamps & (1 << i) && this.sees(m.col * 16, m.row * 16)) box(m.col * 16 + 8 - 42, m.row * 16 + 8 - 36, 84, 72, '#ffe08a', `light ${s.glows[i].toFixed(1)}`); });
       box(s.x, s.y, 10, 14, '#8dff9a', `${s.x.toFixed(1)}, ${s.y.toFixed(1)}`, `speed ${s.vx.toFixed(1)}, ${s.vy.toFixed(1)}`);
@@ -523,7 +525,7 @@ K.Art = class {
       if (f.kind === 0) return f.state === 1 ? 'coil' : f.state === 2 ? 'charge' : (this.time >> 3) % 2 ? 'crawl1' : 'crawl2';
       if (f.kind === 1) return f.hurt || f.state === 1 ? 'angry' : f.state === 5 ? 'dive' : f.state === 2 ? (Math.hypot(f.vx, f.vy) > 0.9 ? 'dive' : 'angry') : (this.time >> 5) % 2 ? 'wisp1' : 'wisp2';
       if (f.kind === 2) return f.state === 1 ? 'aim' : f.state === 3 ? 'recoil' : f.near ? 'awake' : 'asleep';
-      if (f.kind === 4) return f.hurt ? 'mothOh' : f.state === 4 ? ((this.time + f.id * 40) % 130 < 14 ? 'moth1' : 'moth3') : ['moth1', 'moth2', 'moth3', 'moth2'][((this.time + f.id * 7) >> (f.night ? 3 : 2)) % 4];
+      if (f.kind === 4) return f.hurt ? 'mothOh' : f.state === 4 ? ((this.time + f.id * 40) % 130 < 14 ? 'moth1' : 'moth3') : ['moth1', 'moth2', 'moth3', 'moth2'][((this.time + f.id * 7) >> 2) % 4];
       if (f.kind === 11) return f.state === 1 ? 'eelCoil' : f.state === 5 ? 'eelZap' : f.state === 3 || f.state === 7 ? 'eelLimp' : ['eel1', 'eel3', 'eel2', 'eel3'][(this.time >> (f.state === 2 ? 2 : 3)) % 4];
       if (f.kind === 12) return { 1: 'curfewSees', 2: 'curfewRuns', 8: 'curfewZzz' }[f.state] || 'curfew';
       if (f.kind === 5) return f.state === 7 ? 'dizzy' : f.state === 2 || Math.abs(f.vx) > 1.2 ? 'ball1' : 'roll0';
@@ -537,23 +539,19 @@ K.Art = class {
 
     // The body of a moth lifts a little as the wings go down, and sinks as they come up.
     bob(f) {
-      const beat = f.night ? 32 : 16;
       const calm = Math.hypot(f.vx, f.vy) < 0.05 ? 0.4 : 1;
-      return (f.night ? 2.6 : 1.1) * calm * Math.cos(((this.time + f.id * 7) / beat - 0.17) * Math.PI * 2);
+      return 1.1 * calm * Math.cos(((this.time + f.id * 7) / 16 - 0.17) * Math.PI * 2);
     }
 
-    // The big moths come in front of the fox, except for the one it sits on.
-    drawFoes(was, s, blend, front = false) {
+    drawFoes(was, s, blend) {
       const g = this.g;
       const sprites = this.art.images.sprites;
       const cam = this.cam;
       const still = s.freeze > 0 ? Math.sin(this.time * 2.7) * 1.4 : 0;
-      if (!front) this.settled = [];
+      this.settled = [];
       for (const f of s.foes) {
         if (f.hp <= 0) continue;
-        const big = f.kind === 4 && f.night;
-        if (front !== (big && s.riding !== f.id + 1)) continue;
-        const kind = big ? K.BIG_MOTH : K.FOES[f.kind];
+        const kind = K.FOES[f.kind];
         const old = was.foes[f.id];
         const ok = old && old.kind === f.kind && near(old.x, f.x) && near(old.y, f.y);
         const fx = ok ? mix(old.x, f.x, blend) : f.x;
@@ -608,7 +606,7 @@ K.Art = class {
           if (f.state === 7) turn = Math.sin(this.time * 0.09) * 0.07;
           this.glow(x + f.face * 4, fy + 22, f.state === 8 ? 24 : 34, 'rgba(255,130,50,.4)');
         }
-        if (f.kind === 4) this.glow(x, y, big ? 60 : 26, 'rgba(190,150,255,.28)');
+        if (f.kind === 4) this.glow(x, y, 26, 'rgba(190,150,255,.28)');
         if (f.kind === 11) {
           if (f.state === 1) turn = 0;
           else if (f.state === 7) turn = f.vy ? 0.2 : 0;
@@ -803,7 +801,6 @@ K.Art = class {
     drawFox(s, px, py, blend) {
       // On its way through the tube post.
       if (this.trip && (this.trip.up ? this.trip.left < 40 : this.trip.left > 6)) return;
-      if (s.riding && s.foes[s.riding - 1]) py += 7 + this.bob(s.foes[s.riding - 1]);
       const g = this.g;
       const sprites = this.art.images.sprites;
       const name = s.dead ? this.fallOf(s).pose : this.pose(s);
@@ -875,22 +872,7 @@ K.Art = class {
       this.drawGaze(s, name, place, turn, wide);
       // The knot of the scarf round the neck.
       if (name !== 'off') {
-        g.save();
-        g.translate(...neck);
-        g.rotate(turn * face + 0.12 * face);
-        g.beginPath();
-        g.moveTo(-2.7, -0.4);
-        g.quadraticCurveTo(0, 0.8, 2.7, -0.4);
-        g.quadraticCurveTo(2.9, 0.9, 1.7, 1.3);
-        g.quadraticCurveTo(0.9, 2.5, 0.3, 1.6);
-        g.quadraticCurveTo(-1.8, 1.5, -2.7, -0.4);
-        g.closePath();
-        g.strokeStyle = K.INK;
-        g.lineWidth = 0.9;
-        g.stroke();
-        g.fillStyle = scarf[0];
-        g.fill();
-        g.restore();
+        this.drawKnot(neck, turn, face, scarf[0]);
       }
       g.globalAlpha = 1;
       const flicker = 1 + Math.sin(this.time * 0.21) * 0.08 + Math.sin(this.time * 0.077) * 0.06;
@@ -901,6 +883,26 @@ K.Art = class {
       this.drawStatic(s, px, py, tip);
       if (s.gather) this.drawGather(s, tip);
       if (s.strike > 2 && !s.dead) this.slash(s, px, py, blend);
+    }
+
+    drawKnot(neck, turn, face, color) {
+      const g = this.g;
+      g.save();
+      g.translate(...neck);
+      g.rotate(turn * face + 0.12 * face);
+      g.beginPath();
+      g.moveTo(-2.7, -0.4);
+      g.quadraticCurveTo(0, 0.8, 2.7, -0.4);
+      g.quadraticCurveTo(2.9, 0.9, 1.7, 1.3);
+      g.quadraticCurveTo(0.9, 2.5, 0.3, 1.6);
+      g.quadraticCurveTo(-1.8, 1.5, -2.7, -0.4);
+      g.closePath();
+      g.strokeStyle = K.INK;
+      g.lineWidth = 0.9;
+      g.stroke();
+      g.fillStyle = color;
+      g.fill();
+      g.restore();
     }
 
     // The light is drawn together into the tip, before it is let go.
@@ -999,7 +1001,8 @@ K.Art = class {
       const g = this.g;
       const u = this.scale * this.small;
       // The meters fade while Kipinä is behind them.
-      const behind = (s.x + 5 - this.cam.x) / this.small < Math.max(118, 46 + s.maxHp * 11) && (s.y + 6 - this.cam.y) / this.small < 52 && !s.dead;
+      const n = s.maxHp;
+      const behind = (s.x + 5 - this.cam.x) / this.small < Math.max(92, 24 + n * 11) && (s.y + 6 - this.cam.y) / this.small < 52 && !s.dead;
       this.faded = (this.faded ?? 1) + ((behind ? 0.28 : 1) - (this.faded ?? 1)) * 0.14;
       g.save();
       g.globalAlpha = this.faded;
@@ -1008,74 +1011,18 @@ K.Art = class {
       const im = this.art.images.sprites;
       const piece = (name, x, y, k, o) => { const a = K.ATLAS[name]; K.sprite(g, im, name, x, y, k, 1, a[4] + a[2] / 2, a[5] + a[3] / 2, o); };
 
-      // How much static there is: Kipinä's own tail, sticking out of the porthole.
-      this.tailMeter(s, 33, 33.5);
-
-      // A string of bulbs, one for each point of health.
-      const n = s.maxHp;
-      // On a small phone the string has to end before the buttons in the corner.
-      const gap = Math.min(11, (this.canvas.width / u - (this.small > 1 ? 82 : 60)) / n);
-      const cord = (x) => 4 + Math.sin(((x - 34) / (n * gap + 6)) * Math.PI) * 2.2;
-      const far = 43 + (n - 0.4) * gap;
-      for (const [color, wide] of [[K.INK, 2.3], ['#5d6b57', 0.8]]) {
-        g.beginPath();
-        g.moveTo(30, 9);
-        // The cord sags a little under every bulb.
-        for (let i = 0; i <= n; i++) {
-          const x = i < n ? 43 + i * gap : far;
-          g.quadraticCurveTo(x - gap / 2, cord(x - gap / 2) - 2.4, x, cord(x) - (i < n ? 0 : 1.6));
-        }
-        g.strokeStyle = color;
-        g.lineWidth = wide;
-        g.lineCap = 'round';
-        g.stroke();
-      }
-      g.lineCap = 'butt';
-      piece('ring', far + 0.6, cord(far) - 1.6, 0.03);
-      if (this.bulbs === undefined || s.hp > this.bulbs) this.bulbs = s.hp;
-      if (s.hp < this.bulbs) { this.wentOut = [this.bulbs, this.time]; this.bulbs = s.hp; }
-      for (let i = 0; i < n; i++) {
-        const x = 43 + i * gap;
-        // The last one flickers. One that has just gone out swings and blinks a little first.
-        const since = this.wentOut && i >= s.hp && i < this.wentOut[0] ? this.time - this.wentOut[1] : 99;
-        const lit = i < s.hp ? !(s.hp === 1 && this.time % 34 < 9) : since < 24 && since % 8 < 4;
-        const turn = since < 60 ? Math.sin(since * 0.35) * 0.35 * (1 - since / 60) : Math.sin(this.time * 0.03 + i * 1.7) * 0.035;
-        const a = K.ATLAS.bulb1;
-        if (lit) {
-          const y = cord(x) + 11;
-          const glow = g.createRadialGradient(x, y, 1, x, y, 9);
-          glow.addColorStop(0, 'rgba(255,205,96,.5)');
-          glow.addColorStop(1, 'rgba(255,180,60,0)');
-          g.fillStyle = glow;
-          g.fillRect(x - 9, y - 9, 18, 18);
-        }
-        K.sprite(g, im, lit ? 'bulb1' : 'bulb0', x, cord(x) - 1.6, 0.122, 1, a[4] + a[2] / 2, a[5] + 4, { turn });
-      }
-
-      // The fox behind its porthole.
-      const cx = 20.5;
-      const cy = 21;
-      const face = s.dead ? 'hurt' : s.mercy > 40 ? 'hurt' : s.hp === s.maxHp && s.resting ? 'sit' : 'idle1';
-      const red = s.hp === 1 && !s.dead && this.time % 60 < 24;
-      const porthole = this.keepsake('porthole', `${face}${red}`, 28, 28, u, (q) => {
-        q.beginPath();
-        q.arc(14, 14, 13.6, 0, 7);
-        q.fillStyle = red ? '#b8321f' : '#24485a';
-        q.fill();
-        q.clip();
-        K.sprite(q, im, face, 14, 15, 0.155, 1, ...{ idle1: [160, 92], sit: [121, 102], hurt: [104, 80] }[face]);
-      });
-      g.drawImage(porthole, cx - 14, cy - 14, porthole.width / u, porthole.height / u);
-      piece('ring', cx, cy, 0.232);
+      // How much static there is: Kipinä's own tail, looking in from the side of the picture.
+      this.tailMeter(s, -3, 33.5);
+      this.bulbRail(s, u);
 
       // Brass nuts, once there are any.
       if (s.nuts || this.hadNuts) {
         this.hadNuts = true;
-        piece('nut', 97, 34, this.nutPop > this.time ? 0.1 : 0.085);
-        this.text(String(s.nuts), 103.5 + String(s.nuts).length * 2.6, 34.6, 11, '#ffe08a');
+        piece('nut', 63, 34, this.nutPop > this.time ? 0.1 : 0.085);
+        this.text(String(s.nuts), 69.5 + String(s.nuts).length * 2.6, 34.6, 11, '#ffe08a');
       }
       // The time card, for as long as it can still hold the last bulb.
-      if (s.abilities & 524288) piece('card', 88, 46, 0.075, { alpha: s.borrowed ? 0.3 : 1 });
+      if (s.abilities & 524288) piece('card', 64, 48, 0.075, { alpha: s.borrowed ? 0.3 : 1 });
       if (K.options.clock) {
         const t = s.frames / 60;
         const two = (n) => String(Math.floor(n)).padStart(2, '0');
@@ -1242,6 +1189,56 @@ K.Art = class {
       } else this.shown = undefined;
     }
 
+    // Health shows on Kipinä. How much of it is left exactly is only asked when it changes: then a brass rail with
+    // a bulb for each point comes down from the edge of the picture, and goes back up after a while.
+    bulbRail(s, u) {
+      const g = this.g;
+      const n = s.maxHp;
+      if (this.bulbs === undefined) { this.bulbs = s.hp; this.railUntil = this.time + 260; }
+      if (s.hp > this.bulbs) { this.wentOn = [this.bulbs, this.time]; this.bulbs = s.hp; this.railUntil = this.time + 150; }
+      if (s.hp < this.bulbs) { this.wentOut = [this.bulbs, this.time]; this.bulbs = s.hp; this.railUntil = this.time + 190; }
+      if (n !== this.sockets) { this.sockets = n; this.railUntil = this.time + 260; }
+      // Whoever looks up for a while wants to know.
+      if (s.lookUp && this.idle > 40) this.railUntil = this.time + 40;
+      if (this.railStep !== this.time) { this.railStep = this.time; this.rail = (this.rail ?? 0) + ((this.time < this.railUntil && !s.waking ? 1 : 0) - (this.rail ?? 0)) * 0.16; }
+      if (this.rail < 0.02) return;
+      const im = this.art.images.sprites;
+      // On a small phone the rail has to end before the buttons in the corner.
+      const gap = Math.min(11, (this.canvas.width / u - (this.small > 1 ? 74 : 60) - 14) / n);
+      const wide = n * gap + 9;
+      g.save();
+      g.translate(9, -25 * (1 - this.rail));
+      for (const x of [5, wide - 5]) { g.fillStyle = K.INK; g.fillRect(x - 1.3, -4, 2.6, 8); g.fillStyle = '#8f8369'; g.fillRect(x - 0.5, -4, 1, 8); }
+      g.beginPath();
+      g.roundRect(0, 2.6, wide, 5, 2.5);
+      g.strokeStyle = K.INK;
+      g.lineWidth = 2;
+      g.stroke();
+      g.fillStyle = '#b98f45';
+      g.fill();
+      g.fillStyle = 'rgba(255,240,196,.7)';
+      g.fillRect(3, 3.6, wide - 6, 1);
+      const a = K.ATLAS.bulb1;
+      for (let i = 0; i < n; i++) {
+        const x = 4.5 + (i + 0.5) * gap;
+        // The last one flickers. One that has just gone out blinks a little first, and a new one flares.
+        const out = this.wentOut && i >= s.hp && i < this.wentOut[0] ? this.time - this.wentOut[1] : 99;
+        const on = this.wentOn && i < s.hp && i >= this.wentOn[0] ? this.time - this.wentOn[1] : 99;
+        const lit = i < s.hp ? !(s.hp === 1 && this.time % 34 < 9) : out < 30 && out % 10 < 5;
+        if (lit) {
+          const much = 0.5 + 0.5 * Math.max(0, 1 - on / 40);
+          const glow = g.createRadialGradient(x, 15, 1, x, 15, 9 + 7 * (much - 0.5));
+          glow.addColorStop(0, `rgba(255,205,96,${much})`);
+          glow.addColorStop(1, 'rgba(255,180,60,0)');
+          g.fillStyle = glow;
+          g.fillRect(x - 14, 2, 28, 28);
+        }
+        const turn = out < 60 ? Math.sin(out * 0.35) * 0.3 * (1 - out / 60) : 0;
+        K.sprite(g, im, lit ? 'bulb1' : 'bulb0', x, 5.4, 0.122, 1, a[4] + a[2] / 2, a[5] + 4, { turn });
+      }
+      g.restore();
+    }
+
     // Static, as a fox tail that fills up from the root. Marks show what a lamp costs.
     // The tail with its root at (x, y). As much of it is in colour as there is static in it; the rest is cold.
     tailMeter(s, x, y) {
@@ -1251,7 +1248,7 @@ K.Art = class {
       const k = long / w;
       this.held = this.held === undefined ? s.charge : this.held + (s.charge - this.held) * 0.2;
       const cost = s.abilities & 128 ? 2 : 3;
-      // The static sits between a little way out of the porthole and the tip.
+      // The static sits between the edge of the picture and the tip.
       const from = 0.1;
       const at = (v) => (from + (1 - from) * (v / 9)) * long;
       const held = Math.abs(this.held - s.charge) < 0.03 ? s.charge : Math.round(this.held * 10) / 10;

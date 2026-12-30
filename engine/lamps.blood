@@ -3,18 +3,17 @@
 namespace kipina
 
 pub const CHARGE_MAX: u8 = 9
-const LAMP_COST: u8 = 3
+pub const LAMP_COST: u8 = 3
 /// Every nine lamps the ship gives something back.
 const LAMPS_EACH: u8 = 9
 const THRIFTY_COST: u8 = 2
 /// How far to run for one more bit of static.
 const RUB: f32 = 260.0
-/// How long a drop of light takes to grow, how many a lamp gives when it is first lit, and the time between
-/// one and the next.
+/// A drop of light falls out of a lamp when it is lit, and one more every time this long has passed. Whoever
+/// has just had one swallows before the next.
 const RIPE_FRAMES: u32 = 600
-const FIRST_DROPS: u8 = 3
 const SIP_FRAMES: u8 = 12
-/// They fly out of the lamp first.
+/// The first one flies out of the lamp.
 const POP_FRAMES: u8 = 26
 /// The night light: how fast it charges the tail of whoever stands still. And the dust from one moth.
 const NIGHT_GLOW: f32 = 1.5
@@ -44,7 +43,7 @@ pub fn Game.in_reach(g: Game) -> (u8, u64, Mark) {
             CLOCK => ready = g.shift == 0,
             'N' => ready = true,
             // The courier outside, once its paper is read. Ice, a bed under it, and a stool at the post office.
-            'L' => ready = g.has_find('L'),
+            'L' => ready = g.has_find('L') && g.abilities & COURIER == 0,
             FROST => ready = !g.world.thawed,
             BED => ready = g.world.thawed && g.abilities & NIGHT_LIGHT == 0 && !g.done,
             STOOL => ready = g.abilities & NIGHT_LIGHT != 0 || g.done,
@@ -57,6 +56,7 @@ pub fn Game.in_reach(g: Game) -> (u8, u64, Mark) {
     if best.0 != 0 { return best }
     // A dark lamp beside a guardian comes first, or it could not be lit at all.
     if g.guardian_in_reach() is .Some(m) { return (m.what, 0, m) }
+    if g.mate_in_reach() is .Some(m) { return (m.what, 0, m) }
     // A station on the line of the tube post, once somebody is plugged in.
     if g.bright > 0 && g.resting && g.body.grounded && g.pod < g.pods.len() {
         let m = g.pods[g.pod]
@@ -81,19 +81,13 @@ pub fn Game.give_spark(mut g: Game) {
                 return
             }
             g.charge -= cost
-            g.lamps |= 1u32 << nth.to_u32()
-            if g.poured & (1u32 << nth.to_u32()) == 0 {
-                g.poured |= 1u32 << nth.to_u32()
-                g.drops[nth] = FIRST_DROPS
-                g.mending = POP_FRAMES
-            }
-            let (x, y) = m.middle()
-            g.events.push(Event { what: LIT, x, y, value: nth.to_u32() })
+            g.light(nth, m)
+            g.mending = POP_FRAMES
+            if g.mate.how == MIRRORS { g.light_across(m) }
             if !g.world.power {
                 g.world.power = true
                 g.say(POWERED, 0)
             }
-            g.dazzle()
             let lit = g.lamps.popcount()
             if !g.flash && lit >= FLASH_LAMPS {
                 g.flash = true
@@ -123,6 +117,30 @@ pub fn Game.give_spark(mut g: Game) {
     }
 }
 
+/// This lamp burns from now on, and the first drop falls out of it.
+priv fn Game.light(mut g: Game, nth: u64, at: Mark) {
+    g.lamps |= 1u32 << nth.to_u32()
+    g.drops[nth] = 1
+    g.ripe[nth] = 0
+    let (x, y) = at.middle()
+    g.events.push(Event { what: LIT, x, y, value: nth.to_u32() })
+}
+
+/// On the bridge the courier does the same on its side, and what falls out of that lamp is for it.
+priv fn Game.light_across(mut g: Game, mine: Mark) {
+    let nth: u64 = 0
+    for m in g.world.marks {
+        if m.what != 'l' { continue }
+        let (x, y) = m.middle()
+        if room_at(x, y) == ARENA_ROOM && m.col != mine.col && g.lamps & (1u32 << nth.to_u32()) == 0 {
+            g.light(nth, m)
+            g.drops[nth] = 0
+            g.mate.hp = std.num.min(g.mate.hp + 1, g.mate_hp())
+        }
+        nth += 1
+    }
+}
+
 /// Fur makes static: every run, slide and dash charges the tail.
 pub fn Game.rub_static(mut g: Game) {
     if g.charge >= CHARGE_MAX { return }
@@ -144,9 +162,9 @@ pub fn World.light_of(w: World, m: Mark) -> (f32, f32) {
     if above == HULL || above == SLICK { (x, y) } else { (x + 4.0, y - 19.0) }
 }
 
-/// Light collects at every lit lamp until there is a drop of it, and whoever touches the drop has one bulb
-/// more. One drop waits, and the next begins to grow when it is gone. A lamp that is lit for the first time
-/// has three to give at once. It is the same everywhere, with a guardian in the room or without.
+/// A lit lamp gives a drop of light at once and one more every ten seconds, for ever, and whoever touches the
+/// drop has one bulb more. Only one of them waits. It is the same everywhere, with a guardian in the room or
+/// without.
 pub fn Game.tend_lamps(mut g: Game) {
     let grow = if g.abilities & FRAGILE != 0 { RIPE_FRAMES / 2 } else { RIPE_FRAMES }
     g.mending = tick(g.mending)
@@ -156,19 +174,23 @@ pub fn Game.tend_lamps(mut g: Game) {
         if m.what != 'l' { continue }
         let i = nth
         nth += 1
-        if g.lamps & (1u32 << i.to_u32()) == 0 {
+        // A drop that is on its way out falls, even when the lamp goes dark behind it.
+        let dark = g.lamps & (1u32 << i.to_u32()) == 0
+        if dark && (g.drops[i] == 0 || g.ripe[i] > POP_FRAMES.to_u32() + SIP_FRAMES.to_u32()) {
             g.drops[i] = 0
             g.ripe[i] = 0
             continue
         }
         let (mx, my) = m.middle()
-        if g.drops[i] == 0 {
-            g.ripe[i] += 1
-            if g.ripe[i] < grow { continue }
+        g.ripe[i] += 1
+        if !dark && g.ripe[i] >= grow {
             g.ripe[i] = 0
-            g.drops[i] = 1
-            if room_at(mx, my) == g.room { g.events.push(Event { what: RIPENED, x: mx, y: my, value: i.to_u32() }) }
+            if g.drops[i] == 0 {
+                g.drops[i] = 1
+                if room_at(mx, my) == g.room { g.events.push(Event { what: RIPENED, x: mx, y: my, value: i.to_u32() }) }
+            }
         }
+        if g.drops[i] == 0 { continue }
         if g.mending > 0 || g.hp >= g.max_hp() || g.spiked > 0 || distance(x - mx) > DROP_X || distance(y - my) > DROP_Y { continue }
         g.drops[i] -= 1
         g.hp += 1
@@ -177,7 +199,7 @@ pub fn Game.tend_lamps(mut g: Game) {
     }
 }
 
-/// How far the light at a lamp has grown: whole drops, and a part of the next one.
+/// How far the light at a lamp has grown: a whole drop, or a part of the next one.
 pub fn Game.glow_of(g: Game, i: u64) -> f32 {
     let grow = if g.abilities & FRAGILE != 0 { RIPE_FRAMES / 2 } else { RIPE_FRAMES }
     if g.drops[i] > 0 { g.drops[i].to_f32() } else { std.num.min(g.ripe[i].to_f32() / grow.to_f32(), 0.99) }

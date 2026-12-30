@@ -45,12 +45,12 @@ priv fn Game.let_flash(mut g: Game) {
     let (x, y) = g.middle()
     for i in 0..g.foes.len() {
         let f = g.foes[i]
-        if f.hp == 0 || i == g.mount || f.state == CALM || room_at(f.home_x, f.home_y) != g.room { continue }
+        if f.hp == 0 || f.state == CALM || room_at(f.home_x, f.home_y) != g.room { continue }
         let (wide, high) = f.size()
         let (fx, fy) = (f.x + wide * 0.5, f.y + high * 0.5)
         if (fx - x) * (fx - x) + (fy - y) * (fy - y) > FLASH_FAR * FLASH_FAR || !g.world.clear_line(x, y, fx, fy) { continue }
         match f.kind {
-            MOTH => if !(f.night && g.world.friends) && f.state != RECOVER { f.scatter(x) }
+            MOTH => if f.state != RECOVER { f.scatter(x) }
             // It looks into a furnace all day.
             STOKER | CURFEW => {}
             WARDEN => if g.fighting && g.shade == 0 {

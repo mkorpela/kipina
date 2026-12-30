@@ -7,5 +7,7 @@ Package {
     entry: "kipina.root"
     caps: []
     test_caps: []
+    /// The model checker, for engine/way_tests.blood. Nothing of it gets into the game.
+    test_deps: [Dep { name: "verify", source: .Blood }]
     ffi: Ffi { symbols: ["kip_*"] }
 }

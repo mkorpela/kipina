@@ -12,8 +12,9 @@ asleep, and somebody on board is still awake.
 
 Twenty-one rooms, two guardians, puzzle rooms, a flooded bilge to swim in and to empty, a night shift that comes in
 faster and faster, a hall without gravity whose air is running out, a corridor where everybody has to be asleep,
-a post office, a garden, a hall that is never the same twice, moths as big as boats and one that can be ridden,
-somebody small in the ice, a book of all the creatures, and a story told in panels and letters. The rules of the game are written in
+a post office, a garden, a hall that is never the same twice, moths that want your light, somebody small in the ice,
+a second fox who has sat by the front door for a hundred years and does what you do once it is awake,
+a book of all the creatures, and a story told in panels and letters. The rules of the game are written in
 [Blood](https://github.com/anomalyco/blood), a new programming language, and compiled to WebAssembly;
 the page around them is plain JavaScript with no libraries.
 
@@ -39,10 +40,11 @@ other sites read when somebody shares the link.
 
 Every key can be changed under Controls. The first room teaches the basics by having you do them.
 How the fox is doing can be seen on the fox: the eyes and the way it walks tell its health, and the light of
-its tail how much static is in it. That tail is often the only light in the room.
+its tail how much static is in it. That tail is often the only light in the room. A string of bulbs comes down from
+the top of the picture whenever one of them goes out or on, and leaves again.
 
-Running charges it, and a spark from it lights lamps. A lit lamp grows a drop of light every ten seconds, and
-each drop mends one bulb of health. Its light also runs along the floor and climbs into the glass over every charging
+Running charges it, and a spark from it lights lamps. A drop of light falls from a lamp when it is lit, and one more
+every ten seconds. Each drop mends one bulb of health. Its light also runs along the floor and climbs into the glass over every charging
 station, one of nine pieces for each lamp: when the glass is full, the old tube post runs again, and there is more to
 come after that. After three lamps, the same button held down lets
 all the static go at once, in a flash that blinds the machines near by and leaves you in the dark. The machines
@@ -89,6 +91,15 @@ dashing from a place, and `engine/route_tests.blood` uses it to check which room
 and to look for places with no way back. It looks at movement only, with the shutters open, and does
 not try bouncing off machines.
 
+The order of the story has a proof of its own, in `engine/way_tests.blood`. Blood comes with a model checker, `verify`.
+It gets a small model of the way to the last guardian: what each step needs and what it gives. The checker goes through
+every order in which the steps can be taken, and shows that nobody meets the Warden before both friends are awake and
+that the end can always be reached. Then it takes every one of those steps in the real game, from every situation, through
+a save, and once more with a death before each step. It also tries every step that should not work yet, and the game has to
+refuse it. Two more models ask whether one fox could ever bring down the pile that takes two, frame by frame, and whether
+anything that happens in the last fight can leave somebody stuck. Each of them is also given ships that are built wrong,
+and has to notice.
+
 To see the search run, choose **How it was made** on the title screen: it looks for a way through the
 ship in your browser, live, and then walks it. The same page can turn on an X-ray view that shows the
 boxes and numbers the rules work with.
@@ -132,12 +143,12 @@ table and the prices are now set by that game.
 
 ### Build and test
 
-You need Blood 0.0.26, and Clang with `wasm-ld` for `wasm32`.
+You need Blood 0.0.28, and Clang with `wasm-ld` for `wasm32`.
 
 ```sh
 sh tools/build.sh             # engine/*.blood -> web/js/wasm.js
 sh tools/fresh.sh             # is that file built from the engine as it is now?
-blood test --release engine   # rules, routes and saves
+blood test --release engine   # rules, routes, saves and proofs; the first time it fetches Blood's checker
 blood lint
 node tools/counts.mjs         # are the numbers on the page "How it was made" still true?
 ```
@@ -174,6 +185,7 @@ node tools/play/tour.mjs                          # pictures of every room and s
 node tools/play/hunt.mjs                          # how fast the search is
 node tools/play/tune.mjs check                    # is every machine about as hard as it should be?
 node tools/play/tune.mjs sense                    # are hammering and stickers worth what they should be?
+node tools/play/measure.mjs warden,alone          # one guardian in detail, with and without help
 node tools/play/tune.mjs all write                # look for new numbers, about half an hour on 28 cores
 node tools/play/cross.mjs                         # is every pit fair to a beginner, and on a phone?
 node tools/play/purse.mjs                         # what there is to earn, against the prices in the shop

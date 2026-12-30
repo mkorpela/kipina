@@ -1,0 +1,474 @@
+/// The way to the Warden, gone through by the model checker of the `verify` package.
+///
+/// The first model says what each step of the story needs. The checker visits every order in which the steps can be
+/// taken and shows that nobody meets the Warden while Tuuli or Courier 17 still sleeps, and that the end can always
+/// be reached. Then it takes every one of those steps in the real game, and every step that should not work as
+/// well: the real map says what can be reached, and the real rules say what comes of it. So the model cannot tell
+/// of a ship that is not there.
+///
+/// The second one is about the pile in the doorway and what a single fox could do frame by frame, the third about
+/// the fight, with lamps, dying, and a courier that has had enough.
+namespace kipina
+
+const HAS_CLAWS: u32 = 1
+const HAS_DASH: u32 = 2
+const HAS_WARM: u32 = 4
+const HAS_FLARE: u32 = 8
+const HAS_EMBER: u32 = 16
+const HAS_TUULI: u32 = 32
+const HAS_BELL: u32 = 64
+const HAS_SPRING: u32 = 128
+const HAS_OIL: u32 = 256
+const HAS_COURIER: u32 = 512
+const HAS_DOOR: u32 = 1024
+const HAS_FREED: u32 = 2048
+
+@derive(Copy, std.Eq, std.Hash)
+struct Way { has: u32 }
+
+@derive(Copy, std.Eq, std.Show)
+enum Act { Claws, Dash, Stoker, Flare, Ember, Tuuli, Spring, Oil, Courier, Door, Warden }
+
+const ACTS: [Act; 11] = [.Claws, .Dash, .Stoker, .Flare, .Ember, .Tuuli, .Spring, .Oil, .Courier, .Door, .Warden]
+
+/// `barred`: is there a pile in the doorway at all? `kind`: does Tuuli give away her bell?
+@derive(Copy)
+struct Ship { barred: bool, kind: bool }
+
+/// What a step needs, and what it gives.
+priv fn step_of(m: Ship, a: Act) -> (u32, u32) {
+    match a {
+        .Claws => (0, HAS_CLAWS)
+        .Dash => (HAS_CLAWS, HAS_DASH)
+        .Stoker => (HAS_CLAWS | HAS_DASH, HAS_WARM)
+        .Flare => (HAS_CLAWS | HAS_DASH | HAS_WARM, HAS_FLARE)
+        .Ember => (HAS_CLAWS | HAS_DASH | HAS_WARM, HAS_EMBER)
+        .Tuuli => (HAS_CLAWS | HAS_DASH | HAS_EMBER, if m.kind { HAS_TUULI | HAS_BELL } else { HAS_TUULI })
+        .Spring => (HAS_CLAWS, HAS_SPRING)
+        .Oil => (HAS_CLAWS | HAS_DASH, HAS_OIL)
+        .Courier => (HAS_FLARE | HAS_BELL | HAS_SPRING | HAS_OIL, HAS_COURIER)
+        .Door => (HAS_FLARE | HAS_COURIER, HAS_DOOR)
+        .Warden => (if m.barred { HAS_FLARE | HAS_DOOR } else { HAS_FLARE }, HAS_FREED)
+    }
+}
+
+impl verify.Model<Way, Act> for Ship {
+    fn init(_m: Ship, mut out: Vec<Way>) { out.push(Way { has: 0 }) }
+    /// All of them, everywhere: those that cannot be taken have to be refused by the real game too.
+    fn actions(_m: Ship, _s: Way, mut out: Vec<Act>) { for a in ACTS { out.push(a) } }
+    fn step(m: Ship, s: Way, a: Act) -> Option<Way> {
+        let (want, gives) = step_of(m, a)
+        if s.has & want != want || s.has & gives == gives { return .None }
+        .Some(Way { has: s.has | gives })
+    }
+    fn check(_m: Ship, s: Way, mut broken: Vec<verify.FailureId>) {
+        if s.has & HAS_FREED != 0 && s.has & HAS_TUULI == 0 { broken.push(verify.FailureId.invariant("warden", .Custom("Tuuli still sleeps"))) }
+        if s.has & HAS_FREED != 0 && s.has & HAS_COURIER == 0 { broken.push(verify.FailureId.invariant("warden", .Custom("the courier still sleeps"))) }
+    }
+}
+
+impl verify.Named<Act> for Ship { fn action_name(_m: Ship, a: Act) -> str { "$a" } }
+
+@derive(Copy)
+enum Hope { Freed }
+/// Whoever plays on does everything there is to do sooner or later.
+@derive(Copy, std.Eq)
+enum Law { PlaysOn }
+
+impl verify.Temporal<Way, Act, Hope, Law> for Ship {
+    fn holds(_m: Ship, _p: Hope, s: Way) -> bool { s.has & HAS_FREED != 0 }
+    fn law(_m: Ship, _a: Act) -> Option<Law> { .Some(.PlaysOn) }
+    fn law_bit(_m: Ship, _law: Law) -> u8 { 0 }
+    fn properties(_m: Ship, mut props: Vec<verify.Property<Hope>>, mut fair: Vec<verify.Fairness<Law>>) {
+        props.push(.Eventually { pred: Hope.Freed })
+        fair.push(.Weak { law: Law.PlaysOn })
+    }
+}
+
+test "in every order there is, the Warden is met with both awake, and is freed in the end" {
+    let sp = verify.spec<Ship, Way, Act>(Ship { barred: true, kind: true })
+    let g = sp.explore(.{ name: "way" })
+    sp.liveness(g, .{ name: "way" })
+}
+
+test "a doorway without a pile, and a Tuuli who keeps her bell, would both be noticed" {
+    let open = verify.spec<Ship, Way, Act>(Ship { barred: false, kind: true }).try_explore(.{ name: "open" })
+    verify.breaks("no pile", open.verdict, .{}).assert_caught()
+    let sp = verify.spec<Ship, Way, Act>(Ship { barred: true, kind: false })
+    let g = sp.explore(.{ name: "mean" })
+    verify.breaks("no bell", sp.try_liveness(g, .{ name: "mean" }), .{}).assert_caught()
+}
+
+// ── The same steps in the real game ────────────────────────────────────────
+
+struct Crew {
+    g: Game
+    /// Does it also die before every step?
+    dies: bool
+}
+
+priv fn Game.story(g: Game) -> u32 {
+    let has: u32 = 0
+    if g.abilities & CLAWS != 0 { has |= HAS_CLAWS }
+    if g.abilities & PHASE != 0 { has |= HAS_DASH }
+    if g.world.warm { has |= HAS_WARM }
+    if g.abilities & FLARE != 0 { has |= HAS_FLARE }
+    if g.abilities & EMBER != 0 { has |= HAS_EMBER }
+    if g.abilities & NIGHT_LIGHT != 0 { has |= HAS_TUULI }
+    if g.abilities & BELL != 0 { has |= HAS_BELL }
+    if g.abilities & SPRING != 0 { has |= HAS_SPRING }
+    if g.abilities & OIL != 0 { has |= HAS_OIL }
+    if g.abilities & COURIER != 0 { has |= HAS_COURIER }
+    if g.world.down { has |= HAS_DOOR }
+    if g.freed { has |= HAS_FREED }
+    has
+}
+
+/// Can somebody with this much get there? The tests in route_tests.blood walk the whole ship to find out.
+priv fn Crew.reaches(c: Crew, what: u8) -> bool { within_reach(what, c.g.world, c.g.abilities) }
+
+/// Stand on a find for a moment.
+priv fn Crew.pick(mut c: Crew, what: u8) {
+    if !c.reaches(what) { return }
+    let m = find(c.g.world, what)
+    c.g.put(m.col, m.row)
+    let _ = c.g.hold(0, 40, 0)
+}
+
+priv fn Crew.take(mut c: Crew, a: Act) {
+    match a {
+        .Claws => c.pick('1')
+        .Dash => c.pick('2')
+        .Flare => c.pick('3')
+        .Spring => c.pick('a')
+        .Oil => c.pick('b')
+        .Stoker => {
+            if !c.reaches('K') || c.g.world.warm { return }
+            c.g.put(152, FURNACE_FLOOR)
+            calm_the_stoker(mut c.g)
+        }
+        .Ember => {
+            // It sits on the far side of its furnace, and holds the ember out by itself.
+            if !c.reaches('K') || !c.g.world.warm { return }
+            c.g.put(172, FURNACE_FLOOR)
+            let _ = c.g.hold(0, 400, 0)
+        }
+        .Tuuli => {
+            if !c.reaches(FROST) { return }
+            c.g.spark_at(find(c.g.world, FROST))
+            if !c.g.world.thawed || !c.reaches(BED) { return }
+            c.g.spark_at(find(c.g.world, BED))
+        }
+        .Courier => {
+            if !c.reaches('L') { return }
+            c.g.spark_at(find(c.g.world, 'L'))
+        }
+        .Door => {
+            // Up to the pile at a run, and against it as often as anybody likes.
+            if c.g.abilities & FLARE == 0 { return }
+            c.g.put(82, 14)
+            let _ = c.g.hold(0, 200, 0)
+            for _ in 0..8 {
+                let _ = c.g.hold(RIGHT | DASH, 2, 0)
+                let _ = c.g.hold(RIGHT, 60, 0)
+                if c.g.world.down { break }
+            }
+        }
+        .Warden => {
+            if c.g.freed || !c.reaches('W') { return }
+            c.g.put(92, ARENA_FLOOR)
+            free_the_warden(mut c.g)
+        }
+    }
+}
+
+/// On the bridge with the doors shut, once that is open. Otherwise wherever it happens to be.
+priv fn Crew.perish(mut c: Crew) {
+    if c.g.world.down && !c.g.freed {
+        c.g.put(92, ARENA_FLOOR)
+        let _ = c.g.hold(RIGHT, 100, 0)
+    }
+    c.g.hp = 0
+    c.g.die(BY_SPIKES)
+    let _ = c.g.hold(0, 400, 0)
+}
+
+impl verify.Sut<Way, Act> for Crew {
+    fn reset(mut c: Crew) {
+        c.g = Game.new(false, 7)
+        c.g.world.power = true
+    }
+    fn apply(mut c: Crew, a: Act) fails { verify.Refused } {
+        if c.dies { c.perish() }
+        let before = c.g.story()
+        c.g.hp = c.g.max_hp()
+        c.g.charge = 9
+        c.take(a)
+        if c.g.story() == before { fail verify.Refused {} }
+    }
+    fn observe(c: Crew) -> Way { Way { has: c.g.story() } }
+}
+
+/// The checker goes on from every situation many times. It gets back there through a save, the same as on the page.
+@derive(std.Eq, std.Hash)
+struct Kept { save: [u32; 26] }
+
+impl verify.Snapshot<Kept> for Crew {
+    fn save(c: Crew) -> Kept {
+        let all = c.g.save()
+        // Only what the story is about, and not the time, the money, the lamps or what was picked up on the way.
+        let moves: u32 = 0
+        for i in 0..c.g.finds.len() {
+            let what = c.g.finds[i].what
+            if what == '1' || what == '2' || what == '3' { moves |= 1u32 << i.to_u32() }
+        }
+        let earned = EMBER | NIGHT_LIGHT | BELL | SPRING | OIL | COURIER
+        let k = Game.new(false, 7).save()
+        k[1] = all[1] & (CLAWS | PHASE | FLARE | earned)
+        k[2] = all[2] & moves
+        k[4] = 3
+        k[7] = all[7] & (2 | 8 | 1024 | 131072)
+        k[8] = all[8] & earned
+        Kept { save: k }
+    }
+    fn restore(mut c: Crew, move k: Kept) { if Game.load(k.save, 5) is .Some(back) { c.g = back } }
+}
+
+priv fn assert_real(dies: bool) needs { std.test.Asserts } {
+    let sp = verify.spec<Ship, Way, Act>(Ship { barred: true, kind: true })
+    let g = sp.explore(.{ name: "way" })
+    let crew = Crew { g: Game.new(false, 7), dies }
+    sp.refine(g, mut crew, .{ name: "way" }) { w: Way => w }
+}
+
+@timeout(ms: 120000)
+test "the real ship takes every step of the story when the model does and at no other time, from any save" { assert_real(false) }
+
+@timeout(ms: 120000)
+test "it is the same with a death before any step, on the bridge too" { assert_real(true) }
+
+test "a model of another ship would be noticed by the real one" {
+    let sp = verify.spec<Ship, Way, Act>(Ship { barred: true, kind: false })
+    let g = sp.explore(.{ name: "mean" })
+    let crew = Crew { g: Game.new(false, 7), dies: false }
+    verify.breaks("another ship", sp.try_refine(g, mut crew, .{ name: "mean" }) { w: Way => w }, .{}).assert_caught()
+}
+
+// ── The pile, frame by frame ───────────────────────────────────────────────
+
+/// How far the fox is from the pile in tenths of a pixel, and the clocks that count down in it and in the pile.
+@derive(Copy, std.Eq, std.Hash)
+struct Heave { gap: i32, dash: u8, rest: u8, lock: u8, rocks: u8, down: bool }
+
+@derive(Copy, std.Eq, std.Show)
+enum Press { Nothing, Dash, Run, Back }
+
+const PRESSES: [Press; 4] = [.Nothing, .Dash, .Run, .Back]
+const FAR_OFF: i32 = 700
+
+/// `rest`: frames from one dash to the next, `after`: the same after a blow, `lock`: frames without control after
+/// one, `second`: frames until another fox does what this one did, or 0 when there is nobody else.
+@derive(Copy)
+struct Heap { rest: u8, after: u8, lock: u8, second: u8 }
+
+impl verify.Model<Heave, Press> for Heap {
+    fn init(_m: Heap, mut out: Vec<Heave>) { out.push(Heave { gap: 400, dash: 0, rest: 0, lock: 0, rocks: 0, down: false }) }
+    fn actions(m: Heap, s: Heave, mut out: Vec<Press>) { for a in PRESSES { if m.step(s, a).is_some() { out.push(a) } } }
+    fn step(m: Heap, s: Heave, a: Press) -> Option<Heave> {
+        if s.down { return .None }
+        let n = s
+        n.rest = tick(n.rest)
+        n.lock = tick(n.lock)
+        n.rocks = tick(n.rocks)
+        // The other one comes along in the same tracks.
+        if m.second > 0 && s.rocks > 0 && n.rocks + m.second == ROCKS { n.down = true }
+        if n.lock > 0 {
+            if a != .Nothing { return .None }
+            n.gap = std.num.min(n.gap + 16, FAR_OFF)
+            return .Some(n)
+        }
+        if n.dash > 0 {
+            if a != .Nothing { return .None }
+            n.dash -= 1
+            n.gap -= (DASH_SPEED * 10.0).to_i32()
+        } else {
+            match a {
+                .Dash => {
+                    if n.rest > 0 { return .None }
+                    n.dash = DASH_FRAMES
+                    n.rest = m.rest
+                }
+                .Run => n.gap = std.num.max(n.gap - 30, 0)
+                .Back => n.gap = std.num.min(n.gap + 30, FAR_OFF)
+                .Nothing => {}
+            }
+        }
+        if n.gap <= 0 && n.dash > 0 {
+            if n.rocks > 0 { n.down = true }
+            n.gap = 0
+            n.dash = 0
+            n.rocks = ROCKS
+            n.lock = m.lock
+            n.rest = m.after
+        }
+        .Some(n)
+    }
+    fn check(m: Heap, s: Heave, mut broken: Vec<verify.FailureId>) {
+        if s.down && m.second == 0 { broken.push(verify.FailureId.invariant("pile", .Custom("one fox did it alone"))) }
+    }
+}
+
+impl verify.Named<Press> for Heap { fn action_name(_m: Heap, a: Press) -> str { "$a" } }
+
+test "whenever it dashes, runs or waits, one fox never brings the pile down, and two do" {
+    for rest in [DASH_REST, AIRMAIL_REST] {
+        let _ = verify.spec<Heap, Heave, Press>(Heap { rest, after: ROCKS, lock: WINDED, second: 0 }).explore(.{ name: "alone" })
+        let two = verify.spec<Heap, Heave, Press>(Heap { rest, after: ROCKS, lock: WINDED, second: BEHIND.to_u8() }).explore(.{ name: "two" })
+        let fell = false
+        for i in 0..two.states_len() { if two.get_cloned(i) is .Some(s) { if s.down { fell = true } } }
+        assert fell
+    }
+}
+
+test "a pile that did not throw the fox back would be noticed" {
+    let soft = verify.spec<Heap, Heave, Press>(Heap { rest: AIRMAIL_REST, after: AIRMAIL_REST, lock: 0, second: 0 }).try_explore(.{ name: "soft" })
+    verify.breaks("no throw", soft.verdict, .{}).assert_caught()
+}
+
+// ── The fight ──────────────────────────────────────────────────────────────
+
+/// Outside the doorway, or in the fight.
+@derive(Copy, std.Eq, std.Hash)
+struct Bout {
+    inside: bool
+    down: bool
+    freed: bool
+    /// The courier: sits somewhere, is along, or has had enough.
+    mate: u8
+    hp: u8
+    mate_hp: u8
+    boss: u8
+    lamps: u8
+    /// Is there enough in the tail to light a lamp?
+    tail: bool
+}
+
+@derive(Copy, std.Eq, std.Show)
+enum Move17 { Leave, Fetch, Topple, Enter, Run, Light, Snuff, Blow, Hurt, MateHurt, Load }
+
+const MOVES17: [Move17; 11] = [.Leave, .Fetch, .Topple, .Enter, .Run, .Light, .Snuff, .Blow, .Hurt, .MateHurt, .Load]
+
+/// Ways to make it badly. `rebuilt`: the pile is back after every defeat. `for_good`: a courier that has had enough
+/// never comes back. `both`: only two together can hurt the Warden. `one_way`: the courier cannot be fetched.
+@derive(Copy)
+struct Plans { rebuilt: bool, for_good: bool, both: bool, one_way: bool }
+
+priv fn Plans.again(m: Plans, s: Bout) -> Bout {
+    let n = s
+    n.inside = false
+    n.hp = 3
+    n.boss = 3
+    n.lamps = 0
+    n.tail = false
+    if !(m.for_good && n.mate == 2) {
+        n.mate = 1
+        n.mate_hp = 2
+    }
+    if m.rebuilt { n.down = false }
+    n
+}
+
+impl verify.Model<Bout, Move17> for Plans {
+    fn init(_m: Plans, mut out: Vec<Bout>) { out.push(Bout { inside: false, down: false, freed: false, mate: 1, hp: 3, mate_hp: 2, boss: 3, lamps: 0, tail: false }) }
+    fn actions(m: Plans, s: Bout, mut out: Vec<Move17>) { for a in MOVES17 { if m.step(s, a).is_some() { out.push(a) } } }
+    fn step(m: Plans, s: Bout, a: Move17) -> Option<Bout> {
+        if s.freed { return .None }
+        let n = s
+        let may = match a {
+            .Leave => !s.inside && s.mate == 1
+            .Fetch => !s.inside && s.mate == 0 && !m.one_way
+            .Topple => !s.inside && s.mate == 1 && !s.down
+            .Enter => !s.inside && s.down
+            .Run => s.inside && !s.tail
+            .Light => s.inside && s.tail && s.lamps == 0
+            .Snuff => s.inside && s.lamps > 0
+            .Blow => s.inside && !(m.both && s.mate == 2)
+            .Hurt => s.inside
+            .MateHurt => s.inside && s.mate == 1
+            .Load => true
+        }
+        if !may { return .None }
+        match a {
+            .Leave => n.mate = 0
+            .Fetch => n.mate = 1
+            .Topple => n.down = true
+            .Enter => {
+                n.inside = true
+                // Whoever sat waiting hears the doors shut, and comes.
+                if n.mate == 0 { n.mate = 1 }
+            }
+            .Run => n.tail = true
+            .Light => {
+                // One spark for both lamps, and a drop for each fox.
+                n.tail = false
+                n.lamps = 2
+                n.hp = std.num.min(n.hp + 1, 3)
+                if n.mate == 1 { n.mate_hp = std.num.min(n.mate_hp + 1, 2) }
+            }
+            .Snuff => n.lamps -= 1
+            .Blow => {
+                n.boss -= 1
+                n.freed = n.boss == 0
+            }
+            .Hurt => {
+                n.hp -= 1
+                if n.hp == 0 { n = m.again(n) }
+            }
+            .MateHurt => {
+                n.mate_hp -= 1
+                if n.mate_hp == 0 { n.mate = 2 }
+            }
+            .Load => n = m.again(n)
+        }
+        if n == s { return .None }
+        .Some(n)
+    }
+}
+
+impl verify.Named<Move17> for Plans { fn action_name(_m: Plans, a: Move17) -> str { "$a" } }
+
+/// How many situations there are, and from how many of them the Warden can no longer be freed, whatever is done.
+priv fn Plans.stuck(m: Plans) -> (u64, u64) needs { std.test.Asserts } {
+    let space = verify.spec<Plans, Bout, Move17>(m).explore(.{ name: "fight" })
+    let all: Vec<Bout> = []
+    for i in 0..space.states_len() { if space.get_cloned(i) is .Some(s) { all.push(s) } }
+    let good: Set<Bout> = Set.new()
+    for s in all { if s.freed { let _ = good.insert(s) } }
+    let grew = true
+    while grew {
+        grew = false
+        for s in all {
+            if good.contains(s) { continue }
+            for a in MOVES17 {
+                let .Some(n) = m.step(s, a) else { continue }
+                if !good.contains(n) { continue }
+                let _ = good.insert(s)
+                grew = true
+                break
+            }
+        }
+    }
+    (all.len(), all.len() - good.len())
+}
+
+test "whatever happens in the fight and around it, the Warden can still be freed" {
+    let (all, stuck) = Plans { rebuilt: false, for_good: false, both: false, one_way: false }.stuck()
+    assert all > 100 && stuck == 0
+}
+
+test "three ways to build a trap out of it would be noticed" {
+    let (_, pile) = Plans { rebuilt: true, for_good: true, both: false, one_way: false }.stuck()
+    let (_, both) = Plans { rebuilt: false, for_good: true, both: true, one_way: false }.stuck()
+    let (_, alone) = Plans { rebuilt: false, for_good: true, both: false, one_way: true }.stuck()
+    assert pile > 0 && both > 0 && alone == 0
+}

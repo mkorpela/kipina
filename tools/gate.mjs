@@ -31,7 +31,7 @@ const play = (name, ...args) => ['node', `tools/play/${name}.mjs`, ...args];
 // and go wrong when the machine is busy with other things.
 const GROUPS = {
   rules: {
-    files: ['engine', 'package.blood', 'tools/build.sh', 'tools/fresh.sh', 'web/js/wasm.js'],
+    files: ['engine', 'package.blood', 'package.lock', 'tools/build.sh', 'tools/fresh.sh', 'web/js/wasm.js'],
     checks: [{
       fresh: ['sh', 'tools/fresh.sh'],
       lint: ['blood', 'lint', '--db', '.blood-lint'],
@@ -244,9 +244,9 @@ async function commit() {
     const wrong = quick(dir, files);
     try { git('diff', '--cached', '--check', '--', '.', ':!web/js/wasm.js'); } catch (e) { wrong.push(...String(e.stdout).trim().split('\n').filter((l) => !/^[+-]/.test(l)).slice(0, 8)); }
     tell(wrong, 'committed');
-    if (ask('diff', '--cached', '--name-only', '--', 'engine', 'package.blood')) {
+    if (ask('diff', '--cached', '--name-only', '--', 'engine', 'package.blood', 'package.lock')) {
       console.log('The rules changed, so their tests run too.');
-      const { code } = await inCopy(dir, 'commit', ['engine', 'package.blood', 'tools/build.sh'], '(unset BLOOD_CC BLOOD_WASM_LD; blood lint --db .blood-lint && blood test --release engine/game_tests.blood --db .blood-tests) > out.txt 2>&1 && tail -1 out.txt || { grep -E "^ +fail |^refused|error|warning| [!=<>]=" out.txt | head -12; tail -1 out.txt; exit 1; }', 'out.txt');
+      const { code } = await inCopy(dir, 'commit', ['engine', 'package.blood', 'package.lock', 'tools/build.sh'], '(unset BLOOD_CC BLOOD_WASM_LD; blood lint --db .blood-lint && blood test --release engine/game_tests.blood --db .blood-tests) > out.txt 2>&1 && tail -1 out.txt || { grep -E "^ +fail |^refused|error|warning| [!=<>]=" out.txt | head -12; tail -1 out.txt; exit 1; }', 'out.txt');
       if (code) tell(['the tests of the rules did not pass'], 'committed');
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }

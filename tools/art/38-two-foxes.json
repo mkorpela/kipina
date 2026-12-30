@@ -1,0 +1,68 @@
+{
+ "style": "",
+ "jobs": [
+  {
+   "name": "old-run",
+   "aspect": "3:2",
+   "size": "2K",
+   "plain": true,
+   "refs": [
+    "hero-run"
+   ],
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines, the same facing direction and the same eyes, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. It still has NO tail, just the small round dark socket, and NO scarf, just the bare dark neck joint. Change only the paint and the wear: this is the same model of fox robot, but a hundred years older. Its panels are weathered steel grey instead of white, with scratches, a few small dents, one riveted repair patch on the forehead and one on the shoulder, and a little rust along the seams. The insides of its ears are a faded dusty brown. It is clearly darker and greyer than the original at a glance. The black visor and the warm yellow eyes stay exactly as they are. Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark."
+  },
+  {
+   "name": "old-air",
+   "aspect": "3:2",
+   "size": "2K",
+   "plain": true,
+   "refs": [
+    "hero-air"
+   ],
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines, the same facing direction and the same eyes, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. It still has NO tail, just the small round dark socket, and NO scarf, just the bare dark neck joint. Change only the paint and the wear: this is the same model of fox robot, but a hundred years older. Its panels are weathered steel grey instead of white, with scratches, a few small dents, one riveted repair patch on the forehead and one on the shoulder, and a little rust along the seams. The insides of its ears are a faded dusty brown. It is clearly darker and greyer than the original at a glance. The black visor and the warm yellow eyes stay exactly as they are. Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark."
+  },
+  {
+   "name": "old-strike",
+   "aspect": "3:2",
+   "size": "2K",
+   "plain": true,
+   "refs": [
+    "hero-strike"
+   ],
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines, the same facing direction and the same eyes, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. It still has NO tail, just the small round dark socket, and NO scarf, just the bare dark neck joint. Change only the paint and the wear: this is the same model of fox robot, but a hundred years older. Its panels are weathered steel grey instead of white, with scratches, a few small dents, one riveted repair patch on the forehead and one on the shoulder, and a little rust along the seams. The insides of its ears are a faded dusty brown. It is clearly darker and greyer than the original at a glance. The black visor and the warm yellow eyes stay exactly as they are. Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark."
+  },
+  {
+   "name": "old-rest",
+   "aspect": "3:2",
+   "size": "2K",
+   "plain": true,
+   "refs": [
+    "hero-rest"
+   ],
+   "prompt": "Redraw the FIRST reference image exactly: the same number of drawings, in the same grid cells, the same poses, the same sizes, the same outlines, the same facing direction and the same eyes, on the same perfectly flat pure green #00FF00 background with no floor, no shadow, no grid lines and no glow around the shapes. It still has NO tail, just the small round dark socket, and NO scarf, just the bare dark neck joint. Change only the paint and the wear: this is the same model of fox robot, but a hundred years older. Its panels are weathered steel grey instead of white, with scratches, a few small dents, one riveted repair patch on the forehead and one on the shoulder, and a little rust along the seams. The insides of its ears are a faded dusty brown. It is clearly darker and greyer than the original at a glance. The black visor and the warm yellow eyes stay exactly as they are. Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark."
+  },
+  {
+   "name": "props-20",
+   "aspect": "3:2",
+   "size": "2K",
+   "plain": true,
+   "refs": [
+    "props-5"
+   ],
+   "prompt": "Sheet of exactly 6 separate game props in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping, all seen straight from the front. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. Row 1: 1 a tall, narrow, wobbly barricade, one and a half times as high as it is wide: four old iron camp beds stacked on top of each other and on edge, rolled-up striped mattresses and pillows stuffed in between, and seven or eight small dented brass watering cans stuck in every gap, their spouts and handles sticking out, one can balancing on the very top; everything is wedged together and leans a little to the left, funny and precarious; 2 the same things after it has fallen over: a low wide flat heap, three times as wide as it is high, of camp beds lying flat, mattresses, pillows and watering cans lying about on their sides, low enough to step over; 3 one single iron camp bed frame with a thin striped mattress, seen from the side. Row 2: 4 one small dented brass watering can seen from the side, exactly the same can as in the reference image; 5 one plump white and blue striped pillow; 6 one rolled-up striped mattress tied with a string. Style: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark."
+  },
+  {
+   "name": "get-seventeen",
+   "aspect": "16:9",
+   "size": "2K",
+   "plain": true,
+   "refs": [
+    "old-rest",
+    "fox-ref",
+    "props-12",
+    "page-17"
+   ],
+   "prompt": "Two small fox robots on the frosty roof of the giant spaceship of the FOURTH reference image, at night under the stars, with its towers and the ringed planet behind them. LEFT: the OLD fox robot, exactly the one of the FIRST reference image: weathered steel GREY panels with scratches, a riveted patch on the forehead, a smooth BLACK glass visor; and it also wears a long faded BLUE scarf and has an orange fox tail with a white tip. It has just woken up after a hundred years: it stands and stretches, one arm high in the air, one hand behind its back, its glowing yellow eyes in the black visor squeezed shut into two happy arcs, icicles and flakes of frost flying off it in all directions, its tail tip starting to glow. RIGHT: the YOUNG fox robot of the SECOND reference image: clean WHITE panels, black visor, orange-red scarf, glowing orange tail. It rings a brass DOOR BELL that it holds up by its bracket: exactly the bell of the THIRD reference image, a round brass dome bell on an ornate brass wall bracket with a short chain and ball. It beams with delight. The two are exactly the same size: the same height, the same big head, the same short legs. At a glance one is grey and one is white. Exactly one tail each. One small violet moth, no bigger than their hands, flutters above. Warm light from both tails on cold blue metal. Joyful and funny. One single full-bleed illustration, no panel borders, no frame, no speed lines.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark."
+  }
+ ]
+}

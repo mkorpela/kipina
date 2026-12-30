@@ -17,8 +17,8 @@ export async function engine() {
   for (const f of ['story', 'wasm', 'engine']) vm.runInContext(readFileSync(`${js}/${f}.js`, 'utf8'), ctx);
   const K = vm.runInContext('K', ctx);
   const e = await K.Engine.open();
-  // Room for the most crowded fight, made now by a second game that is given back at once.
-  const pair = [e.e.kip_new(0, 1), e.e.kip_new(0, 2)];
+  // Room for the most crowded fight, made now by two more games that are given back at once.
+  const pair = [1, 2, 3].map((seed) => e.e.kip_new(0, seed));
   for (const g of pair) { e.game = g; e.drop(); }
   // A game is a stretch of memory, so copying that stretch copies the game.
   const from = 1040384;
@@ -128,6 +128,7 @@ export class Pilot {
     const shut = new Set([T.HULL, T.SLICK, T.FLAP]);
     if (!(s.abilities & 2)) shut.add(T.STATIC);
     if (!s.warm) shut.add(T.DOOR);
+    if (!s.down) shut.add(T.PILE);
     if (!s.power) shut.add(T.BULKHEAD);
     if (!s.openA) shut.add(T.SHUTTER_A);
     if (!s.openB) shut.add(T.SHUTTER_B);
@@ -605,10 +606,14 @@ export class Pilot {
   }
 
   // Go to somebody, or something, and give it a spark.
-  meet(letter, goal, what) {
-    if (!this.goTo((t, i) => t[i.near] === letter.charCodeAt(0) && t[i.grounded], [goal], 900000, 6)) throw new Error(`could not reach ${what}`);
-    this.spark();
-    this.play(0, 20);
+  meet(letter, goal, what, done = () => true) {
+    // Whoever is knocked away while reaching out comes back and tries again.
+    for (let k = 0; k < 4; k++) {
+      if (!this.goTo((t, i) => t[i.near] === letter.charCodeAt(0) && t[i.grounded], [goal], 900000, 6)) throw new Error(`could not reach ${what}`);
+      this.spark();
+      this.play(0, 20);
+      if (done()) return;
+    }
   }
 
   // The ember from the Stoker, the ice, and the bed behind it.
@@ -616,13 +621,13 @@ export class Pilot {
     const { e } = this;
     const stoker = this.s.foes.find((f) => f.kind === 6);
     this.play(0, 200);
-    this.meet('K', { col: Math.floor((stoker.x + 17) / 16), row: Math.floor((stoker.y + 30) / 16) }, 'the Stoker');
+    this.meet('K', { col: Math.floor((stoker.x + 17) / 16), row: Math.floor((stoker.y + 30) / 16) }, 'the Stoker', () => this.s.abilities & 1 << 21);
     if (!(this.s.abilities & 1 << 21)) throw new Error('no ember');
     this.log('has the ember');
     this.rest();
-    this.meet('e', { col: e.frost.col - 1, row: e.frost.row }, 'the ice');
+    this.meet('e', { col: e.frost.col - 1, row: e.frost.row }, 'the ice', () => this.s.thawed);
     if (!this.s.thawed) throw new Error('the ice is still there');
-    this.meet('T', e.pod, 'the bed');
+    this.meet('T', e.pod, 'the bed', () => this.s.abilities & 1 << 22);
     if (!(this.s.abilities & 1 << 22)) throw new Error('no night light');
     this.log(`Tuuli is up, health ${this.s.hp}/${this.s.maxHp}`);
     this.rest();
@@ -630,7 +635,7 @@ export class Pilot {
     if (!this.s.events) throw new Error('nothing happened');
   }
 
-  // A bell from the shop, a spring and some oil, and then number seventeen.
+  // A spring and some oil, and then number seventeen. The bell is Tuuli's.
   parts() {
     for (const m of this.e.parts) {
       const bit = m.what === 'a' ? 9 : 10;
@@ -641,7 +646,7 @@ export class Pilot {
   }
 
   wake17() {
-    this.meet('L', this.e.finds.find((f) => f.what === 'L'), 'number seventeen');
+    this.meet('L', this.e.finds.find((f) => f.what === 'L'), 'number seventeen', () => this.s.abilities & 1 << 23);
     if (!(this.s.abilities & 1 << 23)) throw new Error('number seventeen sleeps on');
     this.log('number seventeen is awake');
   }
@@ -730,25 +735,22 @@ export class Pilot {
     this.log(`through the sleeping corridor, caught ${caught} times`);
   }
 
-  // Up on the big moth, once around, and off again.
-  ride() {
-    const { B } = this;
-    const big = () => this.s.foes.filter((f) => f.kind === 4 && f.night).sort((a, b) => Math.hypot(a.x - this.s.x, a.y - this.s.y) - Math.hypot(b.x - this.s.x, b.y - this.s.y))[0];
-    if (!this.goTo((t, i) => t[i.grounded] && Math.hypot(t[i.x] - big().x - 28, t[i.y] - big().y - 17) < 120, [{ col: Math.floor((big().x + 28) / 16), row: Math.floor((big().y + 17) / 16) }], 900000)) throw new Error('could not reach a big moth');
-    for (let tries = 0; tries < 6 && !this.s.riding; tries++) {
-      this.play(0, 330);
-      for (let i = 0; i < 70 && !this.s.riding; i++) { const d = big().x + 28 - this.s.x - 5; this.play((i < 14 ? B.JUMP : 0) | (d > 6 ? B.RIGHT : d < -6 ? B.LEFT : 0)); }
-    }
-    if (!this.s.riding) throw new Error('could not get up on the moth');
-    const from = [this.s.x, this.s.y];
-    this.play(B.UP | B.RIGHT, 70);
-    this.play(B.LEFT, 90);
-    this.play(B.RIGHT, 60);
-    if (!this.s.riding || Math.hypot(this.s.x - from[0], this.s.y - from[1]) < 40) throw new Error('the ride went nowhere');
-    this.play(B.JUMP, 4);
-    if (this.s.riding) throw new Error('it does not let go');
+  // Everything that is piled up in the doorway of the bridge: a dash, and another fox right behind.
+  topple() {
+    const { e, B } = this;
+    if (this.s.down) return;
+    const p = this.K.RECTS[9].x / 16;
+    if (!this.goTo((t, i) => t[i.grounded] && Math.abs(t[i.x] - (p - 6) * 16) < 14 && Math.abs(t[i.y] - (15 * 16 - 14)) < 2, [{ col: p - 6, row: 14 }], 900000)) throw new Error('could not reach the pile');
     this.play(0, 60);
-    this.log(`up on the moth and off again, health ${this.s.hp}/${this.s.maxHp}`);
+    if (this.s.mate.how !== 2) throw new Error('number seventeen did not come along');
+    for (let tries = 0; tries < 5 && !this.s.down; tries++) {
+      while (this.s.x < (p - 4) * 16) this.play(B.RIGHT);
+      this.play(B.RIGHT | B.DASH, 4);
+      this.play(0, 110);
+    }
+    if (!this.s.down) throw new Error('the pile still stands');
+    this.log('the pile has come down');
+    void e;
   }
 
   // Every lamp that is still dark, nearest first.
@@ -783,7 +785,7 @@ export class Pilot {
 // How a person might fare: slow to react, and unable to see what comes. Tells the health left.
 const trial = (kind, abilities, sturdy, earned = 0) => ({
   human: true,
-  save: (at, has) => [3, 0, has(abilities), kind === 3 ? at(8) : at(10, 120), 0, 0, 0, (sturdy ? 1 : 0) | (kind === 3 ? 24 : 0), earned, 0, 0x7ffffff, 0, 0, 0, 0],
+  save: (at, has) => [3, 0, has(abilities), kind === 3 ? at(8) : at(10, 120), 0, 0, 0, (sturdy ? 1 : 0) | (kind === 3 ? 24 | 131072 : 0), kind === 3 ? earned | 1 << 23 : earned, 0, 0x7ffffff, 0, 0, 0, 0],
   run(p) {
     const r = p.K.RECTS[kind === 3 ? 9 : 11];
     const tries = [];
@@ -837,6 +839,7 @@ const STAGES = {
       (p) => p.garden(),
       (p) => { p.rest(p.station(13)); p.wake17(); },
       (p) => p.allLamps([0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15]),
+      (p) => p.topple(),
       (p) => p.boss(3, true),
       (p) => p.allLamps([9]),
       (p) => p.finish(),
@@ -855,7 +858,7 @@ const STAGES = {
     },
   },
   chase: { save: (at, has) => [3, 0, has(7), at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], run(p, { index }) { p.gather(index('6')); p.rest(p.station(13)); } },
-  ending: { save: (at, has) => [3, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.rest(p.station(8)); p.boss(3); p.finish(); } },
+  ending: { save: (at, has) => [3, 0, has(7), at(8), 0, 0, 0, 24, 1 << 23, 0, 0, 0, 0, 0, 0], run(p) { p.rest(p.station(8)); p.topple(); p.boss(3); p.finish(); } },
   // The way from the furnace to the bridge without the chimney.
   climb: { save: (at, has) => [3, 0, has(7), at(4), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 8) || (p.e.finds[i].what === 's' && p.inRoom(p.e.finds[i], 2)))); p.rest(p.station(8)); } },
   // One seed in the Greenhouse is there for whoever comes back.
@@ -866,7 +869,7 @@ const STAGES = {
   finds4: { save: (at, has) => [3, 0, has(3), at(10), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 10))); } },
   outside: { save: (at, has) => [3, 0, has(7), at(13), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 13))); } },
   tuuli: { save: (at, has) => [3, 0, has(3), at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], run(p) { p.tuuli(); } },
-  courier: { save: (at, has) => [3, 0, has(7), at(2), 0, 0, 0, 24, 0, 900, 0, 0, 0, 0, 0], run(p, { index }) { p.shop(); p.parts(); p.gather(index('L')); p.wake17(); } },
+  courier: { save: (at, has) => [3, 0, has(7), at(2), 0, 0, 0, 24, 1 << 22, 0, 0, 0, 0, 0, 0], run(p) { p.parts(); p.rest(p.station(6)); p.wake17(); p.topple(); } },
   // Beside a door greeter with moths overhead: it shoots at a light, but not while a moth covers it.
   statues: { save: (at, has) => [3, 0, has(7) | 1 << 22, at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], run(p) {
     const greeter = p.s.foes.filter((f) => f.kind === 2).sort((a, b) => Math.hypot(a.x - p.s.x, a.y - p.s.y) - Math.hypot(b.x - p.s.x, b.y - p.s.y))[0];
@@ -884,17 +887,7 @@ const STAGES = {
     p.log(`a moth came after ${dark} frames, health ${p.s.hp}/${p.s.maxHp}`);
     for (let i = 0; i < 16; i++) p.play(i % 2 ? p.B.LEFT : p.B.RIGHT, 10);
   } },
-  // Every paper is in the bag here, or there would be no moths. Hold still beside a big one until it has looked.
-  moth: { save: (at, has) => [3, 0, has(7) | 1 << 22, at(13), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p, { index }) {
-    if (index('E')[0] !== 22 || !p.s.moths) throw new Error('nobody knows about moths');
-    const big = p.s.foes.filter((f) => f.kind === 4 && f.night).sort((a, b) => Math.hypot(a.x - p.s.x, a.y - p.s.y) - Math.hypot(b.x - p.s.x, b.y - p.s.y))[0];
-    const at = { col: Math.floor((big.x + 28) / 16), row: Math.floor((big.y + 17) / 16) };
-    if (!p.goTo((t, i) => t[i.grounded] && Math.hypot(t[i.x] - big.x - 28, t[i.y] - big.y - 17) < 120, [at], 900000)) throw new Error('could not reach a big moth');
-    for (let i = 0; i < 12 && !(p.s.abilities & 1 << 29); i++) p.play(0, 60);
-    if (!(p.s.abilities & 1 << 29)) throw new Error('it does not know how big it is');
-  } },
   corridor: { save: (at, has) => [3, 0, has(3), at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], run(p) { p.corridor(); p.rest(); } },
-  ride: { save: (at, has) => [3, 0, has(7) | 1 << 22, at(13), 0, 0, 0, 24, 1 << 29, 0, 0, 0, 0, 0, 0], run(p) { p.ride(); } },
   sorting: { save: (at, has) => [3, 0, has(1), at(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.sorting(); } },
   hall: { save: (at, has) => [3, 0, has(3), at(8), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.hall(); p.hall(); p.hall(); } },
   echoes: { save: (at, has) => [3, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.muistola(); } },
