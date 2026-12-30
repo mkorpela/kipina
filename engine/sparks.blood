@@ -6,9 +6,11 @@ const SPARK_SPEED: f32 = 4.6
 const SPARK_LIFE: u32 = 26
 /// No bigger than twice the height of Kipinä's middle, or it would scrape along the floor.
 const BIG_SIZE: f32 = 13.0
-/// How far a seeking spark notices machines, and how hard it turns.
-const NOSE: f32 = 130.0
-const TURN: f32 = 0.6
+/// How far a seeking spark notices machines, and how hard it turns. It only bends toward what is almost
+/// straight ahead, so throwing it still takes an aim.
+const NOSE: f32 = 84.0
+const TURN: f32 = 0.13
+const AHEAD_ENOUGH: f32 = 0.55
 
 pub fn Game.throw_sparks(mut g: Game) {
     if g.abilities & STICKERS == 0 { return }
@@ -25,7 +27,7 @@ pub fn Game.throw_sparks(mut g: Game) {
 priv fn Game.spark_from(g: Game, x: f32, y: f32, vx: f32, vy: f32) -> Shot {
     let size = if g.abilities & BIG != 0 { BIG_SIZE } else { SHOT_SIZE }
     let life = SPARK_LIFE
-    if g.abilities & SEEKING != 0 { life += 16 }
+    if g.abilities & SEEKING != 0 { life += 6 }
     if g.abilities & BOUNCY != 0 { life += 34 }
     Shot {
         x: x - size * 0.5, y: y - size * 0.5, vx, vy, wave: false, drop: 0.0, life,
@@ -41,7 +43,7 @@ pub fn Game.turned_back(g: Game, s: Shot) -> Shot {
 }
 
 priv fn Game.is_prey(g: Game, f: Foe) -> bool {
-    f.hp > 0 && f.kind != MOTH && f.kind != STAMPER && f.state != KNEEL && f.state != WATCH && room_at(f.home_x, f.home_y) == g.room
+    f.hp > 0 && f.kind != MOTH && f.kind != STAMPER && f.kind != CURFEW && !f.at_ease() && room_at(f.home_x, f.home_y) == g.room
 }
 
 pub fn Game.fly_spark(mut g: Game, mut s: Shot) {
@@ -56,13 +58,16 @@ pub fn Game.fly_spark(mut g: Game, mut s: Shot) {
             let dx = f.x + wide * 0.5 - s.x - s.size * 0.5
             let dy = f.y + high * 0.5 - s.y - s.size * 0.5
             let away = std.f32.sqrt(dx * dx + dy * dy) + 0.01
-            if away < near { near = away; to_x = dx / away; to_y = dy / away }
+            let speed = std.f32.sqrt(s.vx * s.vx + s.vy * s.vy) + 0.01
+            if away < near && (dx * s.vx + dy * s.vy) / away / speed > AHEAD_ENOUGH { near = away; to_x = dx / away; to_y = dy / away }
         }
         if near < NOSE {
             s.vx = toward(s.vx, to_x * SPARK_SPEED, TURN)
             s.vy = toward(s.vy, to_y * SPARK_SPEED, TURN)
         }
     }
+    // Water puts it out.
+    if g.world.wet(s.x + s.size * 0.5, s.y + s.size * 0.5) { s.life = 0 }
     let aside = g.world.blocked(s.x + s.vx, s.y, s.size, s.size, false)
     let below = g.world.blocked(s.x, s.y + s.vy, s.size, s.size, false)
     if aside || below || g.world.blocked(s.x + s.vx, s.y + s.vy, s.size, s.size, false) {
@@ -83,7 +88,9 @@ pub fn Game.fly_spark(mut g: Game, mut s: Shot) {
     }
     for i in 0..g.foes.len() {
         let f = g.foes[i]
-        if s.life == 0 || !g.is_prey(f) || f.swing >= s.swing { continue }
+        // The sticker on a spark does not look for moths, but a spark can hit one.
+        let moth = f.kind == MOTH && f.hp > 0 && !g.done && room_at(f.home_x, f.home_y) == g.room
+        if s.life == 0 || !(moth || g.is_prey(f)) || f.swing >= s.swing { continue }
         let (wide, high) = f.size()
         if !overlap(s.x, s.y, s.size, s.size, f.x, f.y, wide, high) { continue }
         g.hit_foe(i, s.swing, if g.abilities & BIG != 0 { 2 } else { 1 }, true)

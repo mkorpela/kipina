@@ -25,7 +25,8 @@ line and usually the fix. This project uses Blood 0.0.26.
 - There is no formatter. `blood lint` must say 0 findings.
 - `blood test`, `blood lint` and `blood build` share a store and must **not** use it at the same moment. Run them in
   turn, or give each a store of its own with `--db .blood-lint`.
-- Tests need `--release`. Pick some with `-k TEXT`.
+- Tests need `--release`. Pick some with `-k TEXT`. Searches through the whole map take long, so the route tests can run
+  side by side: one process for each `-k`, each with a store of its own.
 - Tests are built by the machine's own Clang, the web file by one that has `wasm-ld` for `wasm32`. If
   `BLOOD_CC` or `BLOOD_WASM_LD` point at the second, unset them for tests only.
 - Do not use `--release` for the web file. Clang 23.1.6 breaks some loops at `-O2` and `-O3`; `tools/build.sh` asks
@@ -50,7 +51,14 @@ A new `.blood` file also goes into the list in `tools/fresh.sh`.
 4. `screens.blood`: put its letter on the map, and in the legend at the top.
 5. Page: `K.FOES` in `poses.js`, `foePose` and `drawFoes` in `draw.js`, its events in `main.js`.
 6. `duel.mjs` and `tune.mjs`: how a fight with it should go. Then search for its numbers (tune-difficulty skill).
-7. Tests for what makes it special, and for what must never happen (it stays off spikes, it cannot be farmed).
+7. A page in the creature book (`K.BOOK` in `story.js`), and whether covering the light fools it (`words.mjs` asks for both).
+8. Tests for what makes it special, and for what must never happen (it stays off spikes, it cannot be farmed).
+
+## To add a place with laws of its own
+
+Water and weightlessness each took the same five things: a surface or a veil that shows where it begins, moves of its
+own (`body.blood`), a card in `K.CARDS` that stops the game once and says how it goes, nobody dangerous within twelve
+steps of the door, and new steps for the search in `pilot.mjs`.
 
 ## To add an event or a number for the page
 

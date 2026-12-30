@@ -109,13 +109,17 @@ export class Pilot {
     if (!s.openA) shut.add(T.SHUTTER_A);
     if (!s.openB) shut.add(T.SHUTTER_B);
     if (!s.lit) shut.add(T.SHUTTER_EYE);
-    if (s.fighting || s.wave || s.flood || s.shift || s.air) shut.add(T.GATE);
+    if (s.water < 1584) shut.add(T.SLUICE);
+    if (s.fighting || s.wave || s.shift || s.air) shut.add(T.GATE);
+    // The float tank in the bilge fills four rows of its shaft, as in engine/world.blood.
+    const tank = 1392 + 160 * Math.min(1, Math.max(0, (s.water - 1424) / 166));
+    const inTank = (q) => { const y = Math.floor(q / K.MAP_W) * 16 + 8; return y >= tank && y < tank + 64; };
     for (let i = 0; i < queue.length; i++) {
       for (const d of [1, -1, K.MAP_W, -K.MAP_W]) {
         const q = queue[i] + d;
         // The hatch in the hull is too high to climb back up through.
         if (d === K.MAP_W && Math.floor(queue[i] / K.MAP_W) === 16 && queue[i] % K.MAP_W > 124 && queue[i] % K.MAP_W < 128) continue;
-        if (q < 0 || q >= far.length || far[q] >= 0 || shut.has(e.tiles[q])) continue;
+        if (q < 0 || q >= far.length || far[q] >= 0 || shut.has(e.tiles[q]) || (e.tiles[q] === T.TANK && inTank(q))) continue;
         far[q] = far[queue[i]] + 1;
         queue.push(q);
       }
@@ -131,7 +135,7 @@ export class Pilot {
     const first = this.s;
     const moves = [];
     for (const steer of [0, B.LEFT, B.RIGHT]) for (const act of [0, B.JUMP, ...(first.abilities & 2 ? [B.DASH] : []), ...(steer ? [B.STRIKE] : [B.DOWN | B.JUMP])]) moves.push(steer | act);
-    // Where there is no weight, up and down are ways to go too.
+    // In water, and where there is no weight, up and down are ways to go too.
     const floating = [];
     for (const steer of [0, B.LEFT, B.RIGHT]) for (const rise of [0, B.UP, B.DOWN]) for (const act of [0, B.JUMP]) floating.push(steer | rise | act);
     if (first.abilities & 2) floating.push(B.LEFT | B.DASH, B.RIGHT | B.DASH);
@@ -141,7 +145,7 @@ export class Pilot {
     const start = e.copy();
     const base = ahead(first.x, first.y);
     // Costs are whole frames, so a list per frame does as a queue.
-    const queue = [[{ mem: [], from: null, bits: 0, spent: 0, hp: first.hp, light: first.room === 19 }]];
+    const queue = [[{ mem: [], from: null, bits: 0, spent: 0, hp: first.hp, light: first.room === 19 || !!first.wet }]];
     const known = new Set();
     let looked = 0;
     for (let cost = 0; cost < queue.length; cost++) {
@@ -159,12 +163,12 @@ export class Pilot {
             return { list, looked };
           }
           const slow = Math.abs(s[at.vx]) < 0.8 ? 0 : Math.sign(s[at.vx]);
-          const key = ((s[at.x] / 8 | 0) * 1024 + (s[at.y] / 8 | 0)) * 2048 + (slow + 1) * 512 + (Math.round(s[at.vy] / 2.5) + 4) * 32 + (s[at.grounded] ? 1 : 0) + (s[at.sliding] ? 2 : 0) + (s[at.dashReady] ? 4 : 0) + (s[at.flareReady] ? 8 : 0) + (bits & B.JUMP ? 16 : 0);
+          const key = ((s[at.x] / 8 | 0) * 1024 + (s[at.y] / 8 | 0)) * 2048 + (slow + 1) * 512 + (Math.round(s[at.vy] / 2.5) + 4) * 32 + (s[at.grounded] ? 1 : 0) + (s[at.sliding] ? 2 : 0) + (s[at.dashReady] ? 4 : 0) + (s[at.flareReady] ? 8 : 0) + (bits & B.JUMP ? 16 : 0) + (s[at.wet] ? 2 ** 40 : 0);
           if (known.has(key)) continue;
           known.add(key);
           const spent = n.spent + HOLD + Math.max(0, n.hp - s[at.hp]) * 180;
           const when = Math.max(cost, spent + ahead(s[at.x], s[at.y]) - base);
-          (queue[when] ||= []).push({ mem: e.copyFrom(start), from: n, bits, hp: s[at.hp], spent, light: s[at.room] === 19 });
+          (queue[when] ||= []).push({ mem: e.copyFrom(start), from: n, bits, hp: s[at.hp], spent, light: s[at.room] === 19 || !!s[at.wet] });
         }
         n.mem = null;
       }
@@ -173,7 +177,7 @@ export class Pilot {
     e.paste(start);
     if (process.env.PILOT_DEBUG) {
       console.log(`gave up after ${looked} looks and ${known.size} situations`);
-      const been = new Set([...known].map((k) => { const c = Math.floor(k / 2048); return `${Math.floor((Math.floor(c / 1024) * 8 + 5) / 16)},${Math.floor(((c % 1024) * 8 + 7) / 16)}`; }));
+      const been = new Set([...known].map((k) => k % 2 ** 40).map((k) => { const c = Math.floor(k / 2048); return `${Math.floor((Math.floor(c / 1024) * 8 + 5) / 16)},${Math.floor(((c % 1024) * 8 + 7) / 16)}`; }));
       const at = [...been].map((b) => b.split(',').map(Number));
       const [c0, c1] = [Math.min(...at.map((a) => a[0])) - 2, Math.max(...at.map((a) => a[0])) + 3];
       const [r0, r1] = [Math.min(...at.map((a) => a[1])) - 2, Math.max(...at.map((a) => a[1])) + 3];
@@ -324,7 +328,7 @@ export class Pilot {
     const r = this.K.RECTS[kind === 3 ? 9 : 11];
     this.rest();
     // The bridge is a long climb, so go by way of the stations.
-    if (kind === 3) for (const room of [2, 8]) this.rest(this.e.stations.find((m) => this.inRoom(m, room)));
+    if (kind === 3) for (const room of [2, 8]) this.rest(this.station(room));
     if (!this.goTo((t, i) => t[i.fighting], [{ col: r.x / 16 + 8, row: r.y / 16 + 14 }], 900000)) throw new Error(`could not reach guardian ${kind}`);
     const [n, hurts] = [this.run.length, this.hurts];
     const how = this.fight((t) => t.foes.filter((f) => f.kind === kind), (t) => (kind === 3 ? t.freed : t.warm), { human: true, plans: 36 });
@@ -423,29 +427,35 @@ export class Pilot {
     this.log(`won round ${this.s.round} in the hall with health ${this.s.hp}. Stickers: ${names.join(', ')}`);
   }
 
-  // The stuck valve, and then the other three before the water comes.
+  // The four valves of the bilge, the nearest first, and what the float tank was in front of.
   bilge() {
     const { e } = this;
-    const turn = (nth) => {
-      if (!this.goTo((t, i) => t[i.near] === 86 && t[i.nearNth] === nth && t[i.grounded], [e.valves[nth]], 900000)) throw new Error(`could not reach valve ${nth}`);
-      this.spark();
-    };
-    turn(3);
     const n = this.run.length;
-    if (!this.s.flood) throw new Error('the pipe did not burst');
-    for (const nth of [0, 2, 1]) turn(nth);
-    if (!(this.s.abilities & 262144)) throw new Error('the bilge is still full');
-    this.log(`the bilge is dry after ${((this.run.length - n) / 60).toFixed(0)} s, health ${this.s.hp}/${this.s.maxHp}`);
-    this.play(0, 90);
+    while (!this.s.drained) {
+      const left = e.valves.map((_, i) => i).filter((i) => !(this.s.valves & (1 << i)));
+      const was = this.s.valves;
+      if (!this.goTo((t, i) => t[i.near] === 86 && left.includes(t[i.nearNth]), left.map((i) => e.valves[i]), 900000, 0)) throw new Error(`could not reach any of the valves ${left}`);
+      // At once, since whoever stops swimming drifts away.
+      this.play(this.B.SPARK, 1);
+      if (this.s.valves === was) throw new Error('a valve would not turn');
+      this.play(0, 1);
+    }
+    this.log(`the bilge is empty after ${((this.run.length - n) / 60).toFixed(0)} s, health ${this.s.hp}/${this.s.maxHp}`);
+    this.play(0, 200);
+    if (!this.goTo((t, i) => t[i.abilitiesHigh] & 4, [e.bulb])) throw new Error('could not reach the bulb behind the float tank');
+    this.play(0, 120);
   }
 
-  // Down to the long window, and all three cracks before the air is gone.
+  // Down to the long window, and something pressed over each crack before the air is gone.
   leak() {
     const { e } = this;
     const seal = (nth) => {
-      if (!this.goTo((t, i) => t[i.near] === 65 && t[i.nearNth] === nth, [e.cracks[nth]], 900000, 0)) throw new Error(`could not reach crack ${nth}`);
-      this.play(this.B.SPARK, 1);
-      if (!(this.s.sealed & (1 << nth)) && !(this.s.abilities & 1048576)) throw new Error(`crack ${nth} is still open, with ${this.s.air.toFixed(0)} left`);
+      const free = this.s.loose.filter((o) => o.x && !o.plugs);
+      const thing = free.reduce((a, b) => (Math.hypot(b.x - this.s.x, b.y - this.s.y) < Math.hypot(a.x - this.s.x, a.y - this.s.y) ? b : a));
+      if (!this.goTo((t, i) => t[i.near] === 79, [{ col: Math.floor(thing.x / 16), row: Math.floor(thing.y / 16) }], 900000, 0)) throw new Error('could not reach a loose thing');
+      this.spark();
+      if (!this.s.holding) throw new Error('it slipped away');
+      if (!this.goTo((t, i) => t[i.sealed] & (1 << nth) || t[i.abilitiesHigh] & 16, [e.cracks[nth]], 900000, 0)) throw new Error(`crack ${nth} is still open, with ${this.s.air.toFixed(0)} left`);
     };
     const r = this.K.RECTS[19];
     if (!this.goTo((t, i) => t[i.air] > 0, [{ col: r.x / 16 + 33, row: r.y / 16 + 4 }], 900000)) throw new Error('could not reach the long window');
@@ -454,6 +464,48 @@ export class Pilot {
     if (!(this.s.abilities & 1048576)) throw new Error('the window still leaks');
     this.log(`the window is tight after ${((this.run.length - n) / 60).toFixed(0)} s, health ${this.s.hp}/${this.s.maxHp}`);
     this.play(0, 90);
+  }
+
+  // Go to somebody, or something, and give it a spark.
+  meet(letter, goal, what) {
+    if (!this.goTo((t, i) => t[i.near] === letter.charCodeAt(0) && t[i.grounded], [goal], 900000, 6)) throw new Error(`could not reach ${what}`);
+    this.spark();
+    this.play(0, 20);
+  }
+
+  // The ember from the Stoker, the ice, and the bed behind it.
+  tuuli() {
+    const { e } = this;
+    const stoker = this.s.foes.find((f) => f.kind === 6);
+    this.play(0, 200);
+    this.meet('K', { col: Math.floor((stoker.x + 17) / 16), row: Math.floor((stoker.y + 30) / 16) }, 'the Stoker');
+    if (!(this.s.abilities & 1 << 21)) throw new Error('no ember');
+    this.log('has the ember');
+    this.rest();
+    this.meet('e', { col: e.frost.col - 1, row: e.frost.row }, 'the ice');
+    if (!this.s.thawed) throw new Error('the ice is still there');
+    this.meet('T', e.pod, 'the bed');
+    if (!(this.s.abilities & 1 << 22)) throw new Error('no night light');
+    this.log(`Tuuli is up, health ${this.s.hp}/${this.s.maxHp}`);
+    this.rest();
+    this.meet('U', e.stool, 'Tuuli at the post office');
+    if (!this.s.events) throw new Error('nothing happened');
+  }
+
+  // A bell from the shop, a spring and some oil, and then number seventeen.
+  parts() {
+    for (const m of this.e.parts) {
+      const bit = m.what === 'a' ? 9 : 10;
+      if (this.s.abilities & 1 << (16 + bit)) continue;
+      if (!this.goTo((t, i) => t[i.abilitiesHigh] & 1 << bit, [m], 900000)) throw new Error(`could not reach part ${m.what}`);
+      this.log(`has part ${m.what}`);
+    }
+  }
+
+  wake17() {
+    this.meet('L', this.e.finds.find((f) => f.what === 'L'), 'number seventeen');
+    if (!(this.s.abilities & 1 << 23)) throw new Error('number seventeen sleeps on');
+    this.log('number seventeen is awake');
   }
 
   // Clock in, and hold out until the bell.
@@ -504,6 +556,63 @@ export class Pilot {
     this.log(`bought ${got.join(', ') || 'nothing'}, ${this.s.nuts} nuts left`);
   }
 
+  station(room, from = 0) { return this.e.stations.find((m) => this.inRoom(m, room) && m.col >= from) || this.e.stations.find((m) => this.inRoom(m, 2)); }
+
+  // The sleeping corridor as a careful person takes it: from moth to moth, and on when the warden has gone back.
+  corridor() {
+    const { K, B } = this;
+    if (this.s.abilities >>> 31) return;
+    if (!this.goTo((t, i) => t[i.room] === 20 && t[i.grounded], [{ col: 152, row: 99 }], 900000)) throw new Error('could not reach the corridor');
+    const stops = [[158, 99, 1], [167, 99, 1], [175, 99, 1], [176, 96, 0], [176, 94, 0], [172, 94, 1], [163, 94, 1], [155, 94, 1], [152, 91, 0], [153, 89, 0], [158, 89, 1], [166, 89, 1], [174, 89, 1]];
+    let [at, slow, clear, caught] = [0, 0, 0, 0];
+    for (let n = 0; n < 9000 && !(this.s.abilities >>> 31); n++) {
+      const { s } = this;
+      let bits = B.RIGHT;
+      if (at < stops.length) {
+        const [col, row, moth] = stops[at];
+        const [tx, ty] = [col * 16 + 3, (row + 1) * 16 - 14];
+        if (Math.abs(s.x - tx) < 9 && Math.abs(s.y - ty) < 4 && s.grounded) {
+          // On again a moment after the warden has gone by, or while it is on another floor.
+          const f = s.foes.find((o) => o.kind === 12);
+          slow++;
+          bits = 0;
+          clear = f.state === 0 && (Math.abs(f.y - s.y) > 50 || (s.x - f.x) * f.face < -30) ? clear + 1 : 0;
+          if (moth ? s.settled && clear > 25 : slow > 2) { at++; slow = 0; clear = 0; }
+        } else {
+          slow = 0;
+          bits = s.x < tx - 5 ? B.RIGHT : s.x > tx + 5 ? B.LEFT : 0;
+          if (s.y > ty + 6 && Math.abs(s.x - tx) < 14 && (s.grounded || s.vy < 0)) bits |= B.JUMP;
+        }
+      }
+      this.play(bits);
+      for (const o of this.s.events) if (o.what === K.EV.CAUGHT) { caught++; at = o.value * 5; slow = 0; }
+      if (caught > 3) break;
+    }
+    if (!(this.s.abilities >>> 31)) throw new Error(`the reading bulb is still in the locker, caught ${caught} times`);
+    this.log(`through the sleeping corridor, caught ${caught} times`);
+  }
+
+  // Up on the big moth, once around, and off again.
+  ride() {
+    const { B } = this;
+    const big = () => this.s.foes.filter((f) => f.kind === 4 && f.night).sort((a, b) => Math.hypot(a.x - this.s.x, a.y - this.s.y) - Math.hypot(b.x - this.s.x, b.y - this.s.y))[0];
+    if (!this.goTo((t, i) => t[i.grounded] && Math.hypot(t[i.x] - big().x - 28, t[i.y] - big().y - 17) < 120, [{ col: Math.floor((big().x + 28) / 16), row: Math.floor((big().y + 17) / 16) }], 900000)) throw new Error('could not reach a big moth');
+    for (let tries = 0; tries < 6 && !this.s.riding; tries++) {
+      this.play(0, 330);
+      for (let i = 0; i < 70 && !this.s.riding; i++) { const d = big().x + 28 - this.s.x - 5; this.play((i < 14 ? B.JUMP : 0) | (d > 6 ? B.RIGHT : d < -6 ? B.LEFT : 0)); }
+    }
+    if (!this.s.riding) throw new Error('could not get up on the moth');
+    const from = [this.s.x, this.s.y];
+    this.play(B.UP | B.RIGHT, 70);
+    this.play(B.LEFT, 90);
+    this.play(B.RIGHT, 60);
+    if (!this.s.riding || Math.hypot(this.s.x - from[0], this.s.y - from[1]) < 40) throw new Error('the ride went nowhere');
+    this.play(B.JUMP, 4);
+    if (this.s.riding) throw new Error('it does not let go');
+    this.play(0, 60);
+    this.log(`up on the moth and off again, health ${this.s.hp}/${this.s.maxHp}`);
+  }
+
   // Every lamp that is still dark, nearest first.
   allLamps(rooms) {
     const { e } = this;
@@ -536,7 +645,7 @@ export class Pilot {
 // How a person might fare: slow to react, and unable to see what comes. Tells the health left.
 const trial = (kind, abilities, sturdy, earned = 0) => ({
   human: true,
-  save: (at, has) => [2, 0, has(abilities), kind === 3 ? at(8) : at(10, 120), 0, 0, 0, (sturdy ? 1 : 0) | (kind === 3 ? 24 : 0), earned, 0, 0x7ffffff, 0, 0, 0, 0],
+  save: (at, has) => [3, 0, has(abilities), kind === 3 ? at(8) : at(10, 120), 0, 0, 0, (sturdy ? 1 : 0) | (kind === 3 ? 24 : 0), earned, 0, 0x7ffffff, 0, 0, 0, 0],
   run(p) {
     const r = p.K.RECTS[kind === 3 ? 9 : 11];
     const tries = [];
@@ -575,23 +684,29 @@ const STAGES = {
       p.leak();
       p.rest();
       p.gather(all(6, 7));
-      p.rest(p.e.stations.find((m) => p.inRoom(m, 10)));
+      p.rest(p.station(10));
       p.bilge();
       p.shift();
-      p.rest(p.e.stations.find((m) => p.inRoom(m, 10) && m.col > 120));
+      p.corridor();
+      p.rest(p.station(10, 120));
       p.boss(6, true);
+      p.tuuli();
+      p.rest(p.station(10));
       p.gather(index('3'));
       p.gather(index('6'));
-      p.rest(p.e.stations.find((m) => p.inRoom(m, 13)));
+      p.rest(p.station(13));
       p.gather(all(13));
       p.gather(all(2, 8));
-      p.rest(p.e.stations.find((m) => p.inRoom(m, 2)));
+      p.rest(p.station(2));
       p.muistola();
       for (let k = 0; k < 6; k++) { p.rest(); p.hall(); }
       p.rest();
       p.gather(all(10));
+      p.parts();
       p.shop();
       p.garden();
+      p.rest(p.station(13));
+      p.wake17();
       this.last(p);
     },
     last(p) {
@@ -607,33 +722,67 @@ const STAGES = {
       p.firstLamp();
       p.gather(index('1'));
       p.gather(index('2'));
-      p.rest(p.e.stations.find((m) => p.inRoom(m, 10) && m.col > 120));
+      p.rest(p.station(10, 120));
       p.boss(6);
       p.gather(index('3'));
     },
   },
-  chase: { save: (at, has) => [2, 0, has(7), at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], run(p, { index }) { p.gather(index('6')); p.rest(p.e.stations.find((m) => p.inRoom(m, 13))); } },
-  ending: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.rest(p.e.stations.find((m) => p.inRoom(m, 8))); p.boss(3); p.finish(); } },
+  chase: { save: (at, has) => [3, 0, has(7), at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], run(p, { index }) { p.gather(index('6')); p.rest(p.station(13)); } },
+  ending: { save: (at, has) => [3, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.rest(p.station(8)); p.boss(3); p.finish(); } },
   // The way from the furnace to the bridge without the chimney.
-  climb: { save: (at, has) => [2, 0, has(7), at(4), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 8) || (p.e.finds[i].what === 's' && p.inRoom(p.e.finds[i], 2)))); p.rest(p.e.stations.find((m) => p.inRoom(m, 8))); } },
+  climb: { save: (at, has) => [3, 0, has(7), at(4), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 8) || (p.e.finds[i].what === 's' && p.inRoom(p.e.finds[i], 2)))); p.rest(p.station(8)); } },
   finds: { run(p) { p.firstLamp(); p.gather(p.e.finds.map((_, i) => i).filter((i) => [0, 1, 2, 3].some((r) => p.inRoom(p.e.finds[i], r)))); } },
-  finds2: { save: (at, has) => [2, 0, has(1), at(4), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [4, 5].some((r) => p.inRoom(p.e.finds[i], r)))); } },
-  nose: { save: (at, has) => [2, 0, has(1), at(2), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p, { index }) { p.gather(index('i')); p.rest(); } },
-  finds3: { save: (at, has) => [2, 0, has(3), at(6), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [6, 7].some((r) => p.inRoom(p.e.finds[i], r)))); } },
-  finds4: { save: (at, has) => [2, 0, has(3), at(10), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 10))); } },
-  outside: { save: (at, has) => [2, 0, has(7), at(13), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 13))); } },
-  sorting: { save: (at, has) => [2, 0, has(1), at(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.sorting(); } },
-  hall: { save: (at, has) => [2, 0, has(3), at(8), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.hall(); p.hall(); p.hall(); } },
-  echoes: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.muistola(); } },
-  leak: { save: (at, has) => [2, 0, has(3), at(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.leak(); p.rest(); } },
-  bilge: { save: (at, has) => [2, 0, has(3), at(10), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.bilge(); } },
-  shift: { save: (at, has) => [2, 0, has(3), at(10, 120), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.shift(); p.rest(); } },
-  garden: { save: (at, has) => [2, 0, has(3), at(2, 0), 0, 0, 0, 0, 0, 200, 0, 4, 0, 0, 0], run(p) { p.shop(); p.garden(); } },
-  lamps: { save: (at, has) => [2, 0, has(7), at(0), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([0, 1, 3, 14]); } },
-  lamps2: { save: (at, has) => [2, 0, has(7), at(2), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([2, 7, 15]); } },
-  lamps3: { save: (at, has) => [2, 0, has(7), at(6), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([4, 5, 6]); } },
-  lamps4: { save: (at, has) => [2, 0, has(7), at(10), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([10, 11, 12]); } },
-  lamps5: { save: (at, has) => [2, 0, has(7), at(8), 0, 0, 0, 26, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([8, 9, 13]); } },
+  finds2: { save: (at, has) => [3, 0, has(1), at(4), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [4, 5].some((r) => p.inRoom(p.e.finds[i], r)))); } },
+  nose: { save: (at, has) => [3, 0, has(1), at(2), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p, { index }) { p.gather(index('i')); p.rest(); } },
+  finds3: { save: (at, has) => [3, 0, has(3), at(6), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [6, 7].some((r) => p.inRoom(p.e.finds[i], r)))); } },
+  finds4: { save: (at, has) => [3, 0, has(3), at(10), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 10))); } },
+  outside: { save: (at, has) => [3, 0, has(7), at(13), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 13))); } },
+  tuuli: { save: (at, has) => [3, 0, has(3), at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], run(p) { p.tuuli(); } },
+  courier: { save: (at, has) => [3, 0, has(7), at(2), 0, 0, 0, 24, 0, 900, 0, 0, 0, 0, 0], run(p, { index }) { p.shop(); p.parts(); p.gather(index('L')); p.wake17(); } },
+  // Beside a door greeter with moths overhead: it shoots at a light, but not while a moth covers it.
+  statues: { save: (at, has) => [3, 0, has(7) | 1 << 22, at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], run(p) {
+    const greeter = p.s.foes.filter((f) => f.kind === 2).sort((a, b) => Math.hypot(a.x - p.s.x, a.y - p.s.y) - Math.hypot(b.x - p.s.x, b.y - p.s.y))[0];
+    const moth = p.s.foes.filter((f) => f.kind === 4 && !f.night).sort((a, b) => Math.hypot(a.x - greeter.x, a.y - greeter.y) - Math.hypot(b.x - greeter.x, b.y - greeter.y))[0];
+    const at = { col: Math.floor(greeter.x / 16), row: Math.floor(greeter.y / 16) };
+    if (!p.goTo((t, i) => t[i.grounded] && Math.abs(t[i.x] - moth.x) < 100 && Math.abs(t[i.y] - moth.y) < 90 && Math.abs(t[i.x] - greeter.x) > 40, [at], 900000)) throw new Error('could not reach a door greeter');
+    const fired = () => p.s.events.some((o) => o.what === p.K.EV.FIRED && Math.abs(o.x - greeter.x) < 30);
+    const wait = (frames, until) => { for (let i = 0; i < frames; i++) { p.play(0, 1); if (until()) return i; } return -1; };
+    const dark = wait(900, () => p.s.settled);
+    if (dark < 0) throw new Error('no moth came');
+    wait(60, () => false);
+    if (p.s.settled) { const shot = wait(200, () => p.s.settled && fired()); if (shot >= 0) throw new Error(`shot at under a moth after ${shot} frames`); }
+    p.play(p.B.LEFT, 8); p.play(p.B.RIGHT, 8);
+    if (p.s.settled) throw new Error('the moth did not mind being carried');
+    p.log(`a moth came after ${dark} frames, health ${p.s.hp}/${p.s.maxHp}`);
+    for (let i = 0; i < 16; i++) p.play(i % 2 ? p.B.LEFT : p.B.RIGHT, 10);
+  } },
+  // Every paper is in the bag here, or there would be no moths. Hold still beside a big one until it has looked.
+  moth: { save: (at, has) => [3, 0, has(7) | 1 << 22, at(13), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p, { index }) {
+    if (index('E')[0] !== 22 || !p.s.moths) throw new Error('nobody knows about moths');
+    const big = p.s.foes.filter((f) => f.kind === 4 && f.night).sort((a, b) => Math.hypot(a.x - p.s.x, a.y - p.s.y) - Math.hypot(b.x - p.s.x, b.y - p.s.y))[0];
+    const at = { col: Math.floor((big.x + 28) / 16), row: Math.floor((big.y + 17) / 16) };
+    if (!p.goTo((t, i) => t[i.grounded] && Math.hypot(t[i.x] - big.x - 28, t[i.y] - big.y - 17) < 120, [at], 900000)) throw new Error('could not reach a big moth');
+    for (let i = 0; i < 12 && !(p.s.abilities & 1 << 29); i++) p.play(0, 60);
+    if (!(p.s.abilities & 1 << 29)) throw new Error('it does not know how big it is');
+  } },
+  corridor: { save: (at, has) => [3, 0, has(3), at(10, 120), 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0], run(p) { p.corridor(); p.rest(); } },
+  ride: { save: (at, has) => [3, 0, has(7) | 1 << 22, at(13), 0, 0, 0, 24, 1 << 29, 0, 0, 0, 0, 0, 0], run(p) { p.ride(); } },
+  sorting: { save: (at, has) => [3, 0, has(1), at(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.sorting(); } },
+  hall: { save: (at, has) => [3, 0, has(3), at(8), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.hall(); p.hall(); p.hall(); } },
+  echoes: { save: (at, has) => [3, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.muistola(); } },
+  leak: { save: (at, has) => [3, 0, has(3), at(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.leak(); p.rest(); } },
+  bilge: { save: (at, has) => [3, 0, has(3), at(10), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.bilge(); } },
+  shift: { save: (at, has) => [3, 0, has(3), at(10, 120), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.shift(); p.rest(); } },
+  garden: { save: (at, has) => [3, 0, has(3), at(2, 0), 0, 0, 0, 0, 0, 200, 0, 4, 0, 0, 0], run(p) { p.shop(); p.garden(); } },
+  lamps: { save: (at, has) => [3, 0, has(7), at(0), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([0, 1, 3, 14]); } },
+  lamps2: { save: (at, has) => [3, 0, has(7), at(2), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([2]); } },
+  lamps6: { save: (at, has) => [3, 0, has(7), at(2), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([7, 15]); } },
+  lamps3: { save: (at, has) => [3, 0, has(7), at(6), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([4]); } },
+  lamps7: { save: (at, has) => [3, 0, has(7), at(6), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([5]); } },
+  lamps8: { save: (at, has) => [3, 0, has(7), at(6), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([6]); } },
+  lamps4: { save: (at, has) => [3, 0, has(7), at(10), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([10]); } },
+  lamps9: { save: (at, has) => [3, 0, has(7), at(10), 0, 0, 0, 24, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([11, 12]); } },
+  lamps5: { save: (at, has) => [3, 0, has(7), at(8), 0, 0, 0, 26, 128, 0, 0, 0, 0, 0, 0], run(p) { p.allLamps([8, 9, 13]); } },
 };
 
 async function main() {
@@ -647,7 +796,7 @@ async function main() {
   p.dice = dice;
   let save = null;
   if (stage.save) {
-    save = stage.save((room, from = 0) => e.stations.findIndex((m) => p.inRoom(m, room) && m.col >= from),
+    save = stage.save((room, from = 0) => e.stations.indexOf(p.station(room, from)),
       (moves) => e.finds.reduce((all, f, i) => ('123'.includes(f.what) && moves & (1 << (f.what - 1)) ? all | (1 << i) : all), 0));
     if (!e.load(save, seed)) throw new Error('the save was refused');
     p.s = e.read();

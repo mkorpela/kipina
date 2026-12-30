@@ -1,0 +1,220 @@
+/// The sleeping corridor. After ten no light may burn there, and the Curfew sees to it: a warden on a rail
+/// under the ceiling. It goes its rounds from one end of the rail to the other, always at the same pace. When
+/// it sees a light in front of it, on the floor it is on, it comes, faster and faster, and stops dead when the
+/// light goes out. A fox cannot put out its own tail, but a moth can sit on it, and there is one every few steps.
+namespace kipina
+
+/// The warden. Nothing breaks it.
+pub const CURFEW: u8 = 12
+/// What it once took away from Tuuli, at the far end of the corridor.
+pub const LOCKER: u8 = '8'
+/// Half a moth's hall: each of them minds one spot of the corridor and no more.
+pub const SPOT: f32 = 30.0
+/// How much faster it gets with every frame of a chase.
+const HASTE: f32 = 0.02
+/// How fast it goes its rounds, a little faster than a fox runs, and how long it looks round at either end.
+const PACE: f32 = 2.7
+const LOOK_ROUND: u8 = 50
+const REACH: f32 = 17.0
+/// Nobody is chased who has only put a nose round the corner.
+const DOORSTEP: f32 = 36.0
+
+/// The rail, corner by corner: three floors, and a shaft at one end of each. In pixels, and half way up the
+/// corridor, where a fox is.
+const RAIL: [(f32, f32); 6] = [(2440.0, 1576.0), (2816.0, 1576.0), (2816.0, 1496.0), (2464.0, 1496.0), (2464.0, 1416.0), (2836.0, 1416.0)]
+/// Where whoever is caught is put down again: at the start of each floor.
+const DOORS: [(f32, u64, u64); 3] = [(0.0, 151, 99), (420.0, 173, 94), (850.0, 156, 89)]
+/// Where the warden goes on from then: how far along its rail, and whether upwards. Never on that floor.
+const AGAIN: [(f32, u8); 3] = [(700.0, 0), (930.0, 1), (500.0, 1)]
+/// The three floors, from where to where along the rail. In between it hangs in a shaft and sees nothing.
+const FLOORS: [(f32, f32); 3] = [(0.0, 376.0), (456.0, 808.0), (888.0, 1260.0)]
+
+/// How far along the rail the nearest point to here is.
+pub fn along_rail(x: f32, y: f32) -> f32 {
+    let best: f32 = 1.0e9
+    let at: f32 = 0.0
+    let done: f32 = 0.0
+    for i in 0..RAIL.len() - 1 {
+        let (ax, ay) = RAIL[i]
+        let (bx, by) = RAIL[i + 1]
+        let long = distance(bx - ax) + distance(by - ay)
+        // Every piece of it runs level or straight up.
+        let on = std.num.clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / long, 0.0, long)
+        let (cx, cy) = (ax + (bx - ax) / long * on, ay + (by - ay) / long * on)
+        let far = distance(x - cx) + distance(y - cy)
+        if far < best {
+            best = far
+            at = done + on
+        }
+        done += long
+    }
+    at
+}
+
+/// The point so far along the rail.
+pub fn on_rail(at: f32) -> (f32, f32) {
+    let left = at
+    for i in 0..RAIL.len() - 1 {
+        let (ax, ay) = RAIL[i]
+        let (bx, by) = RAIL[i + 1]
+        let long = distance(bx - ax) + distance(by - ay)
+        if left <= long { return (ax + (bx - ax) / long * left, ay + (by - ay) / long * left) }
+        left -= long
+    }
+    RAIL[RAIL.len() - 1]
+}
+
+/// Which floor that is, counted from the lowest, or none in a shaft.
+priv fn floor_at(at: f32) -> u64 {
+    for i in 0..FLOORS.len() { if at >= FLOORS[i].0 && at <= FLOORS[i].1 { return i } }
+    NOBODY
+}
+
+/// Its place on the rail is kept in `roam`, and in `left` whether it is on its way up (1) or down (0).
+priv fn Foe.hang(mut f: Foe) {
+    let (x, y) = on_rail(f.roam)
+    let (wide, high) = f.size()
+    if distance(x - f.x - wide * 0.5) > 0.3 { f.face = sign(x - f.x - wide * 0.5) }
+    f.x = x - wide * 0.5
+    f.y = y - high * 0.5
+}
+
+/// Hang the warden up at the door, or asleep if there is nothing left to guard.
+pub fn Game.post_curfew(mut g: Game) {
+    let f = Foe.plain(CURFEW)
+    f.state = if g.abilities & CONFISCATED != 0 || g.at_peace() { KNEEL } else { WANDER }
+    f.start_round(if f.state == KNEEL { (180.0, 0) } else { AGAIN[0] })
+    f.home_x = f.x
+    f.home_y = f.y
+    g.foes.push(f)
+}
+
+/// Hang it up at some place of its round.
+pub fn Foe.start_round(mut f: Foe, from: (f32, u8)) {
+    f.roam = from.0
+    f.left = from.1
+    f.hang()
+    f.look_ahead()
+}
+
+/// Its lamp shines the way it is going. The middle floor runs the other way.
+priv fn Foe.look_ahead(mut f: Foe) {
+    f.face = if (floor_at(f.roam) == 1) == (f.left == 1) { -1.0 } else { 1.0 }
+}
+
+/// Whoever comes in finds it at the same place of its round every time.
+pub fn Game.clock_in_curfew(mut g: Game) {
+    for i in 0..g.foes.len() {
+        if g.foes[i].kind != CURFEW || g.foes[i].state == KNEEL { continue }
+        g.foes[i].enter(WANDER)
+        g.foes[i].start_round(AGAIN[0])
+    }
+}
+
+/// Does its lamp fall on that light? Only on its own floor, only ahead, and not on somebody in the door.
+priv fn Foe.spots(f: Foe, light: f32) -> bool {
+    let floor = floor_at(f.roam)
+    if floor == NOBODY || floor != floor_at(light) || light <= DOORSTEP { return false }
+    let (x, _) = on_rail(light)
+    (x - f.x - f.size().0 * 0.5) * f.face > -6.0
+}
+
+/// One frame of the chase.
+pub fn Game.run_curfew(mut g: Game) {
+    if g.room != CURFEW_ROOM || g.dead > 0 || g.spiked > 0 { return }
+    let nth: u64 = NOBODY
+    for i in 0..g.foes.len() { if g.foes[i].kind == CURFEW { nth = i } }
+    if nth == NOBODY { return }
+    let f = g.foes[nth]
+    let s = g.world.skill(f)
+    let (px, py) = g.middle()
+    let light = along_rail(px, py)
+    let dark = g.covered()
+    if g.at_peace() && f.state != KNEEL { f.enter(KNEEL) }
+    let slower = if g.sturdy { 0.7 } else { 1.0 }
+    if f.state == WANDER {
+        let end = if f.left == 1 { FLOORS[2].1 } else { 0.0 }
+        if f.rest == 0 { f.roam = toward(f.roam, end, PACE * slower) }
+        if f.roam == end {
+            f.left = 1 - f.left
+            f.rest = LOOK_ROUND
+            f.look_ahead()
+        }
+        if !dark && f.spots(light) { g.wake_up(mut f, light) }
+    } else if f.state == WIND_UP {
+        if dark { f.enter(RECOVER) } else if f.rest == 0 { f.enter(RUSH) }
+    } else if f.state == RUSH {
+        if dark {
+            f.enter(RECOVER)
+            g.look_at(f, HALTED)
+        } else {
+            f.left = if light >= f.roam { 1 } else { 0 }
+            f.roam = toward(f.roam, light, (s.speed + f.clock.to_f32() * HASTE) * slower)
+        }
+    } else if f.state == RECOVER {
+        // Dead still. No light, no work. Then on with the round, the way it was going.
+        if !dark && f.spots(light) { g.wake_up(mut f, light) } else if f.clock > s.span { f.enter(WANDER) }
+    }
+    f.hang()
+    g.foes[nth] = f
+    if f.state == RUSH && distance(f.roam - light) < REACH && g.mercy == 0 && g.body.dash == 0 { g.catch_light(light) }
+    g.open_locker(nth)
+}
+
+/// A light! It needs a moment to believe it, and longer when the light is right under its nose: nobody is
+/// caught without having had the time to stand still.
+priv fn Game.wake_up(mut g: Game, mut f: Foe, light: f32) {
+    let s = g.world.skill(f)
+    let short = std.num.max(s.rest.to_f32() - distance(light - f.roam), 0.0)
+    f.enter(WIND_UP)
+    f.rest = std.num.min(s.warn + (short / s.speed).to_u32(), 250).to_u8()
+    g.look_at(f, SPOTTED)
+}
+
+priv fn Game.look_at(mut g: Game, f: Foe, what: u8) {
+    let (wide, high) = f.size()
+    g.events.push(Event { what, x: f.x + wide * 0.5, y: f.y + high * 0.5, value: 0 })
+}
+
+/// Caught with a light on: one bulb less, and back to the start of this floor. The moths are home again, too.
+priv fn Game.catch_light(mut g: Game, light: f32) {
+    let floor: u64 = 0
+    for i in 0..DOORS.len() { if light >= DOORS[i].0 { floor = i } }
+    let (_, col, row) = DOORS[floor]
+    g.safe_x = col.to_f32() * TILE + 3.0
+    g.safe_y = (row + 1).to_f32() * TILE - BODY_H
+    g.say(CAUGHT, floor.to_u32())
+    g.lose_bulbs(1)
+    if g.hp == 0 { g.die() } else { g.spiked = 50 }
+    g.tuck_in()
+    for i in 0..g.foes.len() {
+        if g.foes[i].kind != CURFEW { continue }
+        g.foes[i].enter(WANDER)
+        g.foes[i].start_round(AGAIN[floor])
+    }
+}
+
+/// Every moth of the corridor back to its own spot, one to each.
+pub fn Game.tuck_in(mut g: Game) {
+    g.foes.retain { f => f.kind != MOTH || room_at(f.home_x, f.home_y) != CURFEW_ROOM }
+    if !g.knows_moths() { return }
+    for m in g.world.marks {
+        if m.what != 'm' { continue }
+        if Foe.from_mark(m) is .Some(f) { if room_at(f.home_x, f.home_y) == CURFEW_ROOM { flock(mut g.foes, f) } }
+    }
+}
+
+/// What was taken from Tuuli lies at the far end. Whoever takes it back has done the round, and the
+/// warden goes off duty, for the first time ever.
+priv fn Game.open_locker(mut g: Game, warden: u64) {
+    if g.abilities & CONFISCATED != 0 { return }
+    let (x, y) = g.middle()
+    for m in g.world.marks {
+        if m.what != LOCKER { continue }
+        let (mx, my) = m.middle()
+        if distance(mx - x) > 14.0 || distance(my - y) > 20.0 { continue }
+        g.give(CONFISCATED)
+        g.hp = g.max_hp()
+        g.foes[warden].enter(KNEEL)
+    }
+}

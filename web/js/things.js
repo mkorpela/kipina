@@ -13,11 +13,12 @@
     [T.DOOR]: { color: '#e0592b', dark: '#4e2214', sign: 'flame', tall: 'furnaceDoor', flat: 'hatchFurnace' },
     [T.GATE]: { color: '#565b63', dark: '#33373e', sign: null, tall: 'gate', flat: 'hatchGate' },
     [T.BULKHEAD]: { color: '#e0a02d', dark: '#3a2c18', sign: 'bolt', tall: 'bulkhead' },
+    [T.SLUICE]: { color: '#3f8fa6', dark: '#17404e', sign: null, tall: 'gate' },
   };
   const PLATE_OF = { [T.PLATE_A]: T.SHUTTER_A, [T.PLATE_B]: T.SHUTTER_B, [T.EYE]: T.SHUTTER_EYE };
 
   // Rectangles of neighbouring tiles of one kind.
-  const blocks = (engine, kind) => {
+  const blocks = K.blocks = (engine, kind) => {
     const out = [];
     for (let r = 0; r < K.MAP_H; r++) {
       for (let c = 0; c < K.MAP_W; c++) {
@@ -47,7 +48,7 @@
   Object.assign(K.Painter.prototype, {
     findThings() {
       const e = this.engine;
-      this.doors = [T.BULKHEAD, T.GATE, T.DOOR, T.SHUTTER_A, T.SHUTTER_B, T.SHUTTER_EYE].flatMap((k) => blocks(e, k));
+      this.doors = [T.BULKHEAD, T.SLUICE, T.GATE, T.DOOR, T.SHUTTER_A, T.SHUTTER_B, T.SHUTTER_EYE].flatMap((k) => blocks(e, k));
       this.drafts = blocks(e, T.DRAFT);
       this.flaps = blocks(e, T.FLAP);
       this.plates = [T.PLATE_A, T.PLATE_B, T.EYE].flatMap((k) => blocks(e, k));
@@ -77,6 +78,7 @@
         case T.GATE: return s.fighting || s.wave > 0;
         case T.DOOR: return !s.warm;
         case T.BULKHEAD: return !s.power;
+        case T.SLUICE: return s.water < 1584;
         case T.SHUTTER_A: return !s.openA;
         case T.SHUTTER_B: return !s.openB;
         default: return !s.lit;
@@ -85,7 +87,8 @@
 
     stepThings(s) {
       for (const d of this.doors) d.shut += ((this.isShut(d, s) ? 1 : 0) - d.shut) * 0.22;
-      this.lampLight = this.lampLight.map((v, i) => v + ((s.lamps & (1 << i) ? 1 : 0) - v) * 0.12);
+      // A lamp that has mended enough for now burns low until the next rest.
+      this.lampLight = this.lampLight.map((v, i) => v + ((s.lamps & (1 << i) ? (s.spent & (1 << i) ? 0.42 : 1) : 0) - v) * 0.12);
       // Lamplight drifts over to Kipinä while it mends.
       if (s.mending && s.mending % 4 === 0) {
         const to = [s.x + 5, s.y + 6];
@@ -93,7 +96,7 @@
         this.engine.lamps.forEach((m, i) => {
           const at = this.lampAt(m);
           const far = Math.hypot(at[0] - to[0], at[1] - to[1]);
-          if (s.lamps & (1 << i) && (!best || far < best.far)) best = { at, far };
+          if (s.lamps & (1 << i) && !(s.spent & (1 << i)) && (!best || far < best.far)) best = { at, far };
         });
         if (best) this.fx.add(1, () => ({ kind: 'dot', x: best.at[0], y: best.at[1], vx: (to[0] - best.at[0]) / 26, vy: (to[1] - best.at[1]) / 26, drag: 1, size: 2, life: 26, color: '#ffe08a' }));
       }
@@ -131,6 +134,8 @@
       for (const d of this.doors) if (this.sees(d.x, d.y, d.w, d.h) && d.shut > 0.03) this.drawDoor(d);
       this.drawPlates(s);
       this.drawWreck();
+      this.drawRail();
+      this.drawLocker(s);
       this.drawStations(s);
       this.drawLamps(s);
       this.drawGarden(s);
@@ -320,8 +325,11 @@
         const k = 0.148;
         const name = lit ? 'station1' : 'station0';
         const shake = lit && s.resting && this.idle < 50 ? Math.sin(this.time * 1.9) * 0.4 : 0;
+        const open = this.stops?.[i] || 0;
         // The same point of the boiler, whichever picture it is.
-        K.sprite(this.g, this.art.images.sprites, name, x + shake, y, k, 1, lit ? 154 : 172, 313);
+        if (open < 0.3) K.sprite(this.g, this.art.images.sprites, name, x + (open ? Math.sin(this.time * 2.1) * 0.8 : shake), y, k, 1, lit ? 154 : 172, 313);
+        // Once the tube post runs, a station that has been used unfolds into a stop.
+        else this.drawStop(p, i, s, x, y);
         if (lit && this.time % 50 < 2) this.fx.puff(x - 14 + (this.time % 100 < 50 ? 28 : 0), y - 34, 2, 3, '#f1ece0');
         // Plugged in: the cable runs to Kipinä.
         if (lit && s.resting && s.grounded && near(s.x + 5, x, 16) && Math.abs(s.vx) < 0.3 && !s.dead) {
@@ -375,7 +383,7 @@
         const at = m.low ? [x, y + 0.5] : [x + 4, y - 38];
         const size = m.low ? 0.072 : 0.088;
         K.sprite(g, this.art.images.sprites, 'lantern', ...at, size, 1, ...hold, { turn: sway });
-        if (lit < 0.95) { g.globalAlpha = 1; K.sprite(g, this.shade(), 'lantern', ...at, size, 1, ...hold, { turn: sway, alpha: 0.5 * (1 - lit) }); }
+        if (lit < 0.95) { g.globalAlpha = 1; K.sprite(g, this.shade, 'lantern', ...at, size, 1, ...hold, { turn: sway, alpha: 0.5 * (1 - lit) }); }
         if (lit > 0.05) {
           g.fillStyle = `rgba(255,236,170,${0.85 * lit})`;
           g.beginPath();
@@ -383,21 +391,6 @@
           g.fill();
         }
       });
-    },
-
-    // Every picture in plain dark blue, for things that are switched off.
-    shade() {
-      if (!this.dim) {
-        this.dim = document.createElement('canvas');
-        this.dim.width = this.white.width;
-        this.dim.height = this.white.height;
-        const d = this.dim.getContext('2d');
-        d.drawImage(this.white, 0, 0);
-        d.globalCompositeOperation = 'source-in';
-        d.fillStyle = '#10182c';
-        d.fillRect(0, 0, this.dim.width, this.dim.height);
-      }
-      return this.dim;
     },
 
     drawGarden(s) {
@@ -551,35 +544,25 @@
       this.text(best.what.text, best.ox, best.oy - 20, 8.6 * Math.sqrt(this.small));
     },
 
-    // The courier who got here first.
-    drawOldFox(s) {
-      const i = this.engine.finds.findIndex((f) => f.what === 'L');
-      const m = this.engine.finds[i];
-      const x = m.col * 16 + 8;
-      const y = m.row * 16 + 17;
-      if (!this.sees(x, y - 40, 0, 40)) return;
-      const k = 0.5 + 0.5 * Math.sin(this.time * 0.03);
-      this.place('oldFox', x, y, { high: 25 });
-      this.glow(x - 3, y - 4, 26 + 6 * k, `rgba(255,190,90,${0.35 + 0.2 * k})`);
-      if (!(s.taken & (1 << i))) this.place('envelope', x + 14, y - 26 + Math.sin(this.time * 0.05) * 2, { wide: 14, mid: true });
-    },
-
-    // The stuck valve is the last one. Once the water is out they are all turned.
+    // The four wheels of the bilge. Each lets out a part of the water, and stays open.
     drawValves(s) {
-      const done = !!(s.abilities & 262144);
       this.engine.valves.forEach((m, i) => {
         const x = m.col * 16 + 8;
         const y = m.row * 16 + 17;
         if (!this.sees(x - 40, y - 60, 80, 60)) return;
-        const open = done || (s.flood && (i === 3 || s.valves & (1 << i)));
+        const open = s.valves & (1 << i);
         const since = this.turned?.nth === i ? this.time - this.turned.at : 99;
         const shake = since < 24 ? Math.sin(since * 1.4) * (1 - since / 24) * 1.6 : 0;
-        const wanted = s.flood ? !open : i === 3 && !done;
-        if (wanted) this.glow(x, y - 20, 36 + 5 * Math.sin(this.time * 0.12), 'rgba(255,110,80,.42)');
+        if (!open) this.glow(x, y - 20, 36 + 5 * Math.sin(this.time * 0.12), 'rgba(255,110,80,.42)');
         this.place(open ? 'valve1' : 'valve0', x + shake, y, { high: 42 });
-        if (i !== 3 || !s.flood) return;
-        // The burst pipe.
-        this.fx.add(2, () => ({ kind: 'dot', x: x + 6, y: y - 12, vx: 1 + Math.random() * 2.4, vy: -1.6 - Math.random() * 1.6, fall: 0.14, size: 1.4 + Math.random(), life: 26, color: Math.random() < 0.5 ? '#bff4ec' : '#5cc7bd' }));
+        // The water runs away through it for as long as it sinks.
+        if (!open || s.water >= K.LEVELS[K.count(s.valves)] - 0.5) return;
+        const under = s.water < y - 8;
+        this.fx.add(under ? 2 : 1, () => {
+          const a = Math.random() * 7;
+          const far = 16 + Math.random() * 22;
+          return { kind: 'dot', x: x + Math.cos(a) * far, y: y - 12 + Math.sin(a) * far * 0.7, vx: (-Math.cos(a) * far) / 20, vy: (-Math.sin(a) * far * 0.7) / 20, size: 0.9 + Math.random(), life: 20, color: Math.random() < 0.5 ? '#e2fffa' : '#7fe0d6' };
+        });
       });
     },
 
@@ -632,39 +615,6 @@
       if (this.time % 3 === 0) this.fx.burst(cam.x + Math.random() * 400, y, 1, 1.4, ['#ffd257', '#ff8a3a'], 2, -0.06, 50);
     },
 
-    // The bilge fills up. When it is over the water runs out faster than it came.
-    drawFlood(s) {
-      const r = K.RECTS[17];
-      const floor = r.y + 15 * 16;
-      if (s.flood) this.water = s.flood;
-      else if (this.water && s.room === 17) { this.water += 2.6; if (this.water > floor + 20) this.water = 0; } else this.water = 0;
-      const y = this.water;
-      if (!y || y > floor + 12) return;
-      const g = this.g;
-      const [left, right] = [Math.max(r.x + 32, this.cam.x - 4), Math.min(r.x + r.w - 32, this.cam.x + 404)];
-      const wave = (x, k) => Math.sin(x * 0.05 + this.time * 0.05 * k) * 1.7 + Math.sin(x * 0.13 - this.time * 0.07 * k) * 1.1;
-      g.save();
-      g.beginPath();
-      g.rect(r.x + 32, r.y, r.w - 64, 15 * 16);
-      g.clip();
-      for (const [lift, color, k] of [[3, 'rgba(120,226,208,.34)', 0.7], [0, 'rgba(30,132,128,.52)', 1]]) {
-        g.beginPath();
-        g.moveTo(left, floor + 4);
-        for (let x = left; x <= right; x += 8) g.lineTo(x, y - lift + wave(x, k));
-        g.lineTo(right, floor + 4);
-        g.closePath();
-        g.fillStyle = color;
-        g.fill();
-      }
-      g.beginPath();
-      for (let x = left; x <= right; x += 8) g.lineTo(x, y + wave(x, 1));
-      g.strokeStyle = '#d8fff4';
-      g.lineWidth = 1.6;
-      g.stroke();
-      g.restore();
-      if (this.time % 9 === 0) this.fx.burst(left + Math.random() * (right - left), y + 14 + Math.random() * 30, 1, 0.4, ['#bff4ec'], 1.6, -0.05, 26);
-    },
-
     // What was left behind at the long window goes round and round, and the cracks wait in the glass.
     drawWindow(s) {
       const r = K.RECTS[19];
@@ -673,19 +623,19 @@
       for (const [name, col, row, high, k] of ADRIFT) {
         const x = r.x + col * 16 + Math.sin(t * 0.006 * k + col) * 14;
         const y = r.y + row * 16 + Math.cos(t * 0.008 * k + row) * 9;
-        if (this.sees(x - 30, y - 30, 60, 60)) this.place(name, x, y, { high, mid: true, turn: Math.sin(t * 0.004 * k + col * 2) * 0.7, alpha: 0.8 });
+        if (this.sees(x - 30, y - 30, 60, 60)) this.place(name, x, y, { high, mid: true, turn: Math.sin(t * 0.004 * k + col * 2) * 0.7, alpha: 0.42 });
       }
       const done = !!(s.abilities & 1048576);
       this.engine.cracks.forEach((m, i) => {
         const x = m.col * 16 + 8;
         const y = m.row * 16 + 8;
         if (!this.sees(x - 50, y - 50, 100, 100)) return;
-        const shut = done || s.sealed & (1 << i);
-        const since = this.welded?.nth === i ? t - this.welded.at : 999;
+        // With one of the loose things pressed over it the crack is still there, but the air stays in.
+        const plug = s.loose.some((o) => o.plugs === i + 1);
+        const shut = done || plug || s.sealed & (1 << i);
         if (!shut && s.air) this.glow(x, y, 40 + 6 * Math.sin(t * 0.16), 'rgba(150,200,255,.5)');
-        if (since < 150) this.glow(x, y, 44, `rgba(255,150,60,${0.6 * (1 - since / 150)})`);
         const shake = !shut && s.air ? Math.sin(t * 1.7) * 0.5 : 0;
-        this.place(shut ? 'crack1' : 'crack0', x + shake, y, { high: 38, mid: true });
+        this.place(shut && !plug ? 'crack1' : 'crack0', x + shake, y, { high: 38, mid: true });
       });
     },
 
@@ -706,14 +656,13 @@
       });
     },
 
-    // Where the valves or cracks are that still need somebody, at the edge of the view.
+    // Where the cracks are that still need somebody, at the edge of the view.
     drawWaySigns(s) {
-      const wanted = s.flood ? this.engine.valves.filter((_, i) => i !== 3 && !(s.valves & (1 << i)))
-        : s.air ? this.engine.cracks.filter((_, i) => !(s.sealed & (1 << i))) : [];
+      const wanted = s.air ? this.engine.cracks.filter((_, i) => !(s.sealed & (1 << i))) : [];
       const g = this.g;
       wanted.forEach((m) => {
         const x = m.col * 16 + 8;
-        const y = m.row * 16 + (s.air ? 8 : -6);
+        const y = m.row * 16 + 8;
         const [l, t] = [this.cam.x + 16, this.cam.y + 52];
         const [w, h] = [K.VIEW_W - 32, K.VIEW_H - 74];
         const px = Math.min(l + w, Math.max(l, x));
@@ -735,7 +684,7 @@
         g.fill();
         g.stroke();
         g.restore();
-        this.place(s.air ? 'crack0' : 'valve0', px, py, { high: 21 * k, mid: true });
+        this.place('crack0', px, py, { high: 21 * k, mid: true });
       });
     },
 
@@ -754,13 +703,18 @@
 
     // The button to press, over whatever a spark would work on.
     drawPrompt(s) {
-      if (!s.near || s.dead || this.hidePrompt) return;
+      if (!s.near || s.dead || this.hidePrompt || this.trip) return;
       const g = this.g;
       const k = Math.sqrt(this.small);
       const what = String.fromCharCode(s.near);
-      const lift = { l: 58, N: 65, R: 64, Q: 66, V: 58, C: 70, A: 34, g: 66, '%': 58, W: 66 }[what] || 50;
+      // What floats about is there to be pushed. The card at the door says that it can be carried, too.
+      if (what === 'O') return;
+      // Not over the words of somebody who is talking already.
+      const who = { K: 'stoker', W: 'warden', T: 'tuuli', U: 'tuuli', L: 'courier' }[what];
+      if (who && this.fx.bubbles.some((b) => b.who === who)) return;
+      const lift = { l: 58, N: 65, R: 64, Q: 66, V: 58, C: 70, A: 34, g: 66, '%': 58, W: 66, K: 60, e: 46, T: 44, U: 50, L: 50, O: 24, P: 46 }[what] || 50;
       const bed = what === 'g' ? this.engine.beds.findIndex((m) => near(m.col * 16 + 8, s.nearX, 9)) : -1;
-      const x = what === 'N' ? s.nearX + KIOSK.aside : bed >= 0 ? bedX(this.engine.beds[bed], bed) : s.nearX;
+      const x = what === 'N' ? s.nearX + KIOSK.aside : what === 'P' ? s.nearX - 38 : bed >= 0 ? bedX(this.engine.beds[bed], bed) : s.nearX;
       const y = s.nearY + 8 - lift + Math.sin(this.time * 0.1) * 1.2;
       const size = 10 * k;
       const taught = this.lesson?.id === 'spark' || this.lesson?.id === 'run';
@@ -768,7 +722,9 @@
       const wide = Math.max(size * 1.5, g.measureText(this.keyName('spark')).width + size);
       const cost = s.abilities & 128 ? 2 : 3;
       const able = what !== 'l' || s.charge >= cost;
-      if (what === 'W' && !s.done) this.text('Deliver the letter', x, y - size * 1.7, size * 1.1);
+      const does = K.DOES[what];
+      const says = what === 'W' && !s.done ? 'Deliver the letter' : typeof does === 'function' ? does(s) : does;
+      if (says) this.text(says, x, y - size * 1.7, size * 1.05);
       g.strokeStyle = K.INK;
       if (!taught) {
         g.beginPath();

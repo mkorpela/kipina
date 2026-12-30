@@ -6,7 +6,7 @@ import { open } from './browser.mjs';
 
 const [file = 'out/run.json', out = 'out/replay', gap = '10'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const { seed, save, run, stage } = JSON.parse(readFileSync(file, 'utf8'));
+const { seed, save, run, stage, buys = [] } = JSON.parse(readFileSync(file, 'utf8'));
 const { page, problems, close } = await open();
 const shot = (name) => page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 80 });
 await page.click('#new');
@@ -52,7 +52,7 @@ for (;;) {
   } else if (r.screen === 'shop') {
     await page.waitForTimeout(400);
     await shot('shop');
-    for (let i = 0; i < 4; i++) await page.locator('#shelf .item').nth(i).click();
+    for (const [at, i] of buys) if (Math.abs(at - r.i) < 40) await page.locator('#shelf .item').nth(i).click();
     await shot('shop-after');
     await page.click('#shop-leave');
   } else if (r.screen === 'map') {
@@ -60,6 +60,10 @@ for (;;) {
     await page.waitForTimeout(300);
     await shot('map');
     await page.keyboard.press('Escape');
+  } else if (r.screen === 'card') {
+    await page.waitForTimeout(200);
+    await shot(`card-${String(r.i).padStart(6, '0')}`);
+    await page.click('#card-ok');
   } else if (r.screen === 'boss') { await page.waitForTimeout(700); await shot('boss'); await page.click('#boss'); } else if (r.screen === 'end') { await page.waitForTimeout(200); await shot('end'); break; } else if (r.screen) { problems.push(`unexpected screen ${r.screen}`); break; } else if (r.i >= r.all) { await page.evaluate(() => { K.app.input.bits = () => 0; for (let k = 0; k < 400 && !K.app.screen; k++) K.app.step(); }); if (!await page.evaluate(() => K.app.screen)) { if (stage === 'ending') problems.push('the run ended without an ending'); break; } }
   await page.evaluate(() => { if (!K.app.screen) K.app.playing = false; });
 }

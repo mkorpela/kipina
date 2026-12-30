@@ -85,7 +85,7 @@ pub fn Search.advance(mut s: Search, w: World, abilities: u32, goals: [bool], mo
         let start = s.queue[at]
         s.head += 1
         left -= 1
-        let afloat = floating(start.x, start.y + BODY_H * 0.5)
+        let afloat = floating(start.x, start.y + BODY_H * 0.5) || w.wet(start.x + BODY_W * 0.5, start.y + BODY_H * 0.5)
         for steer in 0..3u32 {
             for action in 0..5u32 {
                 let input = steer | match action { 0 => 0, 1 => JUMP, 2 => DASH, 3 => if afloat { DOWN } else { DOWN | JUMP }, _ => UP }

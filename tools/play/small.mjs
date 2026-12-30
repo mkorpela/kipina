@@ -84,19 +84,21 @@ async function size(phone, [width, height, sides = 0, bottom = 0]) {
   // Every panel of the story, with the longest words each can have.
   const panels = await page.evaluate(async () => {
     const gift = (g) => ({ ...g, head: g.name, boom: g.sound, gift: true });
-    window.panels = [...K.INTRO.map((p, i) => [`intro${i + 1}`, p]), ...Object.entries(K.GIFTS).filter(([, g]) => g.art).map(([k, g]) => [`gift-${k}`, gift(g)]), ...K.PAGES.map((p, i) => [`page${i + 1}`, { ...p, page: `Page ${i + 1} of 8` }]),
-      ...K.ENDING.map((p, i) => [`end${i + 1}`, p]), ['foxes', K.ENDING_17], ['secret', { ...K.SECRET, text: K.SECRET_17.replace('We are keeping', `${K.SECRET_UNTO}We are keeping`) }], ['letter', { letter: true }]];
+    window.panels = [...K.INTRO.map((p, i) => [`intro${i + 1}`, p]), ...Object.entries(K.GIFTS).filter(([, g]) => g.art).map(([k, g]) => [`gift-${k}`, gift(g)]), ...Object.entries(K.GAVE).filter(([, g]) => g.art).map(([k, g]) => [`gave-${k}`, gift(g)]), ...K.PAGES.map((p, i) => [`page${i + 1}`, { ...p, page: `Page ${i + 1} of 8` }]),
+      ...K.ENDING.map((p, i) => [`end${i + 1}`, p]), ['foxes', K.ENDING_17], ['foxes-awake', K.ENDING_17_AWAKE], ['end-tuuli', { ...K.ENDING.at(-1), text: K.ENDING_TUULI }], ['secret', { ...K.SECRET, text: K.SECRET_17.replace('We are keeping', `${K.SECRET_UNTO}We are keeping`) }], ['letter', { letter: true }]];
     await Promise.all(window.panels.map(([, p]) => p.art && K.app.art.get(p.art)));
     return window.panels.map(([n]) => n);
   });
   for (const [i, n] of panels.entries()) {
-    await page.evaluate(async (i) => { const p = window.panels[i][1]; K.app.tell([p, p], () => {}, i < 6); await new Promise((ok) => setTimeout(ok, 30)); const a = $('panel-art'); if (p.art && !a.complete) await new Promise((ok) => { a.onload = ok; }); }, i);
+    await page.evaluate(async (i) => { const p = window.panels[i][1]; K.app.tell([p, p], () => {}, i < K.INTRO.length); await new Promise((ok) => setTimeout(ok, 30)); const a = $('panel-art'); if (p.art && !a.complete) await new Promise((ok) => { a.onload = ok; }); }, i);
     await check(n, out ? 520 : 60);
   }
   // A game in the middle, and its screens.
   await page.evaluate(() => { K.app.story = null; K.app.goOn([2, 7, 0xffff, 2, 0xffff, 90000, 3, 0, 0, 57, 0x3ffff, 2, 0, 0, 0x3f]); K.app.tipUntil = 0; });
   for (const [n, run] of [['pause', () => K.app.open('pause')], ['options', () => K.app.settings()], ['how', () => K.app.controls()], ['map', () => K.app.map()], ['log', () => K.app.log()],
-    ['shop', () => K.app.shop()], ['ease', () => K.app.open('ease')], ['made', () => K.app.made()], ['end', () => K.app.theEnd(K.app.now, 5)]]) {
+    ['shop', () => K.app.shop()], ['ease', () => K.app.open('ease')], ['made', () => K.app.made()], ['end', () => K.app.theEnd(K.app.now, 5)],
+    ['book', () => { K.app.seen = new Set(K.BOOK.map((b) => b.id)); K.app.book(); }],
+    ...['12', '13', '17', '18', '19', 'tube'].map((id) => [`card-${id}`, `(() => { const a = K.app; a.close(); a.cards = new Set(); a.now = { ...a.now, room: ${+id || 2} }; a.playing = true; a.card(${id === 'tube' ? "'tube'" : id}, 0); for (const l of a.later) l.run(); a.later = []; })()`])]) {
     await page.evaluate(run);
     await check(n, 450);
   }

@@ -1,14 +1,20 @@
 // What there is to earn, against what the post office asks. Every source of nuts on one side, every
-// price on the other, and how long each thing takes to earn.   node tools/play/purse.mjs
+// price on the other, and how long each thing takes to earn. Checked against the first person who
+// played the game to the end.   node tools/play/purse.mjs
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { fileURLToPath } from 'node:url';
 import { engine } from './pilot.mjs';
 const { K, e } = await engine();
+
+// Each set of moves is a search of its own, so they go side by side.
+if (!isMainThread) { parentPort.postMessage([...reach(...workerData)]); process.exit(0); }
 e.game = e.e.kip_new(0, 7);
 for (let i = 0; i < 60; i++) e.tick(0);
 const s = e.read();
 
 // What machines leave, by kind, as nuts_in says, and two more from the night shift. A carrier has its
 // mites in it. The great stamp cannot be broken.
-const LEAVES = { 0: 3, 1: 2, 2: 4, 5: 5, 7: 5, 9: 7 };
+const LEAVES = { 0: 3, 1: 2, 2: 4, 5: 5, 7: 5, 9: 7, 11: 1 };
 const [STACK, GUARDIAN, FIRST_TREE] = [25, 30, 40];
 // A round in the hall: one nut a machine, for the machines of its three waves.
 const round = (n) => [1, 2, 3].reduce((sum, wave) => sum + 1 + wave + Math.floor(Math.min(n, 4) / 2), 0);
@@ -16,10 +22,11 @@ const inRoom = (m, r) => m.x >= r.x && m.x < r.x + r.w && m.y >= r.y && m.y < r.
 
 // The rooms that each move opens, in the order of the story.
 const STAGES = [['no moves', 0, 0], ['claws', 1, 0], ['dash', 3, 0], ['double jump', 7, 1]];
+const places = await Promise.all(STAGES.map(([, ...how]) => new Promise((ok, no) => { const w = new Worker(fileURLToPath(import.meta.url), { workerData: how }); w.on('message', (l) => ok(new Set(l))); w.on('error', no); })));
 const seen = new Set();
 const rows = [];
-for (const [name, moves, warm] of STAGES) {
-  const been = await reach(moves, warm);
+for (const [i, [name]] of STAGES.entries()) {
+  const been = places[i];
   const near = (x, y, d = 3) => { const [c, r] = [Math.floor(x / 16), Math.floor(y / 16)]; for (let a = -d; a <= d; a++) for (let b = -d; b <= d; b++) if (been.has((r + a) * K.MAP_W + c + b)) return true; return false; };
   const machines = s.foes.filter((f) => LEAVES[f.kind] && near(f.x, f.y));
   const stacks = e.finds.filter((m, i) => m.what === 'n' && near(m.col * 16 + 8, m.row * 16 + 8, 1) && !seen.has(i) && seen.add(i));
@@ -47,13 +54,31 @@ const hall = [0, 1, 2, 3, 4, 5].reduce((n, i) => n + round(i), 0);
 const shelf = K.SHELF.map((it, i) => [it.name, e.price(i)]);
 const cost = shelf.reduce((n, [, p]) => n + p, 0);
 
-// Two ways to play, up to the last guardian. The shares are guesses about people, not measurements.
-const story = Math.round(STACK + GUARDIAN + 0.75 * all);
-const curious = Math.round(stacks + GUARDIAN + FIRST_TREE + 1.7 * all + hall);
+// The first person to finish the game had seen 61 % of the ship, bought only the map, for 40 nuts, and
+// had 300 left. A guess at how people fight, with every other machine beaten once, was far too low.
+const PERSON = { seen: 0.61, earned: 340, minutes: 16.2 };
+// What lies about once, and the machines, seen as often as it takes to get from that to the 340.
+const once = PERSON.seen * stacks + 2 * GUARDIAN;
+const sweeps = (PERSON.earned - once) / (PERSON.seen * all);
+const story = Math.round(PERSON.earned);
+const curious = Math.round(stacks + 2 * GUARDIAN + FIRST_TREE + sweeps * all + hall);
 console.log(`\nSix rounds in the hall: ${hall}. Both guardians: ${2 * GUARDIAN}. First harvest of the nut tree: ${FIRST_TREE}.`);
-console.log(`Straight through the story, beating every other machine: about ${story}. Looking everywhere: about ${curious}, and ${GUARDIAN} more at the end.`);
+console.log(`Somebody who finishes the story after seeing ${PERSON.seen * 100} % of the ship: ${story}, measured. So every machine is beaten ${sweeps.toFixed(2)} times on average, and looking everywhere brings about ${curious}.`);
 
-// The coded player earned 24 to 36 nuts a minute from the ship's machines, fighting with a person's reactions.
-const RATE = 28;
-console.log(`\nOn the shelf                price   minutes of nothing but fighting   share of a curious player's nuts`);
-for (const [name, p] of [...shelf, ['Everything', cost]]) console.log(`  ${name.padEnd(26)}${String(p).padStart(5)}${(p / RATE).toFixed(1).padStart(20)}${`${Math.round((p / curious) * 100)}%`.padStart(28)}`);
+const RATE = PERSON.earned / PERSON.minutes;
+console.log(`\nOn the shelf                price   minutes of play   share of all there is to earn`);
+for (const [name, p] of [...shelf, ['Everything', cost]]) console.log(`  ${name.padEnd(26)}${String(p).padStart(5)}${(p / RATE).toFixed(1).padStart(18)}${`${Math.round((p / curious) * 100)}%`.padStart(32)}`);
+
+// What the shelf should do: the story buys two or three things and leaves nothing much over, the first
+// purchase is never the last, and nobody has to fight for hours to own it all.
+const prices = shelf.map(([, p]) => p).sort((a, b) => a - b);
+const wrong = [];
+const judge = (ok, words) => { if (!ok) wrong.push(words); };
+let [n, sum] = [0, 0];
+for (const p of prices) if (sum + p <= story) { sum += p; n++; }
+judge(n >= 2 && n <= 4, `the story buys ${n} of the cheapest things, not 2 to 4`);
+judge(cost > story * 1.8, 'half of the shelf is paid for by the story alone');
+judge(cost > curious * 0.85 && cost < curious * 1.3, `everything costs ${Math.round((cost / curious) * 100)} % of what there is to earn, not 85 to 130`);
+judge(shelf[0][1] > story * 0.3 && shelf[0][1] < story * 0.55, `the map takes ${Math.round((shelf[0][1] / story) * 100)} % of the story's nuts, not 30 to 55`);
+console.log(wrong.length ? `\nWRONG: ${wrong.join('; ')}` : '\nThe prices do what they should.');
+process.exitCode = wrong.length ? 1 : 0;

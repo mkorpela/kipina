@@ -10,9 +10,10 @@ A comic-book metroidvania for the browser. Kipinä, a courier the size of a fox,
 starship Revontuli with a letter that is far too late. The lights are out, nine thousand people are
 asleep, and somebody on board is still awake.
 
-Twenty rooms, two guardians, puzzle rooms, a bilge that floods while you work in it, a night shift that
-comes in faster and faster, a hall without gravity whose air is running out, a post office, a garden, a hall
-that is never the same twice, and a story told in panels and letters. The rules of the game are written in
+Twenty-one rooms, two guardians, puzzle rooms, a flooded bilge to swim in and to empty, a night shift that comes in
+faster and faster, a hall without gravity whose air is running out, a corridor where everybody has to be asleep,
+a post office, a garden, a hall that is never the same twice, moths as big as boats and one that can be ridden,
+somebody small in the ice, a book of all the creatures, and a story told in panels and letters. The rules of the game are written in
 [Blood](https://github.com/anomalyco/blood), a new programming language, and compiled to WebAssembly;
 the page around them is plain JavaScript with no libraries.
 
@@ -30,13 +31,16 @@ other sites read when somebody shares the link.
 | Walk | Arrows or A and D | Stick or D-pad | Stick or D-pad | Stick or D-pad | Left pad |
 | Jump (hold for higher) | Space or Z | A | ✕ | B | Jump |
 | Swipe (aim with up and down) | X or J | X | □ | Y | Swipe |
+| Swim and float | All four directions, jump for a stroke | Stick, A | Stick, ✕ | Stick, B | Left pad, Jump |
 | Dash, once found | C or Shift | B or RT | ○ or R2 | A or ZR | Dash |
 | Spark: light, start, water, talk, choose | E or F | Y or LT | △ or L2 | X or ZL | Spark |
 | Map | M | View | Create | Minus | Map |
 | Pause | Esc | Menu | Options | Plus | Pause |
 
 Every key can be changed under Controls. The first room teaches the basics by having you do them.
-Running charges the fox's tail with static, and a spark from it lights lamps. Lit lamps mend you.
+Running charges the fox's tail with static, and a spark from it lights lamps. Lit lamps mend you, but not
+without end, and each sends a little current back to the ship: nine of them set the old tube post going. The machines have orders to put out every light, and yours is the only one that walks. A moth can cover
+it, but only while you stand still.
 Charging stations save the game. **Brave** is the intended difficulty; **Gentle** gives more health and
 slower dangers, and is a good start on a touch screen. You can switch between them in the middle of a
 game under Options, which also has music, effects, screen shake, vibration and a clock for the hurried.
@@ -45,7 +49,8 @@ On a **Steam Deck**, Steam shows the browser a keyboard and a mouse unless told 
 played that way, and names the right buttons (R2 swipes, L2 sparks, L1 dashes). To get the gamepad itself,
 hold the Menu button (three lines) for a moment on the desktop, or choose a gamepad layout in the controller
 settings in gaming mode. If the browser still sees no gamepad, it may lack the permission. For Chrome from
-Flathub: `flatpak override --user --filesystem=/run/udev:ro com.google.Chrome`, then start it again.
+Flathub: `flatpak override --user --filesystem=/run/udev:ro com.google.Chrome`, then start it again. For
+Chromium the last word is `org.chromium.Chromium`.
 
 On a phone the game is best held sideways. **Full screen** on the title screen hides the browser's bars.
 iPhones do not allow that, so there the button tells how to put the game on the home screen instead.
@@ -84,10 +89,15 @@ often a guardian or a room against the clock is beaten on the first try. [CMA-ES
 can only be tried out, then moves the numbers towards that table. New numbers are kept only if they do clearly
 better in fights the search never used. This happens while the game is built, so it does not change as you play.
 
+One more of them asks whether the right things are hard: it only hammers the attack button, and must not get far.
+Another check fights the guardians with and without the best stickers. That is `tune.mjs sense`.
+
 `tools/play/purse.mjs` does the same sort of sum for the shop: what there is to earn, and how long each price takes.
 
 The made-up people know the rules by heart and only stand in for real ones. They show that one machine is harder
-than another, not that a fight is fun.
+than another, not that a fight is fun. The first person to finish the game showed how far off they can be: the
+numbers said "about right", the person said "too easy", and had three hundred nuts left with nothing to buy. The
+table and the prices are now set by that game.
 
 ### What was checked, and what was not
 
@@ -95,8 +105,9 @@ than another, not that a fight is fun.
   everything, lights every lamp, solves the puzzles, shops, gardens and beats both guardians. It knows
   where things are and may think between steps. In the two big fights it reacts slowly, like a person,
   and does not know what the guardian will do next.
-- Phones, a tablet and three kinds of controller are simulated in a browser. No real ones were used.
-- No person has played this version from start to end yet.
+- One person has played an earlier version to its end, in 16 minutes on a real Steam Deck. Most of what is new
+  since then comes from that game. Nobody has played this version from start to end yet.
+- Phones, a tablet and the other controllers are simulated in a browser. No real ones were used.
 
 ### Build and test
 
@@ -119,6 +130,7 @@ node tools/play/opening.mjs                       # pictures of each lesson in t
 node tools/play/tour.mjs                          # pictures of every room and screen
 node tools/play/hunt.mjs                          # how fast the search is
 node tools/play/tune.mjs check                    # is every machine about as hard as it should be?
+node tools/play/tune.mjs sense                    # are hammering and stickers worth what they should be?
 node tools/play/tune.mjs all write                # look for new numbers, about half an hour on 28 cores
 node tools/play/purse.mjs                         # what there is to earn, against the prices in the shop
 node tools/play/trailer.mjs                       # a trailer from recorded runs, needs ffmpeg
@@ -128,6 +140,8 @@ node tools/play/small.mjs                         # every screen on small phones
 node tools/play/music.mjs                         # which track plays where, looping, the first touch
 node tools/play/corners.mjs                       # endings seen twice, lost pictures and other corners
 node tools/play/props.mjs                         # everything that stands in the ship stands on floor
+node tools/play/words.mjs                         # everybody the story names can be met, every picture exists
+node tools/play/chatter.mjs                       # Tuuli has enough to say, and does not repeat herself
 node tools/play/slow.mjs                          # late pictures must not move or stretch any button
 node tools/play/monkey.mjs                        # random buttons from many saves
 node tools/play/site.mjs https://pabot.org/kipina/ # the public page has every file and starts

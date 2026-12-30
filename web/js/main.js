@@ -19,6 +19,7 @@ K.App = class {
     this.input = new K.Input();
     this.sound = new K.Sound();
     this.painter = new K.Painter($('view'), engine, art);
+    this.painter.onClonk = (sunk) => this.sound.fxPlay(sunk ? 'clang' : 'bong');
     this.pad = new K.TouchPad($('pad'), this.input);
     this.screen = null;      // the open screen, or null while playing
     this.playing = false;
@@ -35,6 +36,9 @@ K.App = class {
     this.told = K.memory.get('told');            // how many log pages the last ending had, or null
     Object.assign(K.options, K.memory.get('options') || {});
     K.setKeys();
+    this.remember();
+    this.painter.onStop = (name) => this.sound.fxPlay(name);
+    this.painter.onCalm = () => this.sound.fxPlay('calm');
     this.input.menuMode = () => !!this.screen;
     this.input.onMenu = (word) => this.menu(word);
     this.input.onDevice = () => this.device();
@@ -71,7 +75,8 @@ K.App = class {
   }
 
   step() {
-    const bits = this.input.bits();
+    // Nobody steers inside a pipe.
+    const bits = this.painter.trip ? 0 : this.input.bits();
     try { this.engine.tick(bits); } catch (e) { this.slipped(e); return; }
     this.was = this.now;
     this.now = this.engine.read();
@@ -90,7 +95,8 @@ K.App = class {
     const due = this.later.filter((l) => l.wait <= 0);
     this.later = this.later.filter((l) => l.wait > 0);
     for (const l of due) l.run();
-    if (s.frames % 15 === 0) this.tipsNow(s);
+    if (s.frames % 15 === 0) { this.tipsNow(s); this.lookAround(s); }
+    this.sound.under(s.wet);
     if (s.frames % 6 === 0) {
       $('b-dash').hidden = !(s.abilities & 2);
       $('b-spark').classList.toggle('ready', !!s.near && (s.near !== 108 || s.charge >= (s.abilities & 128 ? 2 : 3)));
@@ -116,6 +122,7 @@ K.App = class {
   // ── What each event looks and sounds like ────────────────────────────────
 
   react(e, s) {
+    if (this.meets(e, s)) return;
     const E = K.EV;
     const fx = this.painter.fx;
     const p = this.painter;
@@ -157,7 +164,7 @@ K.App = class {
           break;
         }
         play('beat');
-        fx.shards(e.x, e.y, 14, [['#5f9a97', '#c4683a', '#d9d2c4'], ['#8af0ff', '#54606b', '#ffffff'], ['#c08a35', '#4c6470', '#e9c46a'], null, null, ['#6a5a58', '#c4683a', '#8f98a3'], null, ['#c9a24c', '#2f6f6c', '#8f98a3'], null, ['#b5653a', '#4f8d93', '#e0a06a']][e.value] || ['#fff'], 3.2);
+        fx.shards(e.x, e.y, 14, [['#5f9a97', '#c4683a', '#d9d2c4'], ['#8af0ff', '#54606b', '#ffffff'], ['#c08a35', '#4c6470', '#e9c46a'], null, null, ['#6a5a58', '#c4683a', '#8f98a3'], null, ['#c9a24c', '#2f6f6c', '#8f98a3'], null, ['#b5653a', '#4f8d93', '#e0a06a'], null, ['#4c6470', '#c4683a', '#8ad4ff']][e.value] || ['#fff'], 3.2);
         fx.burst(e.x, e.y, 12, 2.6, ['#ffd257', '#ff8a3a', '#fff3c4'], 2.6);
         fx.ring(e.x, e.y, 34, '#fff3c4');
         fx.word(pick(['KA-BLAM!', 'KRUNCH!', 'POOF!', 'KA-CHUNK!', 'SPROING!']), e.x, e.y - 22, 18, '#fdfaf0', '#ff6a35');
@@ -208,6 +215,7 @@ K.App = class {
         this.toast('Rested and saved');
         fx.puff(mid - 10, s.y - 14, 5, 16, '#f1ece0');
         this.tip('station', K.TIPS.find((t) => t.id === 'station').text);
+        if (s.bright) this.card('tube', 50);
         break;
       case E.MENDED:
         play('mend');
@@ -281,7 +289,7 @@ K.App = class {
         } else this.soon(70, () => fx.say(K.WARDEN.freed, 'warden', 260));
         this.keep();
         break;
-      case E.ENTERED: this.arrive(e.value, s); this.music(s); this.keep(); this.overheard(e.value, s); break;
+      case E.ENTERED: this.arrive(e.value, s); this.music(s); this.keep(); this.overheard(e.value, s); this.card(e.value); break;
       case E.BOUNCED: play('bounce'); p.squash = -0.24; fx.ring(mid, feet + 6, 16, '#ffffff', 10); break;
       case E.WARNED:
         play('warn');
@@ -289,8 +297,9 @@ K.App = class {
         break;
       case E.FLUFFED:
         play('fluff');
-        fx.word(pick(['PFFT', 'FLUMP', 'FLOOF']), e.x, e.y - 14, 12, '#d9c2ff');
-        fx.burst(e.x, e.y, 10, 1.2, ['#b69cff', '#e7dcff', '#8a74c4'], 1.6, 0.01, 50);
+        fx.burst(e.x, e.y, e.value ? 34 : 10, e.value ? 1.7 : 1.2, ['#b69cff', '#e7dcff', '#8a74c4'], 1.6, 0.01, e.value ? 110 : 50);
+        // A moth comes apart into dust, and that makes hardly any sound.
+        if (e.value) fx.puff(e.x, e.y, 8, 12, '#8a74c4'); else fx.word(pick(['PFFT', 'FLUMP', 'FLOOF']), e.x, e.y - 14, 12, '#d9c2ff');
         break;
       case E.BATTED:
         play('bat');
@@ -384,25 +393,20 @@ K.App = class {
       case E.DROPPED_IN: play('drop'); fx.puff(e.x, e.y, 7, 14, '#cbb9a0'); fx.ring(e.x, e.y, 22, '#ffb0d0'); break;
       case E.OFFERED: play('offer'); this.music(s); break;
       case E.CHOSE: this.chose(e.value, s); break;
-      case E.TURNED:
+      case E.TURNED: {
         play('creak');
-        play(e.value === 3 ? 'slam' : 'click');
+        play('water');
         p.tending = 18;
         p.turned = { nth: e.value, at: p.time };
-        fx.ring(e.x, e.y - 14, 30, e.value === 3 ? '#ff6a55' : '#8af0c4');
-        if (e.value === 3) {
-          fx.word('SPLOOSH!', e.x, e.y - 60, 26, '#fdfaf0', '#1f8a86');
-          fx.bump(7);
-          this.input.rumble(0.8, 0.3, 500);
-          this.note('The pipe has burst! Turn the other three valves before the water gets you.', 360);
-        } else if (s.flood) {
-          let left = 0;
-          for (let i = 0; i < 3; i++) if (!(s.valves & (1 << i))) left++;
-          fx.word(left === 1 ? 'ONE LEFT!' : 'TWO LEFT!', e.x, e.y - 50, 20, '#fdfaf0', '#1f8a86');
-          fx.bump(3);
-        }
-        this.music(s);
+        fx.ring(e.x, e.y - 14, 30, '#8af0c4');
+        fx.bump(3);
+        this.input.rumble(0.4, 0.2, 260);
+        const left = 4 - K.count(s.valves);
+        if (left) fx.word(['', 'ONE LEFT!', 'TWO LEFT!', 'THREE LEFT!'][left], e.x, e.y - 50, 20, '#fdfaf0', '#1f8a86');
+        if (left === 3) this.note(K.VALVED, 300);
+        this.keep();
         break;
+      }
       case E.DRENCHED:
         play('hurt');
         play('sizzle');
@@ -413,7 +417,7 @@ K.App = class {
         this.input.rumble(1, 1, 320);
         this.music(s);
         break;
-      case E.DRAINED: play('escape'); play('water'); this.music(s); this.keep(); this.prize('diver'); break;
+      case E.DRAINED: play('escape'); fx.word('GLUG GLUG!', e.x, e.y - 56, 24, '#fdfaf0', '#1f8a86'); this.music(s); this.keep(); this.note(K.DRAINED, 420); break;
       case E.CLOCKED_IN:
         play('stamp');
         play('horn');
@@ -448,7 +452,6 @@ K.App = class {
         for (let i = 0; i < 3; i++) if (!(s.sealed & (1 << i))) left++;
         play('sizzle');
         play('stamp');
-        p.welded = { nth: e.value, at: p.time };
         fx.ring(e.x, e.y, 34, '#ffb36b');
         fx.burst(e.x, e.y, 18, 2.4, ['#ffd257', '#ff9b3a', '#ffffff'], 2, 0, 34);
         fx.bump(4);
@@ -463,6 +466,7 @@ K.App = class {
         fx.flash = 0.6;
         fx.bump(9);
         fx.word('WHOOOSH!', e.x, e.y - 22, 28, '#e6f4ff', '#3a3f86');
+        this.note(K.BLOWN, 380);
         fx.lines(e.x, e.y, 18, ['#dff3ff', '#ffffff'], 7);
         this.input.rumble(1, 1, 360);
         this.music(s);
@@ -498,7 +502,7 @@ K.App = class {
         fx.ring(mid, s.y + 6, 90, '#ffe08a', 44);
         fx.burst(mid, s.y, 30, 3, ['#ffe08a', '#8af0c4', '#ff9be0'], 2.4, -0.02, 70);
         this.tipUntil = 0;
-        this.note(K.BRIGHTER[e.value], 520);
+        if (e.value === 1) this.card('tube', 110); else this.note(K.BRIGHTER[e.value], 520);
         this.keep();
         break;
       case E.DAWN:
@@ -514,11 +518,11 @@ K.App = class {
     const say = (id) => this.speaker.say(id);
     if (s.done) { say('morning'); if (room === 3) say('water'); return; }
     if (room === 13 && s.abilities & 4 && !s.freed && !this.hatchTold) { this.hatchTold = true; this.soon(40, () => this.note(this.goal(this.now), 480)); }
-    if (room === 13) this.soon(150, () => say('knock'));
+    if (room === 13) { this.soon(150, () => say('knock')); if (s.moths && !(s.abilities & K.GOT.FRIENDS)) this.soon(400, () => say('bigmoth')); }
     if (room === 2 && s.abilities & 4) say('dent');
     if (!s.sturdy && [6, 8, 10].includes(room)) say('night');
     if (room === 10 && s.warm) return;
-    if (room === 17 && !(s.abilities & 262144)) say('bilge');
+    if (room === 17 && !s.drained) say('bilge');
     if (room === 18 && !(s.abilities & 524288)) say('clocking');
     if (room === 19 && !(s.abilities & 1048576)) say('window');
     if (room === 4) say('bus');
@@ -609,7 +613,7 @@ K.App = class {
 
   music(s) {
     const t = s.fighting ? (s.fighting === 2 ? 'stoker' : 'warden')
-      : s.heat || s.flood || s.air ? 'chimney'
+      : s.heat || s.air ? 'chimney'
         : s.shift ? 'parcels'
         : s.freed && s.room === 9 ? null : K.ROOMS[s.room].music;
     this.sound.play(t);
@@ -638,7 +642,7 @@ K.App = class {
         clearTimeout(this.bossTimer);
         if (this.screen !== 'boss') return;
         this.close();
-        if (document.hidden) { this.open('pause'); return; }
+        if (document.hidden) { this.pause(); return; }
         this.painter.fx.say(words, who, 90);
       };
       this.bossTimer = setTimeout(done, 2100);
@@ -723,6 +727,7 @@ K.App = class {
     K.memory.set('met', 0);
     this.lessons.reset();
     this.speaker.reset();
+    this.forget();
     this.hatchTold = false;
     this.bosses = 0;
     K.memory.set('bosses', 0);
@@ -767,6 +772,7 @@ K.App = class {
     this.painter.fx.clear();
     this.painter.idle = 0;
     this.painter.ink = [];
+    Object.assign(this.painter, { pet: null, melted: this.now.thawed ? 1 : 0, tuuliAt: 'post', wokeUp: 0, stirred: null, floats: undefined, looseWas: null, stops: null, trip: null, eyes: null });
     this.painter.lights = [];
     this.painter.newHall();
     Object.assign(this.painter, { hadNuts: false, bulbs: undefined, wentOut: undefined, held: undefined });
@@ -781,7 +787,7 @@ K.App = class {
     this.music(this.now);
     if (K.STEAM[this.input.kind]) this.tip('steam', K.STEAM_TIP[this.input.kind === 'steamDesk' ? 0 : 1]);
     this.painter.frame(this.now, this.now, 1);
-    if (document.hidden) this.open('pause');
+    if (document.hidden) this.pause();
   }
 
   quit() {
@@ -804,7 +810,7 @@ K.App = class {
     this.screen = id;
     this.input.grab = null;
     this.pad.letGo();
-    this.sound.duck(this.playing && ['pause', 'map', 'log', 'how', 'options'].includes(id));
+    this.sound.duck(this.playing && ['pause', 'map', 'log', 'book', 'card', 'how', 'options'].includes(id));
     document.body.classList.toggle('open', true);
     const first = $(id).querySelector('.first:not([hidden])') || $(id).querySelector('button:not([hidden])');
     first?.focus({ preventScroll: true });
@@ -905,7 +911,8 @@ K.App = class {
     const pages = this.pages(s);
     const panels = [...K.ENDING];
     const foxes = this.has(s, 'L');
-    if (foxes) panels.splice(-1, 0, K.ENDING_17);
+    if (foxes) panels.splice(-1, 0, s.abilities & K.GOT.STREAK ? K.ENDING_17_AWAKE : K.ENDING_17);
+    if (s.abilities & K.GOT.NIGHT_LIGHT) panels.push({ ...panels.pop(), text: K.ENDING_TUULI });
     if (pages === 8) {
       const words = foxes ? K.SECRET_17 : K.SECRET.text;
       panels.push({ ...K.SECRET, text: this.has(s, 'M') ? words.replace('We are keeping', `${K.SECRET_UNTO}We are keeping`) : words });
@@ -934,19 +941,22 @@ K.App = class {
     this.open('end');
   }
 
-  // How much of the ship has been seen to, in percent: finds, machines freed, lamps, stickers, garden, shop.
+  // How much of the ship has been seen to, in percent: finds, machines freed, lamps, stickers, garden, shop,
+  // and everything that somebody gives.
   share(s) {
     const lit = (bits, n) => Array.from({ length: n }, (_, i) => (bits >> i) & 1).reduce((a, b) => a + b, 0);
     const finds = this.engine.finds.length;
     const lamps = this.engine.lamps.length;
-    const got = lit(s.taken, finds) + lit(s.lamps, lamps) + lit(s.abilities >> 10, 6) + lit(s.abilities >> 6, 4) + s.beds.filter((b) => b.picked).length + (s.warm ? 1 : 0) + (s.freed ? 1 : 0);
-    return Math.floor((got / (finds + lamps + 16)) * 100);
+    const got = lit(s.taken, finds) + lit(s.lamps, lamps) + lit(s.abilities >> 10, 6) + lit(s.abilities >> 6, 4) + lit(s.abilities >> 18, 7) + lit(s.abilities >> 27, 2) + (s.abilities >>> 31) + s.beds.filter((b) => b.picked).length + (s.warm ? 1 : 0) + (s.freed ? 1 : 0);
+    return Math.floor((got / (finds + lamps + 26)) * 100);
   }
+
+  // At a charging station the tube post goes to every other one that has been used.
+  posts(s) { return s.bright && s.resting && s.grounded && !s.fighting ? this.engine.stations.map((_, i) => i).filter((i) => s.stops & (1 << i) && i !== s.pod) : []; }
 
   map() {
     const s = this.now;
-    // At a charging station the tube post goes to every other one that has been used.
-    const posts = s.bright && s.resting && s.grounded && !s.fighting ? this.engine.stations.map((_, i) => i).filter((i) => s.stops & (1 << i) && i !== s.pod) : [];
+    const posts = this.posts(s);
     this.painter.mapPick = undefined;
     // Only the nose knows where. The words are for everybody.
     this.painter.mapGoal = !this.has(s, 'i') ? null : this.owed(s) ? [111, 14] : K.goalAt(s, this.engine);
@@ -987,22 +997,27 @@ K.App = class {
     return K.ROOMS[room(at)].name + which;
   }
 
-  // Off by tube post.
+  // Off by tube post: into the hatch, up the pipe, and out of the other one.
   send(i) {
-    if (!this.engine.send(i)) return;
-    this.sound.fxPlay('tube');
-    this.now = { ...this.engine.read(), lookUp: false };
-    this.was = this.now;
+    if (this.painter.trip || !this.posts(this.now).includes(i)) return;
+    const { stations } = this.engine;
     this.close();
-    const { fx } = this.painter;
-    fx.clear();
-    fx.flash = 1;
-    fx.word('FWOOMP!', this.now.x + 5, this.now.y - 26, 22);
-    fx.puff(this.now.x + 5, this.now.y + 12, 14, 30, '#f1ece0');
-    fx.ring(this.now.x + 5, this.now.y + 4, 46, '#ffe08a', 26);
-    this.caption(this.now.room);
-    this.music(this.now);
-    this.keep();
+    this.sound.fxPlay('tube');
+    this.painter.fx.word('FWOOMP!', this.now.x + 5, this.now.y - 40, 22);
+    this.soon(this.painter.travel(stations[this.now.pod], true), () => {
+      if (!this.engine.send(i)) return;
+      this.lessons.learn('tube');
+      this.now = { ...this.engine.read(), lookUp: false };
+      this.was = this.now;
+      this.painter.fx.clear();
+      this.painter.fx.flash = 0.6;
+      if (this.painter.stops) this.painter.stops[i] = 1;
+      this.painter.travel(stations[i], false);
+      this.sound.fxPlay('tube');
+      this.caption(this.now.room);
+      this.music(this.now);
+      this.keep();
+    });
   }
 
   // Lokero's shelf.
@@ -1010,9 +1025,10 @@ K.App = class {
     const s = this.now;
     if (!words) {
       // Sooner or later it mentions the nose, for as long as that lies about.
-      const { first, voice, nose, hello, after } = K.LOKERO;
+      const { first, voice, nose, hello, after, bell, tuuli } = K.LOKERO;
       const lost = !this.has(s, 'i');
-      words = s.done ? after : this.met === 0 ? first : this.met === 1 ? voice : lost && this.met === 2 ? nose : pick(lost ? [...hello, nose] : hello);
+      const more = [...hello, ...(lost ? [nose] : []), ...(s.abilities & K.GOT.BELL ? [] : [bell]), ...(s.abilities & K.GOT.NIGHT_LIGHT ? [tuuli] : [])];
+      words = s.done ? after : this.met === 0 ? first : this.met === 1 ? voice : lost && this.met === 2 ? nose : pick(more);
       K.memory.set('met', ++this.met);
       this.sound.fxPlay('hello');
     }
@@ -1024,14 +1040,14 @@ K.App = class {
       const own = s.abilities & it.bit;
       const price = this.engine.price(i);
       const b = document.createElement('button');
-      b.className = own ? 'item sold' : s.nuts < price ? 'item dear' : 'item';
+      b.className = own ? (it.bit === K.GOT.DYES ? 'item' : 'item sold') : s.nuts < price ? 'item dear' : 'item';
       b.append(this.icon(it.icon));
       const t = document.createElement('span');
       const n = document.createElement('b');
       n.textContent = it.name;
       t.append(n, it.text);
       const c = document.createElement('i');
-      c.textContent = own ? 'Yours' : price;
+      c.textContent = !own ? price : it.bit === K.GOT.DYES ? 'Change' : 'Yours';
       b.append(t, c);
       b.onclick = () => this.buy(i);
       list.append(b);
@@ -1042,8 +1058,17 @@ K.App = class {
 
   buy(i) {
     const it = K.SHELF[i];
-    if (this.now.abilities & it.bit) return;
+    const dye = it.bit === K.GOT.DYES;
+    if (this.now.abilities & it.bit) {
+      if (!dye) return;
+      this.dye((K.options.scarf || 0) + 1);
+      this.sound.fxPlay('sticker');
+      this.shop(K.LOKERO.dyed);
+      $('shelf').children[i].focus();
+      return;
+    }
     const ok = this.engine.buy(i);
+    if (ok && dye) this.dye(1);
     this.sound.fxPlay(ok ? 'sticker' : 'fizz');
     if (ok) {
       this.now = { ...this.engine.read(), lookUp: false };
@@ -1055,6 +1080,8 @@ K.App = class {
     this.shop(ok ? (all ? K.LOKERO.gone : pick(K.LOKERO.thanks)) : K.LOKERO.poor);
     $('shelf').children[i].focus();
   }
+
+  dye(n) { K.options.scarf = n % K.SCARVES.length; K.memory.set('options', K.options); }
 
   // One picture from the atlas, for use on a screen.
   icon(name) {
@@ -1103,6 +1130,7 @@ K.App = class {
     if (s.abilities & 262144) add('diver', K.PRIZES.diver.name, K.PRIZES.diver.text);
     if (s.abilities & 524288) add('card', K.PRIZES.card.name, K.PRIZES.card.text);
     if (s.abilities & 1048576) add('crack1', K.PRIZES.dust.name, K.PRIZES.dust.text);
+    for (const bit of [21, 22, 23, 25, 26, 30, 31]) if (s.abilities & (1 << bit) && !((bit === 25 || bit === 26) && s.abilities & K.GOT.STREAK)) { const it = K.GAVE[bit]; add({ 21: 'ember', 22: 'nightlight', 23: 'strip', 25: 'mainspring', 26: 'oilcan', 30: 'whistle', 31: 'lastbulb' }[bit], it.name || it.head, it.short || it.note); }
     if (this.has(s, 'i')) add('nose', K.GIFTS.i.name, K.GIFTS.i.text);
     for (const i of [4, 5, 6]) if (s.abilities & (1 << (i - 1))) add(`stamp${i}`, K.GIFTS[i].name, K.GIFTS[i].text);
     K.STICKERS.slice(0, 6).forEach((k, i) => { if (s.abilities & (1024 << i)) add(`sticker${i}`, k.name, k.text); });
@@ -1113,7 +1141,7 @@ K.App = class {
     const d = this.input.kind;
     const n = K.NAMES[d];
     $('how-head').textContent = { keys: 'Keyboard', touch: 'Touch', xbox: 'Controller', playstation: 'PlayStation controller', nintendo: 'Nintendo controller' }[d] || 'Steam Deck';
-    const rows = [['Walk', n.move], ['Jump', n.jump], ['Swipe', n.strike], ['Spark: light, start, water, talk', n.spark], ['Dash, once found', n.dash], ['Map', n.map], ['Pause', n.pause]];
+    const rows = [['Walk', n.move], ['Jump', n.jump], ['Swipe', n.strike], ['Spark: light, start, talk', n.spark], ['Dash, once found', n.dash], ['Map', n.map], ['Pause', n.pause]];
     $('how-list').innerHTML = '';
     for (const [what, key] of rows) {
       const dt = document.createElement('dt');
@@ -1198,25 +1226,32 @@ K.App = class {
 
   // Where Back leads from each screen.
   back() {
-    const home = () => (this.playing ? this.open('pause') : this.title());
+    const home = () => (this.playing ? this.pause() : this.title());
     switch (this.screen) {
       case 'title': return;
       case 'story': if (!$('skip').hidden) $('skip').click(); else this.nextPanel(); return;
       case 'boss': this.bossDone?.(); return;
       case 'end': return;
-      case 'pause': case 'shop': case 'ease': this.close(); break;
+      case 'pause': case 'shop': case 'ease': case 'card': this.close(); break;
       case 'how': if (this.changing) this.controls(); else home(); break;
-      case 'map': if (this.mapFrom === 'pause') this.open('pause'); else this.close(); break;
+      case 'map': if (this.mapFrom === 'pause') this.pause(); else this.close(); break;
       default: home();
     }
     this.sound.fxPlay('no');
+  }
+
+  pause() {
+    const whistle = this.now.abilities & K.GOT.WHISTLE;
+    $('blow').hidden = !whistle;
+    $('blow').textContent = this.now.longNight ? 'Send the night shift home' : "Blow the Warden's whistle";
+    this.open('pause');
   }
 
   menu(word) {
     this.sound.wake();
     if (!this.screen) {
       if (!this.playing || this.now.dead) return;
-      if (word === 'pause') { this.sound.fxPlay('yes'); this.open('pause'); }
+      if (word === 'pause') { this.sound.fxPlay('yes'); this.pause(); }
       if (word === 'map') { this.sound.fxPlay('page'); this.mapFrom = null; this.map(); }
       return;
     }
@@ -1272,6 +1307,9 @@ K.App = class {
     on('resume', yes(() => this.close()));
     on('to-map', yes(() => { this.mapFrom = 'pause'; this.map(); }));
     on('to-log', yes(() => this.log()));
+    on('to-book', yes(() => this.book()));
+    on('blow', () => this.blow());
+    on('card-ok', yes(() => this.close()));
     on('leave', yes(() => this.quit()));
     for (const id of ['to-options', 'title-options']) on(id, yes(() => this.settings()));
     for (const id of ['to-how', 'title-how']) on(id, yes(() => this.controls()));
@@ -1347,9 +1385,11 @@ K.App = class {
     this.sound.hold(hidden);
     if (!hidden) return;
     if (this.playing) this.keep();
-    if (this.playing && !this.screen && !this.now.dead) this.open('pause');
+    if (this.playing && !this.screen && !this.now.dead) this.pause();
   }
 };
+
+Object.assign(K.App.prototype, K.Meetings);
 
 // An iPhone's browser keeps its bars. Only a game on the home screen has the whole screen to itself.
 K.barred = () => /iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;

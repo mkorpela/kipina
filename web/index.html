@@ -127,6 +127,8 @@
       <button id="resume" class="big first">Keep going</button>
       <button id="to-map">Map</button>
       <button id="to-log">Log and stickers</button>
+      <button id="to-book">Creature book</button>
+      <button id="blow" hidden>Blow the Warden's whistle</button>
       <button id="to-how">Controls</button>
       <button id="to-options">Options</button>
       <button id="leave">Save and quit</button>
@@ -153,6 +155,23 @@
     <div id="log-list"></div>
     <div id="log-own"></div>
     <button class="back">Back</button>
+  </div>
+</section>
+
+<section class="screen paper" id="book" hidden>
+  <div class="sheet wide">
+    <h2>Creature book <span id="book-count"></span></h2>
+    <div id="book-list"></div>
+    <button class="back first">Back</button>
+  </div>
+</section>
+
+<section class="screen paper" id="card" hidden>
+  <div class="sheet card">
+    <h2 id="card-head"></h2>
+    <canvas id="card-art" width="1120" height="460" aria-hidden="true"></canvas>
+    <ul id="card-lines"></ul>
+    <button id="card-ok" class="first">Got it</button>
   </div>
 </section>
 
@@ -236,10 +255,14 @@
 <script src="js/effects.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/things.js"></script>
+<script src="js/forces.js"></script>
+<script src="js/friends.js"></script>
+<script src="js/machines.js"></script>
 <script src="js/input.js"></script>
 <script src="js/sound.js"></script>
 <script src="js/lessons.js"></script>
 <script src="js/backstage.js"></script>
+<script src="js/meet.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

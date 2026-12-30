@@ -117,21 +117,69 @@ K.Chain = class {
     return tip;
   };
 
-  K.drawScarf = (g, chain, x, y, blend) => {
+  K.drawScarf = (g, chain, x, y, blend, [color, shadow]) => {
     for (const [dy, widths] of [[0.5, [0.5, 0.7, 0.8, 0.8, 0.5]], [-0.1, [0.6, 0.8, 1, 1, 0.6]]]) {
       const path = around(chain.points(x, y + dy, blend), widths);
       g.strokeStyle = K.INK;
       g.lineWidth = 0.9;
       g.stroke(path);
-      g.fillStyle = dy > 0 ? '#a92f16' : '#e8571f';
+      g.fillStyle = dy > 0 ? shadow : color;
       g.fill(path);
     }
   };
 }
 
+// Kipinä whole, with tail and scarf, somewhere outside the game: on a card or a page.
+K.portrait = (g, images, name, x, y, scale, turn = 0) => {
+  const [, , w, h, ox, oy] = K.ATLAS[name];
+  const [, , nx, ny, tx, ty] = K.HERO[name];
+  const [mx, my] = [ox + w / 2, oy + h / 2];
+  const k = K.HERO_SCALE;
+  const [tail, scarf] = [K.newTail(), K.newScarf()];
+  for (let i = 0; i < 40; i++) { tail.step(0.6, 0, 1); scarf.step(0.6, 0, 1); }
+  g.save();
+  g.translate(x, y);
+  g.rotate(turn);
+  g.scale(scale / k, scale / k);
+  K.drawTail(g, images.tail, tail, (tx - mx) * k, (ty - my) * k, 1, 1, 1);
+  K.drawScarf(g, scarf, (nx - mx) * k - 1.6, (ny - my) * k + 0.3, 1, K.SCARVES[0]);
+  K.sprite(g, images.sprites, name, 0, 0, k, 1, mx, my);
+  g.beginPath();
+  g.ellipse((nx - mx) * k, (ny - my) * k, 2.6, 1.2, 0.12, 0, 7);
+  g.fillStyle = K.SCARVES[0][0];
+  g.fill();
+  g.restore();
+};
+
 // Draw one picture from the atlas with its point (ax, ay) at (x, y).
+// The pictures again in one plain colour, each cut out when it is first needed. One big sheet of them would
+// be easier, but some computers send a canvas of that size to the graphics chip anew for every single use.
+K.Tint = class {
+  constructor(sheet, color) { this.sheet = sheet; this.color = color; this.cuts = new Map(); }
+  cut(name) {
+    let c = this.cuts.get(name);
+    if (!c) {
+      const [x, y, w, h] = K.ATLAS[name];
+      c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const g = c.getContext('2d');
+      g.drawImage(this.sheet, x, y, w, h, 0, 0, w, h);
+      this.paint(g, w, h);
+      this.cuts.set(name, c);
+    }
+    return c;
+  }
+  paint(g, w, h) {
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = this.color;
+    g.fillRect(0, 0, w, h);
+  }
+};
+
 K.sprite = (g, image, name, x, y, scale, face, ax, ay, o = {}) => {
-  const [sx, sy, w, h, ox, oy] = K.ATLAS[name];
+  let [sx, sy, w, h, ox, oy] = K.ATLAS[name];
+  if (image instanceof K.Tint) { image = image.cut(name); sx = sy = 0; }
   g.save();
   g.translate(x, y);
   if (o.turn) g.rotate(o.turn * face);

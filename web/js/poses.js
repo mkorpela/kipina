@@ -12,8 +12,11 @@ K.HERO = {
   wind: [126, 239, 134, 136, 99, 174], swipe: [123, 239, 136, 134, 88, 173], follow: [115, 239, 128, 137, 81, 173],
   up: [133, 233, 139, 109, 109, 157], down: [118, 222, 116, 116, 77, 153], hurt: [123, 229, 115, 123, 108, 177],
   idle1: [157, 254, 159, 145, 135, 199], idle2: [126, 254, 127, 148, 102, 201], look: [100, 254, 105, 142, 76, 200],
+  swim1: [155, 172, 166, 152, 122, 184], swim2: [133, 172, 143, 152, 99, 184], tread: [100, 178, 113, 141, 82, 186],
+  tuck: [140, 232, 146, 165, 98, 196], push: [96, 230, 116, 131, 76, 172],
   mend: [152, 232, 150, 139, 120, 195], sit: [128, 235, 123, 152, 103, 211], off: [106, 235, 100, 180, 52, 178],
 };
+
 // One stride: reach, plant, pass, push. Both legs look alike, so two rounds read as left and right.
 K.RUN = ['run1', 'run2', 'run5', 'run6', 'run4', 'run2', 'run5', 'run3'];
 
@@ -31,6 +34,9 @@ K.FOES = [
   { w: 26, h: 14, scale: 0.122, at: { stamper: [162, 191], stamped: [145, 192] } },
   { w: 22, h: 20, scale: 0.142, names: ['carry1', 'carry2', 'carryWind', 'carryLeap', 'carryOpen'] },
   { w: 11, h: 8, scale: 0.125, names: ['mite1', 'mite2', 'miteHop'], round: ['miteTumble'] },
+  { w: 26, h: 11, scale: 0.215, mid: true, names: ['eel1', 'eel2', 'eel3', 'eelCoil', 'eelZap', 'eelLimp'] },
+  // It hangs from a rail, which is drawn a little aslant in the pictures.
+  { w: 24, h: 42, scale: 0.15, mid: true, at: { curfew: [205, 196], curfewSees: [200, 196], curfewRuns: [208, 190], curfewZzz: [204, 196] } },
 ];
 // The Warden's eye in each drawing, for the glow.
 K.EYES = { guard: [304, 126], crouch: [331, 208], midair: [293, 156], slam: [359, 181], rush: [381, 137], kneel: [331, 182] };
@@ -47,5 +53,17 @@ for (const f of K.FOES) {
 // The Stoker leans about, so these are set by eye.
 K.FOES[6].at.stokeWind[0] = 190;
 K.FOES[6].at.stokeOut[0] = 196;
+// Each picture of the moth has its body somewhere else. Pinned to the eye, and turned a little so that
+// the body points the same way, only the wings move: the place of the eye, and the turn.
+K.MOTH = { moth1: [222, 142, 0.08], moth2: [207, 132, 0], moth3: [218, 77, -0.08], mothOh: [217, 123, 0.14] };
+const pinned = (dx, dy) => Object.fromEntries(Object.entries(K.MOTH).map(([n, [x, y, turn]]) => {
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  return [n, [x - dx * c - dy * s, y - dy * c + dx * s]];
+}));
+K.FOES[4].at = pinned(51, 10);
+// On a tail its wings are down most of the time, and those are in the middle.
+K.MOTH_SITS = pinned(42, -40);
+// A moth as big as a rowing boat.
+K.BIG_MOTH = { ...K.FOES[4], w: 56, h: 34, scale: 0.36 };
 // The night shift stands just like its daytime self.
 for (const f of K.FOES) for (const n of Object.keys(f.at)) if (K.ATLAS[`${n}X`]) f.at[`${n}X`] = f.at[n];

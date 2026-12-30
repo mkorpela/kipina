@@ -1,0 +1,15 @@
+{
+ "style": "",
+ "jobs": [
+  {
+   "name": "props-18",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 3 separate drawings side by side in one row, one per cell of a clean grid of 3 columns and 1 row, evenly spaced, generous empty margin around each, nothing overlapping, nothing cut off. Background: perfectly flat pure green #00FF00, no floor, no water, no shadow, no grid lines, no glow around the shapes, no loose effects, no text or letters. Comic-book style like the reference image: bold dark ink outlines, warm painted colours, a little worn and old. The three drawings: 1 AN OLD IRON FLOAT TANK from the bilge of a steam-age spaceship, strict front view, standing upright: a fat riveted iron drum that is a little taller than it is wide (width 11 to height 12), with flat top and flat bottom, faded orange-red paint over dark iron, one worn cream-white band around the middle, two iron hoops, a row of rivets, a ring bolt in the middle of the top, dents, a tide line of pale green algae and a few drops of water; its left and right sides are straight and vertical; 2 EXACTLY THE SAME IRON FLOAT TANK, same size and same front view, but lying dry: a small leak with a wet streak below it, more rust, algae hanging down from the hoops; 3 A SMALL ROUND BRASS WATER GAUGE with a white face, a black needle and a blue half at the bottom of the face, no numbers and no letters, seen from the front.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "get-diver"
+   ],
+   "plain": true
+  }
+ ]
+}

@@ -11,6 +11,11 @@ const THRIFTY_COST: u8 = 2
 const RUB: f32 = 260.0
 const MEND_FRAMES: u8 = 42
 const FRAGILE_FRAMES: u8 = 22
+/// How many bulbs one lamp mends before the next rest. The gentle way to play has no such end.
+const LAMP_HOLDS: u8 = 2
+/// The night light: how fast it charges the tail of whoever stands still. And the dust from one moth.
+const NIGHT_GLOW: f32 = 1.5
+const MOTH_DUST: f32 = 0.5
 /// How close a lamp must be to mend by.
 const LAMP_X: f32 = 42.0
 const LAMP_Y: f32 = 36.0
@@ -24,7 +29,6 @@ pub fn Game.in_reach(g: Game) -> (u8, u64, Mark) {
     let lamp: u64 = 0
     let bed: u64 = 0
     let valve: u64 = 0
-    let crack: u64 = 0
     for m in g.world.marks {
         let nth: u64 = 0
         let ready = false
@@ -35,18 +39,33 @@ pub fn Game.in_reach(g: Game) -> (u8, u64, Mark) {
             'Q' => ready = g.wave == 0,
             VALVE => { nth = valve; valve += 1; ready = g.valve_ready(nth) }
             CLOCK => ready = g.shift == 0,
-            CRACK => { nth = crack; crack += 1; ready = g.crack_open(nth) }
             'N' => ready = true,
+            // The courier outside, once its paper is read. Ice, a bed under it, and a stool at the post office.
+            'L' => ready = g.has_find('L'),
+            FROST => ready = !g.world.thawed,
+            BED => ready = g.world.thawed && g.abilities & NIGHT_LIGHT == 0 && !g.done,
+            STOOL => ready = g.abilities & NIGHT_LIGHT != 0 || g.done,
             _ => {}
         }
         if !ready { continue }
         let (mx, my) = m.middle()
-        if distance(x - mx) < (if m.what == 'N' { 40.0 } else if m.what == CRACK { 24.0 } else { 17.0 }) && distance(y - my) < 26.0 { best = (m.what, nth, m) }
+        if distance(x - mx) < (if m.what == 'N' { 40.0 } else if m.what == 'L' || m.what == STOOL { 24.0 } else { 17.0 }) && distance(y - my) < 26.0 { best = (m.what, nth, m) }
     }
-    // A dark lamp beside the Warden comes first, or it could not be lit at all.
-    if best.0 == 0 { if g.warden_in_reach() is .Some(m) { return ('W', 0, m) } }
+    if best.0 != 0 { return best }
+    // A dark lamp beside a guardian comes first, or it could not be lit at all.
+    if g.guardian_in_reach() is .Some(m) { return (m.what, 0, m) }
+    // A station on the line of the tube post, once somebody is plugged in.
+    if g.bright > 0 && g.resting && g.body.grounded && g.pod < g.pods.len() {
+        let m = g.pods[g.pod]
+        let (mx, _) = m.middle()
+        if distance(x - mx) < 20.0 { return ('P', g.pod, m) }
+    }
+    if g.loose_in_reach() is .Some(i) { return (LOOSE, i, mark_at(LOOSE, g.loose[i].x, g.loose[i].y)) }
     best
 }
+
+@inline
+pub fn mark_at(what: u8, x: f32, y: f32) -> Mark { Mark { what, col: cell(x).to_u64(), row: cell(y).to_u64() } }
 
 /// The spark button was pressed.
 pub fn Game.give_spark(mut g: Game) {
@@ -80,8 +99,13 @@ pub fn Game.give_spark(mut g: Game) {
         'Q' => g.spin(),
         VALVE => g.turn_valve(nth, m),
         CLOCK => g.clock_in(),
-        CRACK => g.seal(nth, m),
+        LOOSE => g.grab(nth),
+        'K' => g.talk_to_stoker(),
+        'L' => g.talk_to_courier(),
+        FROST => g.melt(m),
+        BED | STOOL => g.talk_to_tuuli(m),
         'N' => g.say(VISITED, 0),
+        'P' => g.say(BOARDING, nth.to_u32()),
         'W' => g.deliver(),
         PARCEL => g.choose_parcel(nth),
         _ => {}
@@ -94,11 +118,23 @@ pub fn Game.rub_static(mut g: Game) {
     let b = g.body
     let way = if b.dash > 0 { 14.0 } else if b.grounded { distance(b.vx) } else if b.sliding { distance(b.vy) } else { 0.0 }
     g.rub += if g.abilities & LIVELY != 0 { way * 2.0 } else { way }
+    if g.abilities & NIGHT_LIGHT != 0 && b.grounded && distance(b.vx) < 0.1 { g.rub += NIGHT_GLOW }
+    g.rub += g.settled_moths().to_f32() * MOTH_DUST
     if g.rub >= RUB {
         g.rub = 0.0
         g.charge += 1
     }
 }
+
+/// Where the light of a lamp is: high on its post, or on the floor where there is no room for one.
+pub fn World.light_of(w: World, m: Mark) -> (f32, f32) {
+    let above = w.tile(m.col.to_i64(), m.row.to_i64() - 1)
+    let (x, y) = m.middle()
+    if above == HULL || above == SLICK { (x, y) } else { (x + 4.0, y - 19.0) }
+}
+
+/// Has this lamp mended all it can since the last rest?
+pub fn Game.lamp_spent(g: Game, nth: u64) -> bool { !g.sturdy && g.mends[nth] >= LAMP_HOLDS }
 
 /// Mend by the light of a lit lamp. While a guardian is angry, each lamp has one mending in it.
 pub fn Game.mend_by_lamps(mut g: Game) {
@@ -112,7 +148,7 @@ pub fn Game.mend_by_lamps(mut g: Game) {
     for m in g.world.marks {
         if m.what != 'l' { continue }
         let (mx, my) = m.middle()
-        if g.lamps & (1u32 << lamp) != 0 && distance(x - mx) < LAMP_X && distance(y - my) < LAMP_Y { near = lamp }
+        if g.lamps & (1u32 << lamp) != 0 && distance(x - mx) < LAMP_X && distance(y - my) < LAMP_Y && !g.lamp_spent(lamp.to_u64()) { near = lamp }
         lamp += 1
     }
     if near == 99 {
@@ -123,6 +159,7 @@ pub fn Game.mend_by_lamps(mut g: Game) {
     if g.mending < (if g.abilities & FRAGILE != 0 { FRAGILE_FRAMES } else { MEND_FRAMES }) { return }
     g.mending = 0
     g.hp += 1
+    g.mends[near.to_u64()] += 1
     g.say(MENDED, near)
     if g.fighting {
         g.lamps ^= 1u32 << near

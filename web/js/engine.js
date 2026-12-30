@@ -10,16 +10,18 @@ K.EV = {
   ECHOED: 33, LIT: 34, FIZZLED: 35, WENT_OUT: 36, PLANTED: 37, WATERED: 38, GREW: 39, PICKED: 40, GARDEN: 41, SPUN: 42, DROPPED_IN: 43,
   OFFERED: 44, CHOSE: 45, VISITED: 46, ZAPPED: 47, POPPED: 48, BLOCKED: 49, STAMPED: 50, BRIGHTER: 51, POWERED: 52, DAZZLED: 53,
   TURNED: 54, DRENCHED: 55, DRAINED: 56, CLOCKED_IN: 57, WENT_HOME: 58, CLOCKED_OUT: 59, HELD: 60, LEAKING: 62, SEALED: 63, AIRTIGHT: 64, BLOWN_OUT: 65,
-  SPILLED: 61,
+  SPILLED: 61, REPELLED: 66, SPLASHED: 69, TALKED: 70, THAWED: 71, WOKE_TUULI: 72, STIRRED: 73, LOOKED: 74, GAVE: 75, BUFFETED: 76,
+  SETTLED: 77, SCATTERED: 78, GRABBED: 79, LET_GO: 80, KNOCKED: 81, SPOTTED: 82, HALTED: 83, CAUGHT: 84, MOUNTED: 85, HOPPED_OFF: 86, BOARDING: 87,
+  GREETED: 88, CRACKLED: 89, DISCHARGED: 90,
 };
-K.TILE = { AIR: 0, HULL: 1, SLICK: 2, LEDGE: 3, SPIKES: 4, STATIC: 5, GATE: 6, DRAFT: 7, DOOR: 8, PLATE_A: 9, PLATE_B: 10, SHUTTER_A: 11, SHUTTER_B: 12, EYE: 13, SHUTTER_EYE: 14, FLAP: 15, BULKHEAD: 16 };
+K.TILE = { AIR: 0, HULL: 1, SLICK: 2, LEDGE: 3, SPIKES: 4, STATIC: 5, GATE: 6, DRAFT: 7, DOOR: 8, PLATE_A: 9, PLATE_B: 10, SHUTTER_A: 11, SHUTTER_B: 12, EYE: 13, SHUTTER_EYE: 14, FLAP: 15, BULKHEAD: 16, ICE: 17, TANK: 18, SLUICE: 19 };
 K.MAP_W = 180;
 K.MAP_H = 102;
 K.VIEW_W = 400;
 K.VIEW_H = 225;
 // Camera rooms in screens of 30 by 17 tiles: column, row, width, height. As in engine/world.blood.
 K.RECTS = [[1, 3, 1, 1], [0, 3, 1, 1], [2, 1, 1, 3], [0, 2, 2, 1], [3, 3, 2, 1], [3, 2, 2, 1], [3, 1, 2, 1], [1, 1, 1, 1], [2, 0, 1, 1], [3, 0, 1, 1],
-  [2, 4, 3, 1], [5, 4, 1, 1], [5, 1, 1, 3], [4, 0, 2, 1], [0, 4, 2, 1], [0, 0, 1, 2], [1, 0, 1, 1], [2, 5, 2, 1], [4, 5, 1, 1], [0, 5, 2, 1]]
+  [2, 4, 3, 1], [5, 4, 1, 1], [5, 1, 1, 3], [4, 0, 2, 1], [0, 4, 2, 1], [0, 0, 1, 2], [1, 0, 1, 1], [2, 5, 2, 1], [4, 5, 1, 1], [0, 5, 2, 1], [5, 5, 1, 1]]
   .map(([c, r, w, h]) => ({ x: c * 480, y: r * 272, w: w * 480, h: h * 272 }));
 
 // The first slots of what kip_read writes. As in engine/web.blood.
@@ -27,8 +29,11 @@ K.HEAD = ['x', 'y', 'vx', 'vy', 'face', 'grounded', 'sliding', 'dash', 'strike',
   'abilities', 'taken', 'room', 'seen', 'camX', 'camY', 'frames', 'deaths', 'dead', 'spiked', 'fighting', 'freed', 'done', 'freeze',
   'resting', 'foeCount', 'shotCount', 'eventCount', 'sturdy', 'dashReady', 'flareReady', 'pod', 'heat', 'warm', 'escaped', 'nuts',
   'openA', 'openB', 'lit', 'echo', 'echoAt', 'echoX', 'echoY', 'echoHow', 'taken2', 'lamps1', 'lamps2', 'near', 'nearNth', 'nearX', 'nearY', 'seeds',
-  'bed0', 'bed1', 'bed2', 'bed3', 'wave', 'round', 'layout', 'offer0', 'offer1', 'offer2', 'bright', 'stops', 'power', 'most', 'flood', 'valves', 'shift', 'shiftLong', 'borrowed', 'air', 'sealed'];
-K.HEAD_LEN = 80;
+  'bed0', 'bed1', 'bed2', 'bed3', 'wave', 'round', 'layout', 'offer0', 'offer1', 'offer2', 'bright', 'stops', 'power', 'most', 'valves', 'shift', 'shiftLong', 'borrowed', 'air', 'sealed',
+  'abilitiesHigh', 'press', 'settled', 'water', 'wet', 'breath', 'holding', 'thawed', 'longNight', 'spent1', 'spent2', 'dashX', 'dashY', 'moths', 'drained', 'riding'];
+K.HEAD_LEN = 109;
+// How many bits are set.
+K.count = (n) => { let c = 0; for (; n; n &= n - 1) c++; return c; };
 K.FOE_LEN = 11;
 K.SAVE_LEN = 15;
 
@@ -68,6 +73,12 @@ K.Engine = class {
     this.valves = of('V');
     [this.clock] = of('C');
     this.cracks = of('A');
+    [this.frost] = of('e');
+    [this.pod] = of('T');
+    [this.stool] = of('U');
+    [this.bulb] = of('7');
+    [this.locker] = of('8');
+    this.parts = of('ab');
   }
 
   tile(col, row) {
@@ -127,6 +138,9 @@ K.Engine = class {
 
   buy(item) { return !!this.e.kip_buy(this.game, item); }
 
+  // The Warden's whistle: call the night shift out, or send it home.
+  whistle(on) { return !!this.e.kip_whistle(this.game, on ? 1 : 0); }
+
   // What a thing on the shelf costs, in brass nuts.
   price(item) { return this.e.kip_price(item); }
 
@@ -144,6 +158,10 @@ K.Engine = class {
     const s = {};
     K.HEAD.forEach((name, i) => { s[name] = f[i]; });
     s.taken |= s.taken2 << 16;
+    s.abilities |= s.abilitiesHigh << 16;
+    s.spent = s.spent1 | (s.spent2 << 16);
+    // What floats about at the long window, and which crack it plugs, counted from one.
+    s.loose = [0, 1, 2, 3].map((i) => ({ x: f[K.HEAD.length + i * 3], y: f[K.HEAD.length + i * 3 + 1], plugs: f[K.HEAD.length + i * 3 + 2] }));
     s.lamps = s.lamps1 | (s.lamps2 << 16);
     s.beds = [s.bed0, s.bed1, s.bed2, s.bed3].map((b) => ({ stage: b & 7, wet: !!(b & 8), picked: !!(b & 16) }));
     s.offers = [s.offer0, s.offer1, s.offer2];

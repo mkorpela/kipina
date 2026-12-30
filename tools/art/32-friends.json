@@ -1,0 +1,223 @@
+{
+ "style": "",
+ "jobs": [
+  {
+   "name": "height-chart",
+   "prompt": "A character height chart, like animators use: the five characters stand side by side on one straight floor line, seen straight from the front, on a plain light grey background with thin horizontal lines at every half metre and no writing at all. From left to right, at their exact true relative heights: 1 THE WARDEN, the gigantic knight robot of the FIRST reference, 3.4 metres tall, by far the tallest; 2 THE STOKER, the round boiler robot of the SECOND reference, 2.2 metres; 3 a woman of about fifty in a dark blue ship captain's coat with grey hair in a bun, 1.7 metres, exactly half the height of the Warden; 4 TUULI, the four-year-old girl of the THIRD reference with two dark pigtails, yellow raincoat, blue trousers and red rubber boots, exactly 1 metre tall: the top of her head reaches just above the Warden's knee and up to the captain's hip; 5 KIPINÄ, the small white fox robot of the FOURTH reference with black visor, short orange scarf and big orange fox tail, 0.75 metres tall including the ears: its ear tips reach Tuuli's chin. Every one stands upright and relaxed.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "foe-stoker",
+    "page-tuuli",
+    "fox-ref"
+   ],
+   "plain": true
+  },
+  {
+   "name": "foe-crawler-2",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 4 separate drawings, arranged in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, nothing cut off, all at exactly the same scale. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. Strict side view facing RIGHT. Keep exactly the same body length, height, leg positions and the same four poses in the same cells as the FIRST reference image, but it is NOT a robot any more, it is a LIVING ANIMAL: a knee-high giant woodlouse that has lived on a spaceship for a hundred years and eats screws. An organic, slightly glossy segmented chitin shell in teal and rust-orange like tortoiseshell, soft curved edges, no rivets, no metal plates, no lamp. Two long curved feelers, a small friendly-ugly head with two shiny black bead eyes and little mouth parts chewing on a brass screw, six short jointed insect legs with tiny hooks. Two or three stolen brass nuts and screws are stuck in the shell like barnacles. Poses: 1 walking, front legs forward; 2 walking, front legs back; 3 rearing up and coiling before an attack, feelers back, mouth open; 4 charging flat and fast, shell segments bristling, feelers streaming backwards.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-crawler"
+   ],
+   "plain": true
+  },
+  {
+   "name": "foe-pike",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 4 separate drawings, arranged in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, nothing cut off, all at exactly the same scale. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. Strict side view facing RIGHT. Creature: THE BILGE PIKE, a LIVING FISH as long as a big dog that has grown up in the dark water at the bottom of an old spaceship. A long slim hungry pike with a flat duck-like snout, a grumpy underbite with small crooked teeth, one big pale yellow eye, mottled moss-green and copper-orange scales, ragged fins shaped a little like bottle brushes, and one lost brass hoop round its middle like a belt that it has outgrown. Funny and dangerous at the same time, not gory. Poses: 1 swimming, tail bent up; 2 swimming, tail bent down; 3 taking aim: body bent in an S like a spring, fins spread, eye narrowed; 4 darting forward stretched out straight like an arrow with its mouth wide open.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-crawler",
+    "night-crawler"
+   ],
+   "plain": true
+  },
+  {
+   "name": "hero-water",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate drawings, arranged in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, nothing cut off, all at exactly the same scale. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. All six drawings show the same character as in the reference image: the small white fox robot with the black visor and glowing eyes, with NO tail at all, just a small round dark socket on the lower back, and NO scarf, a bare dark neck joint. Strict side view facing RIGHT. The six poses: 1 swimming to the right, body almost level, one arm stretched ahead, the other pulling back, legs kicking; 2 swimming to the right, body almost level, the other arm ahead, legs the other way; 3 treading water, body upright, arms spread to the sides, legs hanging loosely, looking up; 4 crouching down low and pulling in the head, arms around the knees, eyes half closed; 5 curled up into a small tight round ball on the ground like a sleeping fox, knees and head tucked in, ears flat, eyes closed, visor dark; 6 leaning forward with all its weight and pushing with both flat paws against an invisible wall on the right, feet braced behind, face squeezed.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "hero-rest"
+   ],
+   "plain": true
+  },
+  {
+   "name": "npc-tuuli",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate drawings, arranged in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, nothing cut off, all at exactly the same scale. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. All six drawings show the same character: TUULI, the four-year-old girl from the FIRST reference image: chubby cheeks, two dark pigtails, big yellow raincoat, blue trousers, red rubber boots. Full body, seen from the side at a slight angle, facing RIGHT. The six drawings: 1 sitting on a stack of two brown paper parcels, swinging her boots, smiling; 2 sitting on the same stack of two parcels, talking eagerly with one finger raised; 3 sitting on the same stack of two parcels, laughing with her eyes closed; 4 standing and holding up a small round glowing lantern in both hands; 5 standing, just woken up, rubbing one eye and yawning, hair a bit messy; 6 standing and waving with her whole arm.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "page-tuuli",
+    "page-2"
+   ],
+   "plain": true
+  },
+  {
+   "name": "props-12",
+   "prompt": "Sheet of exactly 6 separate game props in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. Row 1: 1 a round-ended glass sleeping pod lying level on four short brass feet, seen from the side, as long as a child's bed, thickly frosted, and through one wiped round spot in the frost you can see the sleeping face of a small girl with dark pigtails and a yellow raincoat; 2 exactly the same pod, now empty, with its glass lid open upwards, a crumpled patchwork blanket hanging out and a few last drops of meltwater; 3 a mainspring: a wide flat spiral of blue tempered clock spring steel with a small brass hub. Row 2: 4 a small glass bottle of golden oil with a long thin brass dropper spout and one shining drop; 5 an old brass doorbell on a curly wall bracket with a short pull chain and a round handle; 6 a small night light: a round brass lantern no bigger than an apple, with warm glowing yellow glass and a cut-out moth shape on it. These are shown small on a screen, so: big simple shapes, thick outlines, few details, strong contrast.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "props-5",
+    "page-tuuli"
+   ],
+   "plain": true
+  },
+  {
+   "name": "props-13",
+   "prompt": "Sheet of exactly 6 separate game props in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. Row 1, three light flat things that float about in a weightless hall, each about as wide as high and seen straight from the front: 1 a round silver tea tray with a chased rim; 2 a round red-and-cream striped cushion with a button in the middle; 3 a round wooden bar stool seat, a disc of varnished planks with a brass ring. Row 2: 4 a round brass porthole lid with a handle; 5 an officer's whistle of silver on a dark blue cord; 6 an open wooden paint box with four little glass jars of dye: blue, green, violet and pink. These are shown small on a screen, so: big simple shapes, thick outlines, few details, strong contrast.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "props-5",
+    "props-11"
+   ],
+   "plain": true
+  },
+  {
+   "name": "props-14",
+   "prompt": "Sheet of exactly 6 separate game props in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous margin, nothing overlapping. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. Row 1: 1 a glowing orange ember lying in a small brass hand warmer that stands open like a pocket watch; 2 a small glass lantern with a brass handle, and inside it a tiny fluffy violet moth that looks out cheerfully; 3 an old thick book bound in dark green leather with brass corners and a pressed beetle and a small moth stamped on the cover. Row 2: 4 a short thick copper coil with a brass cap and a round blue glass bulb on its end, pointing DOWN, that makes static electricity, seen straight from the side; 5 a round enamel sign on a bracket with a picture of a brass capsule flying through a curved glass tube; 6 a small speech cloud made of soft pale violet light, empty inside. These are shown small on a screen, so: big simple shapes, thick outlines, few details, strong contrast.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "props-5",
+    "foe-moth"
+   ],
+   "plain": true
+  },
+  {
+   "name": "page-1b",
+   "prompt": "Redraw the FIRST reference image as the same scene in the same place with the same light, colours and camera, but correct the sizes of the people. Use the SECOND reference image, the height chart, for everybody's size: the Warden is 3.4 metres tall, a grown-up reaches the middle of the Warden's thigh, and the little girl Tuuli, one metre tall, only reaches the Warden's knee. The Warden's hand is as long as Tuuli's whole upper body. Tuuli always looks like the girl in the chart: two dark pigtails, yellow raincoat, blue trousers, red rubber boots. The Warden walks down the grand staircase among the arriving passengers. Tuuli sits on the Warden's left shoulder, one arm round its helmet, and points ahead, laughing: sitting there she is as tall as the Warden's helmet and neck together. Nobody else sits on the Warden, and nobody is as small as a doll. The passengers on the stairs, grown-ups and children, are in the same scale: a grown-up beside the Warden reaches the middle of its thigh. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "page-1",
+    "height-chart"
+   ],
+   "plain": true
+  },
+  {
+   "name": "page-2b",
+   "prompt": "Redraw the FIRST reference image as the same scene in the same place with the same light, colours and camera, but correct the sizes of the people. Use the SECOND reference image, the height chart, for everybody's size: the Warden is 3.4 metres tall, a grown-up reaches the middle of the Warden's thigh, and the little girl Tuuli, one metre tall, only reaches the Warden's knee. The Warden's hand is as long as Tuuli's whole upper body. Tuuli always looks like the girl in the chart: two dark pigtails, yellow raincoat, blue trousers, red rubber boots. In the greenhouse the kneeling Warden waters a small brick bed of red roses with a tiny green can and makes a puddle. Tuuli sits laughing in the puddle right beside the Warden's knee. The gardener stands on the other side, throwing up his arms; standing, he is as tall as the kneeling Warden's chest. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "page-2",
+    "height-chart"
+   ],
+   "plain": true
+  },
+  {
+   "name": "page-5b",
+   "prompt": "Redraw the FIRST reference image as the same scene in the same place with the same light, colours and camera, but correct the sizes of the people. Use the SECOND reference image, the height chart, for everybody's size: the Warden is 3.4 metres tall, a grown-up reaches the middle of the Warden's thigh, and the little girl Tuuli, one metre tall, only reaches the Warden's knee. The Warden's hand is as long as Tuuli's whole upper body. Tuuli always looks like the girl in the chart: two dark pigtails, yellow raincoat, blue trousers, red rubber boots. The Warden walks along the gallery of sleeping pods at night, very quietly, with a lantern. In one open round pod at the level of the Warden's belt Tuuli sits in white pyjamas, still awake, and waves. She is as big as the Warden's forearm. The round pods are just big enough for a grown-up to lie in. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "page-5",
+    "height-chart"
+   ],
+   "plain": true
+  },
+  {
+   "name": "end-3b",
+   "prompt": "Redraw the FIRST reference image as the same scene in the same place with the same light, colours and camera, but correct the sizes of the people. Use the SECOND reference image, the height chart, for everybody's size: the Warden is 3.4 metres tall, a grown-up reaches the middle of the Warden's thigh, and the little girl Tuuli, one metre tall, only reaches the Warden's knee. The Warden's hand is as long as Tuuli's whole upper body. Tuuli always looks like the girl in the chart: two dark pigtails, yellow raincoat, blue trousers, red rubber boots. Morning in the greenhouse: the passengers wake up, stretch and hug each other. The Warden stands in the middle, its chest crystal shining in rainbow colours, its visor blue and kind. Tuuli sits on its shoulder and hugs its helmet. The small white fox robot Kipinä with its big glowing orange tail sits on the other shoulder; Kipinä is a little smaller than Tuuli. Nobody else sits on the Warden. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "end-3",
+    "height-chart"
+   ],
+   "plain": true
+  },
+  {
+   "name": "end-letter-b",
+   "prompt": "Redraw the FIRST reference image as the same scene in the same place with the same light, colours and camera, but correct the sizes of the people. Use the SECOND reference image, the height chart, for everybody's size: the Warden is 3.4 metres tall, a grown-up reaches the middle of the Warden's thigh, and the little girl Tuuli, one metre tall, only reaches the Warden's knee. The Warden's hand is as long as Tuuli's whole upper body. Tuuli always looks like the girl in the chart: two dark pigtails, yellow raincoat, blue trousers, red rubber boots. The Warden sits on the floor of the greenhouse at a low wooden table and writes a letter with a tiny pencil, crumpled paper all around. Tuuli sits on the Warden's knee and dictates with a big gesture. The small fox robot Kipinä sleeps curled up on the table, its tail glowing like a lamp; curled up it is as long as the Warden's hand. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "end-letter",
+    "height-chart"
+   ],
+   "plain": true
+  },
+  {
+   "name": "intro-order",
+   "prompt": "The dark control bridge of a gigantic old starship, thirty years ago, seen from behind and a little above. The Warden of the reference image, the gigantic knight robot, stands alone at the brass speaking tube of the ship and gives an order with one raised hand; its visor glows cold red, its chest crystal is black. In front of it, through a tall window, lies a long hall of the ship, and all along that hall hundreds of small robots with round red eyes look up at it and listen, and behind them the lamps on the walls are going out one after another. Cold blue-black light with a few last warm lamps. Tense but suitable for children. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "foe-warden",
+    "bg-arena"
+   ],
+   "plain": true
+  },
+  {
+   "name": "end-39",
+   "prompt": "High above a gigantic dark starship in space, dawn light on its brass towers. A great cloud of big friendly violet moths comes flying home out of the stars, and between them, riding on the moths or gliding on their own glowing tails, come many small white fox robots like the one in the FIRST reference image, each with a glowing orange fox tail like a little flame, a scarf of its own colour and a sealed letter in its paw. In front, two or three of them are big and laughing; behind them they become a long winding river of little orange lights that reaches far away between the stars. On the edge of the roof in the foreground, seen from behind and small, Kipinä with its orange scarf waves with both arms. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "end-moths"
+   ],
+   "plain": true
+  },
+  {
+   "name": "get-ember",
+   "prompt": "The small fox robot of the FIRST reference image holds a little open brass hand warmer with a glowing orange ember in both paws and beams with joy, steam rises, ice and icicles around it melt and drip. Behind it stands the big round boiler robot of the SECOND reference image, no longer angry: it scratches its neck shyly and smiles under its moustache. Bold comic action background of radiating orange and dark red speed lines. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "foe-stoker"
+   ],
+   "plain": true
+  },
+  {
+   "name": "get-nightlight",
+   "prompt": "Tuuli, the four-year-old girl of the SECOND reference image in a yellow raincoat, blue trousers and red boots, hangs a small round brass night light with a moth cut-out round the neck of the small fox robot of the FIRST reference image, whose eyes shine. Both are nearly the same height: Tuuli is a little taller. Soft yellow light. Bold comic action background of radiating pale blue and night-blue speed lines. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "npc-tuuli"
+   ],
+   "plain": true
+  },
+  {
+   "name": "get-streak",
+   "prompt": "An old fox robot like the one in the FIRST reference image, but with scratched grey panels, a long BLUE scarf and a glowing orange tail, ties a long blue ribbon round the glowing tail of the small young fox robot with the orange scarf. The young one looks over its shoulder in wonder: where the ribbon touches, its tail leaves a bright blue streak of light. Stars and a few small violet moths around them. Bold comic action background of radiating night-blue and cyan speed lines. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref"
+   ],
+   "plain": true
+  },
+  {
+   "name": "get-whistle",
+   "prompt": "The gigantic kind knight robot of the SECOND reference image, visor and chest crystal glowing blue, bends down very low and holds out a tiny silver officer's whistle on a blue cord on one enormous fingertip to the small fox robot of the FIRST reference image, who salutes with sparkling eyes. Bold comic action background of radiating gold and dark blue speed lines. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "end-letter"
+   ],
+   "plain": true
+  },
+  {
+   "name": "night-crawler-2",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 4 separate drawings, arranged in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, nothing cut off, all at exactly the same scale. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. Strict side view facing RIGHT. Redraw the FIRST reference image with exactly the same four poses, body length, height and leg positions in the same cells, but this one is the old, tough, bad-tempered cousin that only comes out on the red night shift. It is a LIVING ANIMAL: a knee-high giant woodlouse that eats screws. An organic, slightly glossy segmented chitin shell in deep crimson red and dark gold like tortoiseshell, with a row of short blunt horns along the back, soft curved edges, no rivets, no metal plates, no lamp. Two long curved feelers, a small friendly-ugly head with two shiny black bead eyes and little mouth parts chewing on a brass screw, six short jointed insect legs with tiny hooks. Two or three stolen brass nuts and screws are stuck in the shell like barnacles. Poses: 1 walking, front legs forward; 2 walking, front legs back; 3 rearing up and coiling before an attack, feelers back, mouth open; 4 charging flat and fast, shell segments bristling, feelers streaming backwards.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-crawler-2"
+   ],
+   "plain": true
+  }
+ ]
+}

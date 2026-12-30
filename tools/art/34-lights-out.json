@@ -1,0 +1,83 @@
+{
+ "style": "",
+ "jobs": [
+  {
+   "name": "foe-curfew",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 4 separate drawings in a clean grid of 2 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, nothing cut off, all at exactly the same scale and all at the same height in their cell, strict side view facing RIGHT. Creature: THE CURFEW, a robot night warden that HANGS from a ceiling rail: on top a small brass trolley with two grooved wheels side by side, from it a short sturdy arm, and below it a tall narrow pear-shaped body of dark navy enamel with brass buttons like an old uniform coat, two thin jointed arms with white-gloved mitten hands, no legs at all, and one single very big round lamp-eye like a searchlight with a metal shutter as its eyelid. Stern and a little silly. The total height is about one and a half times the width. The four drawings: 1 ON PATROL: upright, the eyelid half closed, one hand behind its back, the eye dim amber; 2 IT HAS SEEN A LIGHT: jerked upright, the eyelid wide open, the eye blazing red, one finger pointing forward to the right; 3 CHARGING: the whole body swung far back behind the trolley by the speed, leaning forward to the right with both hands stretched out to grab, the eye blazing red; 4 SATISFIED AND ASLEEP: hanging limp and straight, the shutter fully closed over the eye, both arms dangling, a small striped night cap on its head. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. Comic-book style like the reference images: bold dark ink outlines of varying weight, flat cel colours with one shadow tone, a little worn and old. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "4:3",
+   "size": "2K",
+   "refs": [
+    "foe-doorman",
+    "foe-crawler"
+   ],
+   "plain": true
+  },
+  {
+   "name": "bg-sleep",
+   "prompt": "The sleeping corridor of a gigantic old steam-age starship at night, seen straight from the side: three storeys of narrow panelled corridor one above the other, each with a long row of small round cabin doors like portholes, brass rims, tiny curtains, a pair of slippers outside one door, a teddy bear forgotten outside another, unlit wall lamps, dark carpets. Everybody is asleep, and all lights are out; only faint blue moonlight from far away. Palette: deep midnight blue, dusty plum, dull brass, a hint of pale moon blue.\n\nThis is a background layer for a side-scrolling game, seen straight from the side with a level horizon. Match the reference image's modern European science-fiction comic album look: black ink outlines, flat cel colours, one shadow tone, halftone dots in the shadows. Keep it atmospheric and calm: medium-low contrast, distant shapes paler and hazier, nothing sharp or bright in the lower middle, so that small characters in front stay readable. No characters, no creatures, no text, no letters, no numbers, no frame, no border.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "cover"
+   ],
+   "plain": true
+  },
+  {
+   "name": "props-16",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 3 separate drawings side by side in one row, one per cell of a clean grid of 3 columns and 1 row, evenly spaced, generous empty margin around each, nothing overlapping, nothing cut off, seen straight from the front, all at the same scale. Object: the mouth of a PNEUMATIC TUBE POST big enough for a small fox to ride in: a thick glass pipe with brass rings that comes down from the very top edge of its cell and ends near the floor in a round brass hatch on a small riveted brass foot. The pipe is much taller than it is wide, and is about as wide as the hatch. The three drawings: 1 the hatch CLOSED, its round red door shut with a brass handle, a small green lamp on it; 2 the same tube with the hatch wide OPEN, the round red door swung to the side, dark inside with a soft cushion; 3 A LOOSE CAPSULE that fits into the pipe: an upright glass cylinder with brass caps and felt rings at both ends, empty and clear. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. Comic-book style like the reference images: bold dark ink outlines of varying weight, flat cel colours with one shadow tone, a little worn and old. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "props-7",
+    "foe-doorman"
+   ],
+   "plain": true
+  },
+  {
+   "name": "props-17",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 3 separate drawings side by side in one row, one per cell of a clean grid of 3 columns and 1 row, evenly spaced, generous empty margin at the sides and below, nothing overlapping, seen straight from the front, all at exactly the same scale and standing on the same level. Object: the small steam CHARGING STATION from the upper left of the FIRST reference image (a round brass boiler on four little feet, a caged lamp on its head, copper pipes at its sides, a round gauge, a small fire window, an electric plug on a cable) TRANSFORMS into a stop of a pneumatic tube post like the one in the SECOND reference image. It must stay clearly the same machine: the same brass boiler, copper pipes, gauge, feet and plug, now lit up warmly. The three drawings: 1 HALF WAY: the caged lamp has flipped aside on a hinge, the round belly is splitting open like petals with cogwheels showing, and a short piece of a thick glass pipe with a brass ring slides up out of its head; 2 READY TO TRAVEL: the belly has become a big round porthole hatch that stands wide OPEN, its red round door swung to the left side, a red cushion inside, and a thick glass pipe with brass rings rises straight up from the head of the boiler to the very top edge of the cell; the caged lamp now sits at the side and glows GREEN; 3 the same as drawing 2 in every detail, but the round red hatch is SHUT and the glass pipe glows pale blue. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects. Comic-book style like the reference images: bold dark ink outlines of varying weight, flat cel colours with one shadow tone, a little worn and old. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "props-5",
+    "props-16"
+   ],
+   "plain": true
+  },
+  {
+   "name": "end-eyes",
+   "prompt": "A big hall deep inside a starship, a quiet joyful moment: all the ship's machines have stopped and look up at once, and their eyes are changing from RED to calm bright BLUE like a wave that passes through the crowd from the left to the right: on the left all eyes are blue, on the far right the last two are still red. The machines are the ones of the reference images: the round-domed door greeters on short legs of the FIRST image, the screw-collecting crawlers of the SECOND image, the copper pots on legs of the THIRD image and the doorman with his cap of the FOURTH image, who is folding up his shield. On the ceiling old lamps come on one after another, warm yellow. Nobody is angry any more; one of them waves shyly. No people, no fox.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "foe-sentry",
+    "foe-crawler-2",
+    "foe-carrier",
+    "foe-doorman"
+   ],
+   "plain": true
+  },
+  {
+   "name": "get-confiscated",
+   "prompt": "The small fox robot of the FIRST reference image stands on tiptoe in front of an open old metal locker with a brass frame and lifts out a warm glowing light bulb with a paper tag tied to it on a string; the light shines on its amazed face. In the background, half in the dark, the night warden robot of the SECOND reference image hangs from its ceiling rail, fast asleep with its shutter closed and its small striped night cap on its head. A few small violet moths around the bulb. Bold comic action background of radiating midnight blue and warm amber speed lines.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "fox-ref",
+    "foe-curfew"
+   ],
+   "plain": true
+  },
+  {
+   "name": "foe-eel",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 6 separate drawings, arranged in a clean grid of 3 columns and 2 rows, one per cell, evenly spaced, generous empty margin around each, nothing overlapping, nothing cut off, all at exactly the same scale. Background: perfectly flat pure green #00FF00, no floor, no shadow, no grid lines, no glow around the shapes, no loose effects, no bubbles. Strict side view facing RIGHT. All six drawings show the same machine: THE CABLE EEL, a robot eel as long as a big dog that once inspected the underwater cables at the bottom of an old spaceship. A long, slim, bendy body like a thick old cable: ribbed dark teal rubber, with five rings of copper wire wound round it at even distances, and a long low fin of thin riveted copper along its back. Its head is a rounded copper bell like a small diving lamp, scratched and a little rusty, with ONE big round RED glowing eye and a short brush of stiff whiskers under the chin for cleaning cables. Its tail ends in an old brass electric plug with two prongs. Funny and dangerous at the same time. Poses: 1 swimming, the body in a flat S wave, tail bent up; 2 swimming, the opposite S wave, tail bent down; 3 swimming fast, almost straight, head low; 4 curled up into a tight flat ring, head raised in the middle of the ring, glaring, all copper rings glowing pale blue; 5 suddenly stretched out stiff and straight like a rod, mouthless head thrown up, all copper rings glowing bright white-blue; 6 worn out and limp, the body hanging down at both ends like a wet rope, the copper rings dark, the red eye half shut and dim.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "3:2",
+   "size": "2K",
+   "refs": [
+    "foe-crawler",
+    "foe-curfew"
+   ],
+   "plain": true
+  }
+ ]
+}

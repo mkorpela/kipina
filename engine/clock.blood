@@ -1,83 +1,104 @@
-/// Two of the rooms against the clock; the third is in window.blood. In the bilge a burst pipe fills the
-/// hall while three valves wait to be turned. In the clocking-in hall the night shift comes in faster and
-/// faster until the bell.
+/// The bilge and the clocking-in hall. The bilge is full of water, nearly to the ceiling, and four valves let
+/// it out, each of them a part of it and in any order. A float tank goes down with the water, and what it
+/// corked up is open once all of it is gone. In the clocking-in hall the night shift comes in faster and
+/// faster until the bell. The other room against the clock is in window.blood.
 namespace kipina
 
 pub const VALVE: u8 = 'V'
 pub const CLOCK: u8 = 'C'
-/// The rows of `SKILLS` that say how hard the two rooms are.
-pub const FLOOD_SKILL: u64 = 22
-pub const SHIFT_SKILL: u64 = 23
-/// The valve at the bottom of the bilge. Turning it bursts the pipe, and the other three stop it.
-const STUCK: u64 = 3
-const TURNED_ALL: u8 = 7
-/// How much slower the gentle way to play is, for the air and for the water.
-const GENTLE: f32 = 0.6
-const GENTLE_WATER: f32 = 0.3
+/// The rows of `SKILLS` that say how long a breath lasts in the bilge, and how hard the shift is.
+pub const BREATH_SKILL: u64 = 26
+pub const SHIFT_SKILL: u64 = 27
+const TURNED_ALL: u8 = 15
+/// How fast the water sinks, and how fast a breath comes back at the surface.
+const SINK: f32 = 0.35
+const GULP: u32 = 14
+/// What lies in the pocket behind the float tank.
+pub const LAST_BULB: u8 = '7'
+/// The ledge beside the hatch, above the highest water, to come to after swallowing half of it.
+const SHORE_COL: u64 = 63
+const SHORE_ROW: u64 = 87
 
-/// Is there something to turn on this valve? The stuck one has the last number, being the lowest.
-pub fn Game.valve_ready(g: Game, nth: u64) -> bool {
-    if g.abilities & DIVER != 0 { return false }
-    if g.flood == 0.0 { nth == STUCK } else { nth != STUCK && g.valves & (1u8 << nth.to_u8()) == 0 }
-}
+/// Is there something to turn on this valve?
+pub fn Game.valve_ready(g: Game, nth: u64) -> bool { g.valves & (1u8 << nth.to_u8()) == 0 }
 
 pub fn Game.turn_valve(mut g: Game, nth: u64, at: Mark) {
-    let skill = g.world.skills[FLOOD_SKILL]
     let (x, y) = at.middle()
-    g.events.push(Event { what: TURNED, x, y, value: nth.to_u32() })
-    if nth == STUCK {
-        g.valves = 0
-        g.still = 0
-        g.flood = g.lowest_water()
-        g.world.shut = true
-        g.say(RUMBLED, 1)
-        return
-    }
     g.valves |= 1u8 << nth.to_u8()
-    g.still = skill.warn
+    g.events.push(Event { what: TURNED, x, y, value: nth.to_u32() })
     if g.valves != TURNED_ALL { return }
-    g.dry_out()
-    g.abilities |= DIVER
-    g.hp = g.max_hp()
+    g.drained = true
     g.say(DRAINED, 0)
 }
 
-/// The water starts this far under the floor.
-priv fn Game.lowest_water(g: Game) -> f32 {
-    ((ROOMS[BILGE_ROOM].row + 1) * SCREEN_H - 2).to_f32() * TILE + g.world.skills[FLOOD_SKILL].rest.to_f32()
-}
+/// Where the water will stand once it has stopped sinking.
+pub fn Game.water_mark(g: Game) -> f32 { LEVELS[g.valves.popcount().to_u64()] }
 
-pub fn Game.dry_out(mut g: Game) {
-    g.flood = 0.0
-    g.valves = 0
-    g.world.shut = false
-}
+/// How long one breath lasts, in frames.
+pub fn Game.lungs(g: Game) -> u32 { g.world.skills[BREATH_SKILL].rest }
 
-/// The water rises. Whoever is in it up to the chest gets a shock, and it all starts over.
-pub fn Game.raise_water(mut g: Game) {
-    if g.flood == 0.0 || g.dead > 0 || g.spiked > 0 { return }
-    let speed = g.world.skills[FLOOD_SKILL].speed
-    if g.still > 0 {
-        // Every valve that is turned sends it back for a while.
-        g.still -= 1
-        g.flood = std.num.min(g.flood + speed, g.lowest_water())
-    } else {
-        g.flood -= speed * if g.sturdy { GENTLE_WATER } else { 1.0 }
+/// The water sinks to where the open valves let it, and takes the float tank along. A spark needs air, so
+/// nobody can stay under for longer than one breath.
+pub fn Game.sink_water(mut g: Game) {
+    if g.room != BILGE_ROOM || g.dead > 0 || g.spiked > 0 { return }
+    if g.world.water < g.water_mark() {
+        g.world.water = toward(g.world.water, g.water_mark(), SINK)
+        g.make_way()
     }
-    if g.body.y + BODY_H * 0.5 < g.flood { return }
+    if g.drained { g.reach_for_bulb() }
+    let (x, _) = g.middle()
+    if !g.world.wet(x, g.body.y + 1.0) {
+        g.breath = std.num.min(g.breath + GULP, g.lungs())
+        return
+    }
+    if g.breath > 0 && !(g.sturdy && g.frames % 2 == 0) { g.breath -= 1 }
+    if g.breath > 0 { return }
     g.say(DRENCHED, 0)
-    g.lose_bulb()
-    g.dry_out()
-    let nth: u64 = 0
-    for m in g.world.marks {
-        if m.what != VALVE { continue }
-        if nth == STUCK {
-            g.safe_x = m.col.to_f32() * TILE + 3.0
-            g.safe_y = (m.row + 1).to_f32() * TILE - BODY_H
-        }
-        nth += 1
-    }
+    g.lose_bulbs(1)
+    g.breath = g.lungs()
+    g.safe_x = SHORE_COL.to_f32() * TILE + 3.0
+    g.safe_y = (SHORE_ROW + 1).to_f32() * TILE - BODY_H
     if g.hp == 0 { g.die() } else { g.spiked = 50 }
+}
+
+/// Whoever is under the tank when it comes down is moved out from under it, and never ends up inside.
+priv fn Game.make_way(mut g: Game) {
+    let (x, y) = g.world.beside_tank(g.body.x, g.body.y, BODY_W, BODY_H)
+    g.body.x = x
+    g.body.y = y
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.kind != EEL || f.hp == 0 { continue }
+        let (wide, high) = f.size()
+        let (fx, fy) = g.world.beside_tank(f.x, f.y, wide, high)
+        g.foes[i].x = fx
+        g.foes[i].y = fy
+    }
+}
+
+/// The nearest place where a box is not inside anything, looking down first.
+priv fn World.beside_tank(w: World, x: f32, y: f32, wide: f32, high: f32) -> (f32, f32) {
+    if !w.blocked(x, y, wide, high, true) { return (x, y) }
+    for d in 1..80u32 {
+        let far = d.to_f32()
+        let ways: [(f32, f32); 4] = [(x, y + far), (x + far, y), (x - far, y), (x, y - far)]
+        for (to_x, to_y) in ways { if !w.blocked(to_x, to_y, wide, high, true) { return (to_x, to_y) } }
+    }
+    (x, y)
+}
+
+/// Behind the tank is the one light that nobody could reach.
+priv fn Game.reach_for_bulb(mut g: Game) {
+    if g.abilities & DIVER != 0 { return }
+    let (x, y) = g.middle()
+    for m in g.world.marks {
+        if m.what != LAST_BULB { continue }
+        let (mx, my) = m.middle()
+        if std.f32.abs(x - mx) > 14.0 || std.f32.abs(y - my) > 16.0 { continue }
+        g.give(DIVER)
+        g.hp = g.max_hp()
+        return
+    }
 }
 
 /// Clock in. The doors stay shut until the bell.

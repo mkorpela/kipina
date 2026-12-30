@@ -44,6 +44,23 @@ pub const LIVELY: u32 = 131072
 pub const DIVER: u32 = 262144
 pub const OVERTIME: u32 = 524288
 pub const DUST: u32 = 1048576
+/// Given by those who were asleep or angry: the Stoker's ember, which melts old ice, Tuuli's night light,
+/// which charges the tail of whoever stands still, and Courier 17's blue streak, a dash that hits.
+pub const EMBER: u32 = 1 << 21
+pub const NIGHT_LIGHT: u32 = 1 << 22
+pub const STREAK: u32 = 1 << 23
+/// What it takes to wake Courier 17: a doorbell, a mainspring and a drop of oil.
+pub const BELL: u32 = 1 << 24
+pub const SPRING: u32 = 1 << 25
+pub const OIL: u32 = 1 << 26
+/// More from the post office: a moth that comes along, and dyes for the scarf. Only the page uses them.
+pub const LANTERN: u32 = 1 << 27
+pub const DYES: u32 = 1 << 28
+/// The big moths outside have been spoken to, and the Warden has lent out its whistle.
+pub const FRIENDS: u32 = 1 << 29
+pub const WHISTLE: u32 = 1 << 30
+/// The bulb that the Curfew took away from Tuuli.
+pub const CONFISCATED: u32 = 1 << 31
 
 pub const BODY_W: f32 = 10.0
 pub const BODY_H: f32 = 14.0
@@ -71,11 +88,21 @@ const LIGHT: f32 = 0.4
 const LIGHT_FALL_MAX: f32 = 2.4
 /// Without any weight: the push of the paws, how much of the speed stays, how fast that may get, the
 /// speed of a kick off a wall, and the hop out into the next room.
-const PADDLE: f32 = 0.11
-const COAST: f32 = 0.985
-const DRIFT_MAX: f32 = 2.4
-const PUSH_OFF: f32 = 3.6
+const PADDLE: f32 = 0.12
+/// Paddling against the way you drift stops you sooner, and paws at rest on a wall hold on to it.
+const BRAKE: f32 = 0.24
+const HOLD_ON: f32 = 0.8
+const COAST: f32 = 0.988
+const DRIFT_MAX: f32 = 2.5
+const PUSH_OFF: f32 = 4.0
 const HOP_OUT: f32 = 6.2
+/// Swimming: how fast, how soon, the stroke on the jump button, and the leap out at the surface.
+const SWIM: f32 = 1.75
+const SWIM_GAIN: f32 = 0.17
+const STROKE: f32 = 3.3
+const LEAP_OUT: f32 = 5.0
+/// Whoever does nothing rises slowly, toward the air.
+const BUOYANCY: f32 = 0.35
 /// How fast a draft carries, and how quickly it takes hold.
 const DRAFT_SPEED: f32 = 3.4
 const DRAFT_PULL: f32 = 0.6
@@ -111,6 +138,9 @@ pub struct Body {
     /// Frames for which rising is not cut short, after a bounce or a hit.
     spring: u8
     dash: u8
+    /// Which way the dash goes. Only without weight or in water is it anything but straight ahead.
+    dash_x: f32
+    dash_y: f32
     dash_rest: u8
     dash_ready: bool
     flare_ready: bool
@@ -148,6 +178,8 @@ pub fn Body.new(x: f32, y: f32) -> Body {
         sink: 0,
         spring: 0,
         dash: 0,
+        dash_x: 1.0,
+        dash_y: 0.0,
         dash_rest: 0,
         dash_ready: false,
         flare_ready: false,
@@ -190,9 +222,18 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
     if input & LEFT != 0 { steer -= 1.0 }
     let run = if abilities & FAST != 0 { FAST_RUN } else { RUN }
     let did: Move = .Nothing
+    let swimming = w.wet(b.x + BODY_W * 0.5, b.y + BODY_H * 0.5)
+    let afloat = swimming || floating(b.x, b.y + BODY_H * 0.5)
 
     if b.dash_wish > 0 && abilities & PHASE != 0 && b.dash_ready && b.dash_rest == 0 {
         if steer != 0.0 { b.face = steer } else if b.sliding { b.face = -b.wall }
+        let rise = if afloat { rise_of(input) } else { 0.0 }
+        b.dash_x = if rise != 0.0 { steer } else { b.face }
+        b.dash_y = rise
+        if b.dash_x != 0.0 && rise != 0.0 {
+            b.dash_x *= 0.71
+            b.dash_y *= 0.71
+        }
         b.dash = DASH_FRAMES
         b.dash_wish = 0
         b.dash_rest = if abilities & AIRMAIL != 0 { AIRMAIL_REST } else { DASH_REST }
@@ -206,10 +247,13 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
     let phasing = b.dash > 0 || in_static
     if phasing {
         b.dash = tick(b.dash)
-        b.vx = b.face * DASH_SPEED
-        b.vy = 0.0
-        if b.dash == 0 && !in_static { b.vx = b.face * run }
-    } else if floating(b.x, b.y + BODY_H * 0.5) {
+        // Out of static there is only one way, and that is on.
+        let speed = if b.dash == 0 && !in_static { run } else { DASH_SPEED }
+        b.vx = (if in_static { b.face } else { b.dash_x }) * speed
+        b.vy = if in_static { 0.0 } else { b.dash_y * speed }
+    } else if swimming {
+        did = b.swim(w, input, steer, run)
+    } else if afloat {
         did = b.float(w, input, steer, abilities)
     } else {
         if b.lock == 0 {
@@ -283,15 +327,13 @@ pub fn Body.step(mut b: Body, w: World, input: u32, abilities: u32) -> Move {
 /// No floor, no fall. Every direction is a gentle push, and nothing stops by itself. Whoever touches
 /// a wall can kick off it, in any direction.
 priv fn Body.float(mut b: Body, w: World, input: u32, steer: f32, abilities: u32) -> Move {
-    let rise: f32 = 0.0
-    if input & DOWN != 0 { rise += 1.0 }
-    if input & UP != 0 { rise -= 1.0 }
+    let rise = rise_of(input)
     if steer != 0.0 { b.face = steer }
     b.sliding = false
     b.lock = 0
     b.coyote = 0
-    b.vx = b.vx * COAST + steer * PADDLE
-    b.vy = b.vy * COAST + rise * PADDLE
+    b.vx = b.vx * COAST + steer * if steer * b.vx < 0.0 { BRAKE } else { PADDLE }
+    b.vy = b.vy * COAST + rise * if rise * b.vy < 0.0 { BRAKE } else { PADDLE }
     let speed = std.f32.sqrt(b.vx * b.vx + b.vy * b.vy)
     if speed > DRIFT_MAX {
         // Too fast to paddle, so it wears off.
@@ -305,6 +347,10 @@ priv fn Body.float(mut b: Body, w: World, input: u32, steer: f32, abilities: u32
     let right = w.bars(b.x + 3.0, b.y, BODY_W, BODY_H, false)
     let holds = below || above || left || right
     if holds { b.flare_ready = true }
+    if holds && steer == 0.0 && rise == 0.0 && b.spring == 0 {
+        b.vx *= HOLD_ON
+        b.vy *= HOLD_ON
+    }
     b.dash_ready = true
     let did: Move = .Nothing
     let flare = !holds && abilities & FLARE != 0 && b.flare_ready
@@ -318,6 +364,7 @@ priv fn Body.float(mut b: Body, w: World, input: u32, steer: f32, abilities: u32
         let both: f32 = if dx != 0.0 && dy != 0.0 { 0.7 } else { 1.0 }
         b.vx = dx * PUSH_OFF * both
         b.vy = dy * PUSH_OFF * both
+        b.spring = 8
         if flare { b.flare_ready = false }
         did = if flare { .Flared } else { .Jumped }
     }
@@ -327,6 +374,52 @@ priv fn Body.float(mut b: Body, w: World, input: u32, steer: f32, abilities: u32
         b.spring = 30
     }
     did
+}
+
+/// Up, down or neither, as -1.0, 1.0 or 0.0.
+@inline
+priv fn rise_of(input: u32) -> f32 {
+    let rise: f32 = 0.0
+    if input & DOWN != 0 { rise += 1.0 }
+    if input & UP != 0 { rise -= 1.0 }
+    rise
+}
+
+/// In water every direction works, the jump button is a strong stroke, and at the surface it is a leap out.
+priv fn Body.swim(mut b: Body, w: World, input: u32, steer: f32, run: f32) -> Move {
+    let rise = rise_of(input)
+    b.sliding = false
+    b.coyote = 0
+    b.dash_ready = true
+    b.flare_ready = true
+    // The head is out while the middle is still under.
+    let surface = !w.wet(b.x + BODY_W * 0.5, b.y + 3.0)
+    let quick = run / RUN * SWIM
+    let goal = if rise == 0.0 && steer == 0.0 { -BUOYANCY } else { rise * quick }
+    if surface && goal < 0.0 { goal = 0.0 }
+    if b.lock == 0 {
+        b.vx = toward(b.vx, steer * quick, SWIM_GAIN)
+        b.vy = toward(b.vy, goal, SWIM_GAIN)
+        if steer != 0.0 { b.face = steer }
+    }
+    let speed = std.f32.sqrt(b.vx * b.vx + b.vy * b.vy)
+    if speed > quick + 0.4 {
+        b.vx *= 0.94
+        b.vy *= 0.94
+    }
+    if b.buffer == 0 { return .Nothing }
+    if surface && rise <= 0.0 {
+        b.buffer = 0
+        b.vy = -LEAP_OUT
+        b.spring = 6
+        return .Jumped
+    }
+    if speed > STROKE - 0.9 { return .Nothing }
+    b.buffer = 0
+    let both: f32 = if steer != 0.0 && rise != 0.0 { 0.71 } else { 1.0 }
+    b.vx = steer * STROKE * both
+    b.vy = if steer == 0.0 && rise == 0.0 { -STROKE } else { rise * STROKE * both }
+    .Kicked
 }
 
 priv fn Body.on_ledge(b: Body, w: World) -> bool {

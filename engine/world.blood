@@ -28,6 +28,12 @@ pub const SHUTTER_EYE: u8 = 14
 pub const FLAP: u8 = 15
 /// The bulkheads of the first room, shut until its lamp is lit.
 pub const BULKHEAD: u8 = 16
+/// Old ice in the Cryo Gallery. Only the Stoker's ember melts it.
+pub const ICE: u8 = 17
+/// The way of the float tank in the bilge. Of these tiles only the ones it is in just now are solid.
+pub const TANK: u8 = 18
+/// The sluice door of the bilge, which opens once no water stands against it.
+pub const SLUICE: u8 = 19
 
 /// Something the map places in the world: its letter and the tile it stands in.
 @derive(Copy)
@@ -44,7 +50,7 @@ pub struct World {
     tiles: Vec<u8>
     marks: Vec<Mark>
     /// How hard the machines are, by kind. Only tools/play/tune.mjs ever changes them.
-    skills: [Skill; 25]
+    skills: [Skill; 29]
     /// The gentle way to play.
     gentle: bool
     /// The gates of the room being fought in are shut.
@@ -58,6 +64,16 @@ pub struct World {
     lit: bool
     /// The first lamp is lit, and the bulkheads have power.
     power: bool
+    /// The old ice is gone.
+    thawed: bool
+    /// How high the water stands in the bilge.
+    water: f32
+    /// Somebody has told the big moths to mind their wings.
+    friends: bool
+    /// How fast the player is moving. In water the tail only glows while it moves.
+    stir: f32
+    /// A moth sits on the tail already.
+    sat: bool
 }
 
 /// A camera room, in screens.
@@ -69,6 +85,8 @@ pub struct Room {
     high: u64
 }
 
+pub const SPINE_ROOM: u64 = 2
+pub const GREEN_ROOM: u64 = 3
 pub const COOLANT_ROOM: u64 = 4
 pub const CRYO_ROOM: u64 = 5
 pub const ARCHIVE_ROOM: u64 = 6
@@ -84,7 +102,8 @@ pub const LOST_ROOM: u64 = 16
 pub const BILGE_ROOM: u64 = 17
 pub const SHIFT_ROOM: u64 = 18
 pub const WINDOW_ROOM: u64 = 19
-pub const ROOMS: [Room; 20] = [
+pub const CURFEW_ROOM: u64 = 20
+pub const ROOMS: [Room; 21] = [
     Room { col: 1, row: 3, wide: 1, high: 1 },
     Room { col: 0, row: 3, wide: 1, high: 1 },
     Room { col: 2, row: 1, wide: 1, high: 3 },
@@ -105,6 +124,7 @@ pub const ROOMS: [Room; 20] = [
     Room { col: 2, row: 5, wide: 2, high: 1 },
     Room { col: 4, row: 5, wide: 1, high: 1 },
     Room { col: 0, row: 5, wide: 2, high: 1 },
+    Room { col: 5, row: 5, wide: 1, high: 1 },
 ]
 
 /// The room holding a point, or the first one for a point outside every room.
@@ -136,6 +156,9 @@ priv fn tile_of(letter: u8) -> u8 {
         'Z' => SHUTTER_EYE,
         'v' => FLAP,
         'H' => BULKHEAD,
+        'I' => ICE,
+        '&' => TANK,
+        '~' => SLUICE,
         _ => AIR,
     }
 }
@@ -169,14 +192,28 @@ pub fn World.new() -> World {
     }
     for m in later { marks.push(m) }
     for m in newest { marks.push(m) }
-    World { tiles, marks, skills: SKILLS, gentle: false, shut: false, warm: false, open_a: 0, open_b: 0, lit: false, power: false }
+    World { tiles, marks, skills: SKILLS, gentle: false, shut: false, warm: false, open_a: 0, open_b: 0, lit: false, power: false, thawed: false, water: LEVELS[0], friends: false, stir: 0.0, sat: false }
 }
 
 /// The tile at a column and row. Everything off the map is hull.
 @inline
 pub fn World.tile(w: World, col: i64, row: i64) -> u8 {
     if col < 0 || row < 0 || col >= MAP_W.to_i64() || row >= MAP_H.to_i64() { return HULL }
-    w.tiles[(row * MAP_W.to_i64() + col).to_u64()]
+    let tile = w.tiles[(row * MAP_W.to_i64() + col).to_u64()]
+    if tile == TANK && !w.float_in(row) { AIR } else { tile }
+}
+
+/// How high up the top of the float tank is. It keeps the way to the last bulb corked, pressed against the
+/// ceiling at first, and only drops out of its shaft with the last of the water.
+pub fn World.float_top(w: World) -> f32 {
+    let sunk = std.num.clamp((w.water - LEVELS[0]) / (LEVELS[4] - LEVELS[0]), 0.0, 1.0)
+    TANK_HIGH + sunk * (TANK_LOW - TANK_HIGH)
+}
+
+priv fn World.float_in(w: World, row: i64) -> bool {
+    let middle = row.to_f32() * TILE + TILE * 0.5
+    let top = w.float_top()
+    middle >= top && middle < top + TANK_TALL
 }
 
 /// Outside the ship there is hardly any weight.
@@ -191,6 +228,27 @@ pub fn weightless(x: f32, y: f32) -> bool {
 pub fn floating(x: f32, y: f32) -> bool {
     let r = ROOMS[WINDOW_ROOM]
     y >= (r.row * SCREEN_H).to_f32() * TILE && x < ((r.col + r.wide) * SCREEN_W).to_f32() * TILE
+}
+
+/// How high the water of the bilge stands: with every valve shut, and after one, two, three and all four
+/// of them have been opened, no matter in what order. It never rises. What is left at last is a trench
+/// that is too low for the drains.
+pub const LEVELS: [f32; 5] = [1424.0, 1462.0, 1500.0, 1538.0, 1590.0]
+/// The float tank: its top at the highest and at the lowest, and how tall it is.
+pub const TANK_HIGH: f32 = 1392.0
+pub const TANK_LOW: f32 = 1552.0
+pub const TANK_TALL: f32 = 64.0
+/// The step in front of the sluice door. Whatever is left behind it runs out through the door.
+const SILL_TOP: f32 = 1584.0
+const SILL_COL: u64 = 116
+
+/// Is this point under water? Only the bilge has any.
+@inline
+pub fn World.wet(w: World, x: f32, y: f32) -> bool {
+    if y <= w.water { return false }
+    let r = ROOMS[BILGE_ROOM]
+    if x < (r.col * SCREEN_W).to_f32() * TILE || x >= ((r.col + r.wide) * SCREEN_W).to_f32() * TILE { return false }
+    w.water < SILL_TOP || x < SILL_COL.to_f32() * TILE
 }
 
 /// Which tile column or row a coordinate falls in.
@@ -209,6 +267,9 @@ pub fn World.stops(w: World, tile: u8, phasing: bool) -> bool {
         SHUTTER_B => w.open_b == 0,
         SHUTTER_EYE => !w.lit,
         BULKHEAD => !w.power,
+        ICE => !w.thawed,
+        TANK => true,
+        SLUICE => w.water < SILL_TOP,
         _ => false,
     }
 }

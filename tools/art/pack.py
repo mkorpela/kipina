@@ -6,7 +6,7 @@
 Reads art/raw, writes web/art. Sprite sheets are drawn on flat green, which is keyed out here.
 Where a frame's feet, neck and tail are is in web/js/poses.js, read off the drawings by eye.
 """
-import json, os, sys
+import concurrent.futures, hashlib, json, os, pickle, sys
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
@@ -20,6 +20,7 @@ SHEETS = {
     'hero-air': (3, 2, 256, ['leap', 'apex', 'fall', 'dash', 'cling', 'flip']),
     'hero-strike': (3, 2, 256, ['wind', 'swipe', 'follow', 'up', 'down', 'hurt']),
     'hero-rest': (3, 2, 256, ['idle1', 'idle2', 'look', 'mend', 'sit', 'off']),
+    'hero-water': (3, 2, 256, ['swim1', 'swim2', 'tread', 'tuck', None, 'push']),
     'foe-crawler': (2, 2, 220, ['crawl1', 'crawl2', 'coil', 'charge']),
     'foe-wisp': (2, 2, 256, ['wisp1', 'wisp2', 'angry', 'dive']),
     'foe-sentry': (2, 2, 256, ['asleep', 'awake', 'aim', 'recoil']),
@@ -54,6 +55,15 @@ SHEETS = {
     'night-mite': (2, 2, 130, ['mite1X', 'mite2X', 'miteHopX', 'miteTumbleX']),
     'props-10': (3, 2, 256, ['valve0', 'valve1', 'clock0', 'clock1', 'diver', 'card']),
     'props-11': (3, 2, 230, ['crack0', 'crack1', 'airdial', 'deckchair', 'teacup', 'suitcase']),
+    'foe-eel': (3, 2, 210, ['eel1', 'eel2', 'eel3', 'eelCoil', 'eelZap', 'eelLimp']),
+    'npc-tuuli': (3, 2, 300, ['tuuli', 'tuuliTalk', 'tuuliLaugh', 'tuuliLamp', 'tuuliYawn', 'tuuliWave']),
+    'props-12': (3, 2, 300, ['podShut', 'podOpen', 'mainspring', 'oilcan', 'bell', 'nightlight']),
+    'props-13': (3, 2, 200, ['tray', 'cushion', 'seat', 'lid', 'whistle', 'dyes']),
+    'props-14': (3, 2, 230, ['ember', 'mothlamp', 'book', 'zapper', 'tubesign']),
+    'props-15': (3, 1, 256, [None, None, 'lastbulb']),
+    'props-18': (3, 1, 300, ['tank0', 'tank1', None]),
+    'props-17': (3, 1, 340, ['stop0', 'stop1', 'stop2']),
+    'foe-curfew': (2, 2, 330, ['curfew', 'curfewSees', 'curfewRuns', 'curfewZzz']),
     'meter-bulbs': (2, 1, 190, ['bulb1', 'bulb0']),
     'meter-ring': (1, 1, 170, ['ring']),
     'meter-boss': (1, 1, 330, ['gauge']),
@@ -77,7 +87,7 @@ def key_out(im):
 
 
 # Lamps drawn with a soft halo, which keeps some of the green behind it.
-LAMPLIT = {'station1', 'wheel1'}
+LAMPLIT = {'station1', 'wheel1', 'nightlight', 'mothlamp', 'lastbulb'}
 # Shown so small that they need a thicker outline, and no halo.
 METERS = {'bulb1', 'bulb0', 'ring', 'gauge'}
 
@@ -113,45 +123,68 @@ def inked(im, by):
     return ink, pad
 
 
+def cells(sheet):
+    """The frames of one sheet, trimmed: name, picture, where it sat in its cell, the size of the cell."""
+    cols, rows, high, names = SHEETS[sheet]
+    pieces = []
+    im = Image.open(os.path.join(RAW, sheet + '.jpg'))
+    pm = key_out(im)
+    ch, cw = im.height / rows, im.width / cols
+    k = high / ch
+    # A pose may reach into the next cell, so cut by connected shape: each shape belongs to
+    # the cell its middle is in.
+    labels, count = ndimage.label(pm[..., 3] > 20)
+    middles = ndimage.center_of_mass(pm[..., 3], labels, range(1, count + 1))
+    home = np.zeros(count + 1, int) - 1
+    for n, (my, mx) in enumerate(middles):
+        home[n + 1] = min(int(my // ch), rows - 1) * cols + min(int(mx // cw), cols - 1)
+    owner = home[labels]
+    # Soft edges fall outside every shape, so they go with the shape next to them.
+    near = ndimage.distance_transform_edt(labels == 0, return_distances=False, return_indices=True)
+    owner = owner[near[0], near[1]]
+    for i, name in enumerate(names):
+        if not name: continue
+        here = owner == i
+        seen = here & (pm[..., 3] > 20)
+        rows_used = np.where(seen.any(1))[0]
+        cols_used = np.where(seen.any(0))[0]
+        y0, y1 = max(rows_used[0] - 6, 0), min(rows_used[-1] + 7, im.height)
+        x0, x1 = max(cols_used[0] - 6, 0), min(cols_used[-1] + 7, im.width)
+        size = (round((x1 - x0) * k), round((y1 - y0) * k))
+        small = shrink(pm[y0:y1, x0:x1] * here[y0:y1, x0:x1, None], size)
+        if name in LAMPLIT: small = amber(small)
+        at = (round((x0 - (i % cols) * cw) * k), round((y0 - (i // cols) * ch) * k))
+        if name in METERS:
+            hard = np.asarray(small).copy()
+            hard[hard[..., 3] < 235, 3] = 0
+            small, pad = inked(Image.fromarray(hard, 'RGBA'), 4)
+            at = (at[0] - pad, at[1] - pad)
+        pieces.append((name, small, at, (round(cw * k), high)))
+    return pieces
+
+
+def kept(sheet):
+    """Cutting takes a second or two a sheet, so what has not changed is kept in out/cells."""
+    raw = os.path.join(RAW, sheet + '.jpg')
+    with open(__file__, 'rb') as f: tools = f.read().split(b'SHEETS = {')[1].split(b'\n}\n', 1)[1]
+    key = hashlib.sha1(repr((os.stat(raw).st_mtime_ns, SHEETS[sheet])).encode() + tools).hexdigest()
+    path = os.path.join(ROOT, 'out/cells', sheet + '.pickle')
+    if os.path.exists(path):
+        with open(path, 'rb') as f: was, pieces = pickle.load(f)
+        if was == key: return pieces
+    pieces = cells(sheet)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'wb') as f: pickle.dump((key, pieces), f)
+    return pieces
+
+
 def sprites():
     """One atlas: every frame trimmed, with where it came from in its cell."""
-    frames, pieces = {}, []
-    for sheet, (cols, rows, high, names) in SHEETS.items():
-        im = Image.open(os.path.join(RAW, sheet + '.jpg'))
-        pm = key_out(im)
-        ch, cw = im.height / rows, im.width / cols
-        k = high / ch
-        # A pose may reach into the next cell, so cut by connected shape: each shape belongs to
-        # the cell its middle is in.
-        labels, count = ndimage.label(pm[..., 3] > 20)
-        middles = ndimage.center_of_mass(pm[..., 3], labels, range(1, count + 1))
-        home = np.zeros(count + 1, int) - 1
-        for n, (my, mx) in enumerate(middles):
-            home[n + 1] = min(int(my // ch), rows - 1) * cols + min(int(mx // cw), cols - 1)
-        owner = home[labels]
-        # Soft edges fall outside every shape, so they go with the shape next to them.
-        near = ndimage.distance_transform_edt(labels == 0, return_distances=False, return_indices=True)
-        owner = owner[near[0], near[1]]
-        for i, name in enumerate(names):
-            if not name: continue
-            here = owner == i
-            seen = here & (pm[..., 3] > 20)
-            rows_used = np.where(seen.any(1))[0]
-            cols_used = np.where(seen.any(0))[0]
-            y0, y1 = max(rows_used[0] - 6, 0), min(rows_used[-1] + 7, im.height)
-            x0, x1 = max(cols_used[0] - 6, 0), min(cols_used[-1] + 7, im.width)
-            size = (round((x1 - x0) * k), round((y1 - y0) * k))
-            small = shrink(pm[y0:y1, x0:x1] * here[y0:y1, x0:x1, None], size)
-            if name in LAMPLIT: small = amber(small)
-            at = (round((x0 - (i % cols) * cw) * k), round((y0 - (i // cols) * ch) * k))
-            if name in METERS:
-                hard = np.asarray(small).copy()
-                hard[hard[..., 3] < 235, 3] = 0
-                small, pad = inked(Image.fromarray(hard, 'RGBA'), 4)
-                at = (at[0] - pad, at[1] - pad)
-            pieces.append((name, small, at, (round(cw * k), high)))
+    frames = {}
+    with concurrent.futures.ProcessPoolExecutor(3) as pool:
+        pieces = [p for sheet in pool.map(kept, SHEETS) for p in sheet]
     pieces.sort(key=lambda p: -p[1].height)
-    W, x, y, row = 2560, 0, 0, 0
+    W, x, y, row = 3072, 0, 0, 0  # some phones take no picture over 4096 either way
     spots = []
     for name, im, box, size in pieces:
         if x + im.width + 4 > W:
@@ -217,9 +250,14 @@ def places():
         if f.startswith('wall-'): small(f[:-4], 768, 80)
 
 
+# Drawn again with everybody in the right size: the file with a b at the end of its name is the one in use.
+AGAIN = {'page-1', 'page-2', 'page-5', 'end-3', 'end-letter'}
+
+
 def story():
     for f in sorted(os.listdir(RAW)):
         name = f[:-4]
+        if name in AGAIN: continue
         if name.startswith(('intro-', 'get-', 'end-')) or name in ('title-art', 'boss', 'boss-stoker', 'shop'): small(name, 1600, 80)
         if name.startswith('page-'): small(name, 1200, 80)
 

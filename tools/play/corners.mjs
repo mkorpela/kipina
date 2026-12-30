@@ -29,7 +29,7 @@ const bridge = async (taken, flags) => {
     const a = K.app;
     const bits = a.engine.finds.reduce((all, f, i) => ('123'.includes(f.what) || (f.what === '*' && taken) ? all | (1 << i) : all), 0);
     const pod = a.engine.stations.findIndex((m) => { const r = K.RECTS[8]; return m.col * 16 > r.x && m.col * 16 < r.x + r.w && m.row * 16 > r.y && m.row * 16 < r.y + r.h; });
-    a.goOn([2, 0, bits, pod, 0xffff, 5000, 0, flags, 0, 0, 0x7ffffff, 0, 0, 0, 1 << pod]);
+    a.goOn([3, 0, bits, pod, 0xffff, 5000, 0, flags, 0, 0, 0x7ffffff, 0, 0, 0, 1 << pod]);
     a.react({ what: K.EV.DAWN, x: 0, y: 0, value: flags & 4 ? 1 : 0 }, a.now);
   }, [taken, flags]);
   await wait(500);

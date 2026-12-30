@@ -24,15 +24,17 @@ K.ROOMS = [
   { name: 'The Bilge', line: 'Every ship has one. Nobody shows it to the guests.', after: 'The guests have asked for a tour.', wall: 'coolant', bg: 'bilge', music: 'coolant', haze: '#1c3a38', edge: '#7fc0a8', mote: 'bubble' },
   { name: 'Clocking-In Hall', line: 'Nobody goes home before the bell.', after: 'Everybody has gone home. Some of them miss it.', wall: 'boilers', bg: 'shift', music: 'bridge', haze: '#3c2026', edge: '#d8a068', mote: 'dust' },
   { name: 'The Long Window', line: 'Closed, because of the view.', after: 'Somebody very big is looking in.', wall: 'cryo', bg: 'window', music: 'outside', haze: '#232848', edge: '#c3cdf2', mote: 'star' },
+  { name: 'The Sleeping Corridor', line: 'Lights out after ten.', after: 'Somebody has left a light on. Several people have.', wall: 'crash', bg: 'sleep', music: 'cryo', haze: '#1b2240', edge: '#7f8fc9', mote: 'dust' },
 ];
 
 K.INTRO = [
   { art: 'intro-1', text: 'The starship Revontuli left for a new sun with nine thousand people on board. Every Sunday it sent a letter home.' },
   { art: 'intro-2', text: 'Then one night it put out every light it had. The last letter home was very short: "Something is following us."' },
+  { art: 'intro-order', text: 'The Warden, who looks after the ship, gave the machines one last order: "Put out every light." Nobody ever told them to stop.' },
   { art: 'intro-5', text: 'So home wrote back, and built couriers to carry the answer. Forty of them went out to look. Forty places stayed empty.' },
   { art: 'intro-3', text: 'A hundred years later, number forty-one found the ship. Not very gently.' },
   { art: 'intro-4', text: 'Courier 41 is called Kipinä, which means "spark". The job is one letter, addressed: "To whoever is still awake."' },
-  { art: 'intro-6', text: 'The lamps are dead, the doors are shut, and the old machines have forgotten what visitors are. But somebody turned these lights off. So somebody must be in.' },
+  { art: 'intro-6', text: 'The machines still follow that order. And Kipinä is a light. But an order has to come from somebody. So somebody must be in.' },
 ];
 
 // {jump}, {strike}, {dash}, {spark} become the player's own keys or buttons.
@@ -48,9 +50,20 @@ K.GIFTS = {
 
 // What the three rooms against the clock give.
 K.PRIZES = {
-  diver: { art: 'get-diver', sound: 'GLUG!', name: "Diver's Bulb", text: 'The one light on the ship that nobody could find to put out. It has been at the bottom of the drain all along. One more bulb on your string.' },
+  diver: { art: 'get-diver', sound: 'GLUG!', name: "Diver's Bulb", text: 'The one light on the ship that nobody could find to put out. It has been behind the old float tank all along. One more bulb on your string.' },
   card: { art: 'get-card', sound: 'DRRRING!', name: 'Time Card', text: 'Stamped for one whole night. When your last bulb would go out, it now works overtime and holds, once between two rests.' },
   dust: { art: 'get-dust', sound: 'SHIMMER!', name: 'Silver Dust', text: 'Something enormous once leaned on this window to look in, and it was careful not to break it. The dust it left clings to your tail. Every machine you break now leaves some static there.' },
+};
+
+// What somebody gives, by its bit. See Game.give in engine/friends.blood.
+K.GAVE = {
+  21: { short: 'Melts very old ice.', art: 'get-ember', sound: 'FOOSH!', name: "Stoker's Ember", text: '"For cold feet," says the Stoker. It melts even what has been frozen for a hundred years. There is ice like that up in the Cryo Gallery.' },
+  22: { short: 'Your tail charges while you stand still.', art: 'get-nightlight', sound: 'CLICK!', name: "Tuuli's Night Light", text: '"I asked it to leave one on," says Tuuli. "This one. You can have it, I am not scared any more." From now on your tail charges while you stand still, too.' },
+  23: { short: 'Your dash hits what it goes through.', art: 'get-streak', sound: 'TWANG!', name: 'Blue Streak', text: '"You are late," says number seventeen, and is very pleased about it. "So am I. Here, this is how we did it in the old days." Your dash now hits everything it goes through.' },
+  25: { head: 'Mainspring', note: 'A mainspring, still tight. Somebody who has stopped could use one.' },
+  26: { head: 'Fine oil', note: 'A bottle of fine oil. One drop, and anything old moves again.' },
+  31: { short: 'One more bulb on your string.', art: 'get-confiscated', sound: 'CLICK!', name: 'The Reading Bulb', text: 'The tag says: "Taken from: Tuuli, cabin 9. Reason: reading after ten." Under that, in purple crayon: "I WAS ONLY LOOKING AT THE PICTURES." One more bulb on your string.' },
+  30: { short: 'Calls out the night shift, on every deck.', art: 'get-whistle', sound: 'TWEEEET!', name: "The Warden's Whistle", text: '"It calls the night shift," says the Warden. "All of it. They would love to play again. Only blow it if you mean it." You find it in the pause menu.' },
 };
 
 // The six parcel stickers from the hall of lost parcels, and a bag of nuts.
@@ -66,11 +79,11 @@ K.STICKERS = [
 K.FIRST_STICKER = { art: 'get-sticker', sound: 'ZWIP!', text: 'From now on your swipes throw a spark. Every sticker adds its own trick to all the others.' };
 
 K.PAGES = [
-  { art: 'page-1', head: "Warden's log, day 1", text: 'Passengers loaded: 9,012. One of them bit my thumb. Her name is Tuuli and she is four. I have decided not to report it.' },
-  { art: 'page-2', head: "Warden's log, day 212", text: 'The gardener says roses need a little water. Nobody has ever told me how much a little is. Tuuli laughed so hard that she had to sit down. Note to self: do it again tomorrow.' },
+  { art: 'page-1b', head: "Warden's log, day 1", text: 'Passengers loaded: 9,012. One of them bit my thumb. Her name is Tuuli and she is four. I have decided not to report it.' },
+  { art: 'page-2b', head: "Warden's log, day 212", text: 'The gardener says roses need a little water. Nobody has ever told me how much a little is. Tuuli laughed so hard that she had to sit down. Note to self: do it again tomorrow.' },
   { art: 'page-3', head: "Warden's log, day 1,304", text: 'Something has found us. Many somethings. The biggest have wings as wide as houses, and they make no sound. Whenever we light a window, they turn towards it. The passengers are frightened. I was not built to be frightened. I have checked the locks eleven times.' },
   { art: 'page-4', head: "Warden's log, day 1,310", text: 'Everyone will sleep until it is safe. The captain stays up, because captains do. "Keep them dark, old friend," she said. "Keep them hidden. When it is over, they will send us a letter." I asked how long that takes. She said, "Oh, not long."' },
-  { art: 'page-5', head: "Warden's log, day 1,311", text: 'I put the lights out myself, so that it would be done quietly. Tuuli asked me to leave one on. I said no. I have thought about that every day since.' },
+  { art: 'page-5b', head: "Warden's log, day 1,311", text: 'I put the lights out myself, so that it would be done quietly. Tuuli asked me to leave one on. I said no. I have thought about that every day since.' },
   { art: 'page-6', head: "Warden's log, day twenty thousand and something", text: 'The captain is under the roses now. I give them a little water. I have run out of wall to count on. There is no letter.' },
   { art: 'page-7', head: "Warden's log", text: 'Something is glowing on the lower decks. No lights. That is the rule. I do not remember who made it. I do not remember what is in the round glass beds. I only remember: no lights.' },
   { art: 'page-8', head: 'Courier 41, first memory', text: '"Forty couriers went looking," he said, and tied the scarf twice so that it would hold. "You can\'t find a ship that has no lights. But somebody else never lost it. They have been circling it for a hundred years. So don\'t look for the ship, little spark. Follow the moths."' },
@@ -78,7 +91,7 @@ K.PAGES = [
 
 // Papers that nobody was meant to find.
 K.PAPERS = {
-  E: { art: 'page-council', head: 'Council notes, day 1,308', text: 'Item one: who eats whom. The crawlers eat screws. The crawlers gather under the lamps. The moths gather at the lamps too. Everything on this chart eats the thing before it, so the last arrow must point at us. Passed, eight votes to one. The one against asked if anybody had actually seen a moth eat anything.' },
+  E: { art: 'page-council', head: 'Council notes, day 1,308', text: 'Item one: who is after whom. The crawlers are after loose screws, and wait under the lamps, where screws shine. The moths gather at the lamps too. Everything on this chart is after the thing before it, so the last arrow must point at us. Passed, eight votes to one. The one against asked if anybody had actually seen a moth eat anything.' },
   M: { art: 'page-tuuli', head: 'Purple crayon, day 1,309', text: '"This is Unto. He is as big as my house. I looked and looked and he does not have a mouth. He only wants to see the lamp." Found behind a heater. Nobody showed it to the council, because it was past bedtime.' },
   L: { art: 'page-17', head: 'Courier 17', text: 'Number seventeen got here first, a long time ago. It knocked. Nobody opened. So it sat down where it could be seen from far away, held on to its letter, and kept its tail lit for whoever came next. The moths have kept it company ever since.' },
 };
@@ -93,6 +106,8 @@ K.WARDEN = {
   visit: ['I have read it nine times now. It is still good.', 'Tuuli says I should smile. I am smiling.', 'I left a lamp on for you. I left all of them on.', 'Mind your thumb around that one. She bites.'],
 };
 K.STOKER = {
+  talk: ['Nine thousand pairs of feet, and every one of them warm. You are welcome.', 'There is somebody small in the ice, up in the gallery. My ember will see to that.', 'I sing when nobody is listening. You were not listening, were you?', 'The one upstairs stopped laughing first. The lamps came later.', 'You fight like a spark plug. That is a compliment.'],
+  later: ['They came down to say thank you. All nine thousand. In a queue.', 'I am teaching the big one the second verse.', 'Tuuli wants to know if one can toast bread on me. One can.'],
   meet: 'WHO LET THE COLD IN?',
   warn: { 1: ['COMING THROUGH!', 'MIND YOUR TOES!'], 4: ['HOOOOH...', 'DEEP BREATH...'], 6: ['SHOVEL, SHOVEL!', 'HOT! HOT! HOT!'] },
   angry: 'NINE THOUSAND PAIRS OF FEET, AND ONE SHOVEL!',
@@ -100,13 +115,167 @@ K.STOKER = {
   after: 'Up the chimney with you, then. I\'ll light the big one.',
   about: 'Be gentle with the one upstairs. It used to be the funny one.',
 };
-K.LEAK = 'You landed on this ship rather hard, and it cracked the glass. Weld all three cracks before the air is gone!';
+K.LEAK = 'You landed on this ship rather hard, and it cracked the glass. The gate is shut, and the air in here runs out! Push something that floats about onto each of the three cracks. Anything fits anywhere, and every covered crack slows the leak.';
+K.BLOWN = 'The air ran out, and the wind threw you into the airlock. Whatever is on a crack stays there. In you go again!';
+K.DRAINED = 'All four are open, and the last of the water runs away. Without it the float tank has nothing to float on. What was it stuck in front of?';
+K.VALVED = 'The water sinks a little, and the old float tank sinks with it. Three more wheels, in any order you like.';
 K.RUMBLE = 'Far below, somebody very helpful has lit the big one.';
 
 K.FIRST_LAMP = 'Lamplight mends you. Far above, something heavy turns its head.';
-// What the ship gives back at nine, eighteen and twenty-seven lamps.
+
+// Tuuli, once she is out of bed, and Courier 17, once it is wound up.
+K.TUULI = {
+  up: ['Is it morning? It is still dark.', 'Oh! You are a fox. Hello, fox.', 'I am going down to Lokero now, to look at the stamps. Come and visit!'],
+  // What she has to say about what has happened, each of them once. When it fits, and the lines.
+  news: {
+    ouch: [(s) => s.hp <= 1, 'Your lights are nearly out! Sit down here. I will guard you.', 'I am very good at guarding. Nobody has ever taken this stool.'],
+    light: [() => true, 'You came! That is my night light in your tail. It looks better on you.', 'You may give it back when you are big.'],
+    ember: [(s) => s.abilities & 1 << 21, 'Did you melt all that ice with your nose?', '...With an ember. That is nearly a nose.'],
+    fox: [(s) => s.abilities & 1 << 23, 'Number seventeen is awake? Then there are two of you!', 'Ask if number seventeen wants to play. Nobody has waited longer for their turn.'],
+    wound: [(s) => K.app.has(s, 'L') && !(s.abilities & 1 << 23), 'There is a fox by the front door who will not get up?', 'My music box did that too. It was not broken. It only had to be wound.'],
+    tank: [(s) => s.drained, 'Did you let ALL the water out? Did it go glug at the end?', 'I pulled the plug in the captain\'s bath once. It went glug for an hour.', 'And there was a lamp behind the tank? So that is where it was. I counted them, you know. There was always one too few.'],
+    float: [(s) => s.seen & 1 << 17 && !s.valves, 'In the bilge there is a big red tank, and it is stuck under the ceiling. It wants to go up, and it cannot.', 'I had a balloon like that. We had to wait until it was tired.'],
+    window: [(s) => s.abilities & 1 << 20, 'You put a tea tray over a hole in the window?', 'That is very clever. I would have used jam.'],
+    bell: [(s) => s.abilities & 1 << 19, 'You stayed until the bell! I am never allowed to stay until the bell.', 'I have only heard it through a pillow.'],
+    roses: [(s) => s.abilities & 1 << 16, 'You smell of roses. Did you give them a proper drink?', 'The captain let me hold the watering can once. With both hands. I shall go and tell her that they are out.'],
+    lamps: [(s) => K.count(s.lamps) >= 9, 'It is much lighter on the stairs now. I went to the toilet all by myself.', 'Well. Lokero stood outside and sang.'],
+    chimney: [(s) => s.escaped, 'You came UP the chimney? I am not allowed to do that.', 'I asked if I was allowed to go down it, and they had to think for a long time.'],
+    looked: [(s) => s.abilities & 1 << 29, 'A big one looked at you? They do that. They want to know if you are a lamp.', '...ARE you a lamp?'],
+    copy: [(s) => s.seen & 1 << 15 && s.abilities & 4, 'There is a room upstairs that does everything you did.', 'I said BOO to it. It said nothing, but it jumped.'],
+    lamp: [(s) => s.abilities & 1 << 31, 'That is my reading lamp! It took that away from me. Twice.', 'I was not reading. I cannot read. I was looking at the pictures.'],
+    ride: [() => K.app.tips.has('ride'), 'You sat on Unto? On his BACK?', 'I want to do that now. Please. Now.'],
+    calm: [(s) => s.done, 'The red ones have blue eyes now. I like blue better.', 'One of them said good evening to me. It was the middle of the day.'],
+    lantern: [(s) => s.abilities & 1 << 27, 'You have a moth in a lantern! What is it called?', 'It is called Button now.'],
+    scarf: [() => K.options.scarf > 0, 'Your scarf was another colour before. Did you spill something?', 'I like it. It looks like the inside of a sweet.'],
+    sticker: [(s) => s.abilities & 64512, 'Who gave you a sticker? I only get one when I have been brave.', 'Were you brave? You can tell me. I bit a robot.'],
+    nuts: [(s) => s.nuts >= 120, 'You rattle when you walk. Are there nuts in your boots?', 'I would buy something. Lokero gets sad when nobody buys anything.'],
+    bonk: [(s) => s.deaths >= 8, 'When you fall down, the whole ship goes bonk. I count them.', 'I have run out of fingers. Can I use yours?'],
+    morning: [(s) => s.done, 'The Warden said good morning to me. It had practised first. I heard it through the door.', 'It said "GOOD MORNING" eleven times, and every time a little less loud.'],
+    whistle: [(s) => s.abilities & 1 << 30, 'It gave you the WHISTLE? It never gave me the whistle.', 'I know why. But still.'],
+  },
+  // And what is on her mind anyway, in any order, none of it twice before all of it has been said.
+  talk: [
+    ['Did you see Unto? He is as big as my house.', 'Not this house. The one with the red door. This one is bigger, but it is mostly stairs.'],
+    ['I bit its thumb once. The Warden\'s.', 'It tastes like spoons.'],
+    ['The Warden said no when I asked for a light.', 'But it said it very quietly.'],
+    ['Lokero lets me lick the stamps.', 'The blue ones are the best. The green ones taste of Tuesday.'],
+    ['A moth sat on my head once, and the Warden walked right past me.', 'I had to stand very, very still. I even stopped my toes.'],
+    ['Do the crawlers know that you are not a biscuit tin?', 'One of them looked at you as if you were.'],
+    ['Do you want to play hide and seek?', '...You cannot win. You glow.'],
+    ['They say that the lifts have been out of order since the night we went to bed.', 'I only pressed all the buttons once.'],
+    ['I slept for a hundred years, and I still have to brush my teeth.', 'Who makes the rules here? I want to see the paper.'],
+    ['I had a very long dream. There was a bus in it, and the bus was made of porridge.', 'I do not want to talk about it.', '...It had raisins.'],
+    ['How old are you? I am four. Or a hundred and four.', 'Lokero is looking for the right form.'],
+    ['My mother is in the ninth row. She snores.', 'That is how I know that she is fine.'],
+    ['The Warden used to read to us at bedtime, over the loudspeakers. It did all the voices.', 'They were all the same voice. It was the best part of the day.'],
+    ['What does your letter say? I can read. I can read T and I can read U.', 'Is there a U in it? Then it is probably for me.'],
+    ['I know a song. It goes: lamp, lamp, lamp, lamp, moth.', 'The second verse is the same, but louder.'],
+    ['I drew the whole ship with my purple crayon.', 'Then there was no more paper, so the engine room is on a heater.'],
+    ['Every day I asked if it was far to the new sun.', 'The captain always said: "One day less than yesterday." She was never wrong.'],
+    ['I am going to have a dog when we get there. Or a fox.', 'Do you know any foxes?'],
+    ['Are you a real fox or a post fox?', 'Post foxes are better. Real ones never bring anything.'],
+    ['Nobody gets a biscuit before everybody is up. That is the rule.', 'There are nine thousand of them. Could you hurry a bit?'],
+    ['If I swallow a nut, will a nut tree grow in my stomach?', 'Lokero wants to know. Quite soon.'],
+    ['I am not scared of the dark any more. The dark is only the Warden with the lights off.', 'I am still a bit scared of the porridge bus.'],
+  ],
+  later: [
+    ['The roses got too much water again.', 'The Warden did it on purpose. I laughed so much that I had to sit down.'],
+    ['Unto waved! With all the wings!', 'I waved back with both boots.'],
+    ['I am allowed to stay up late now. I have slept for a hundred years.', 'My mother says that it does not work like that. The Warden says that it does.'],
+    ['My mother woke up and asked if I had slept well.', 'I said no, I had visitors.'],
+    ['Everybody wants to know who turned the lights on.', 'I say that it was me and a fox. Mostly me.'],
+    ['The Warden has a new bedtime story. It is about a fox with a letter.', 'It does all the voices. They are still all the same voice.'],
+    ['We wrote a letter back. I drew Unto on it.', 'Lokero had to find a bigger envelope. Then a bigger letterbox.'],
+    ['Are you going home now?', '...You can also stay. I asked. They said yes before I had finished asking.'],
+    ['There was a queue for the biscuits. Nine thousand and eleven people.', 'I was first. I know the Warden.'],
+    ['I showed everybody my drawing from the heater. They had to carry the whole heater.', 'The council said sorry to Unto. All nine of them, one at a time.'],
+  ],
+};
+K.COURIER = {
+  stir: 'One ear moves. It has been asleep for a very, very long time.',
+  lacks: ['something loud', 'a new spring', 'a drop of oil'],
+  talk: ['I knocked for nine days. Then I thought: somebody ought to sit where the next one can see me.', 'The other thirty-nine? Still out there in the dark, tails lit, looking. The moths keep them company.', 'I counted moths to stay awake. I got to ten thousand.', 'Light the lamps, little one. The others will see them from very far away.'],
+  later: ['Thirty-nine letters, all with the same words. The Warden is reading every one of them.', 'I think I will sit here a little longer. The view is so much better now.'],
+};
+// The moths. They have no mouths, so nobody can ask them anything.
+K.MOTHS = {
+  big: 'It has looked at your light for as long as it wanted. Nobody ever held still for it before. From now on the big ones are careful with their wings.',
+  buffeted: 'As big as a boat, and it always comes for your light. Running from it does not seem to help.',
+  settled: 'There is a moth on your tail, and no light gets out from under it. The machines have lost you, but only for as long as you do not move.',
+  ride: 'It does not mind at all. It carries you wherever you steer, and one jump brings you off again.',
+};
+K.TIP_EEL = 'It is charging up. Get out of the ring, or keep still until it has forgotten you. Whoever hits it now sets it off. Afterwards it is empty.';
+// The warden of the sleeping corridor.
+K.CURFEW = {
+  sees: ['LIGHTS OUT!', 'WHO IS STILL UP?', 'IT IS PAST TEN!', 'I CAN SEE THAT!'],
+  halts: ['...hm.', '...nobody.', '...all asleep.', '...must have been a dream.'],
+  caught: ['BED. NOW.', 'AND STAY THERE.', 'NO MORE STORIES.'],
+  back: 'It brought you back to where this floor begins, and it took a bulb. It only stops when your light is out: under a moth, and without moving.',
+  off: 'Nobody up? Then I can... oh.',
+};
+// What the machines say once the order has been withdrawn, each kind in turn.
+K.CALM = {
+  0: ['Found one! And another one. Good day.', 'You have a loose screw. May I?', 'Still so shiny. I am only looking.'],
+  1: ['I am a LIGHT! Did you know? I am a light!', 'No alarm today. None at all.', 'Shall I shine on something for you?'],
+  2: ['Good evening! Oh, it is good to say that again.', 'Welcome aboard! Do come in.', 'Good evening. Good evening. Good evening!'],
+  5: ['Any luggage? Any luggage at all?', 'I could carry your letter. No? Your scarf?', 'Nine thousand suitcases, and all of them to go down!'],
+  7: ['You are on the list. I have put you on the list.', 'After you!', 'The door is open. It feels very odd.'],
+  9: ['All aboard! Hold on to a handle.', 'Next stop: the kitchen.', 'They may get off alone now. I am not crying.'],
+  10: ['We got OFF the bus!', 'I am on my way to the kitchen!'],
+  11: ['All cables in good order. Sorry about the tingling.', 'Would you like to see my favourite cable?', 'I only hum now. Listen!'],
+};
+// Climbing into the hatch when there is nowhere else to come out.
+K.ONE_STOP = 'The hatch is open, but no other station has unfolded yet. Rest at another one, and it joins the line.';
+K.TIP_FIELD = ['A curtain of static. It throws you back, but it does not hurt. Something would have to be quicker than it.', 'Dash, and the curtain has no time to push you back: {dash}.'];
+K.WHISTLED = ['The night shift is up, on every deck. They are so pleased to see you.', 'The night shift goes home. One of them waves.'];
+K.SPENT = 'This lamp has mended all it can for now. It burns bright again after your next rest.';
+K.COLD = 'Ice, a hundred years old, and something behind it glows. Your sparks do nothing to it. It would take real heat.';
+
+// What {spark} does to whatever is close by, where that needs saying.
+K.DOES = {
+  K: 'Talk', T: 'Wake up', U: 'Talk',
+  P: 'Climb in',
+  V: 'Open the drain',
+  L: (s) => (s.abilities & (1 << 23) ? 'Talk' : 'Wake it'),
+  e: (s) => (s.abilities & (1 << 21) ? 'Melt the ice' : 'Touch the ice'),
+};
+
+// Before the first steps in a place where the world works differently: the game waits, and says how.
+// Each has a picture made of the game's own drawings: name, where, how big, how it is turned.
+K.CARDS = {
+  13: { head: 'Outside', bg: 'outside', lines: ['There is hardly any weight out here. You fall slowly and jump three times as far.', 'So jump early, and steer on the way down.'], show: [['leap', 0.2, 0.62, 1], ['apex', 0.38, 0.3, 1], ['fall', 0.58, 0.45, 1]], arc: [[0.2, 0.7], [0.42, 0.02], [0.66, 0.62]] },
+  17: { head: 'The Bilge: deep water', bg: 'bilge', lines: ['The water stands nearly up to the ceiling. Four red wheels let it out, a part each, in any order.', 'Something shines in the shaft in the middle, behind an old float tank. A float goes wherever the water goes.', '{jump} is one strong stroke. A breath lasts for a while: watch the dial. Sparks go out in water.', 'Your tail glows while you swim, and an eel comes for it. When it curls up and crackles, get out of the ring, or keep still and dark.'], show: [['swim1', 0.3, 0.6, 1.1], ['eelCoil', 0.74, 0.72, 1.5]], water: 0.34 },
+  19: { head: 'The Long Window: no weight at all', bg: 'window', lines: ['Let go, and you drift on. Close to a wall you can hold on to it.', '{jump} at a wall pushes you off, hard.', 'Whatever was not tied down floats about in here. You can push it, or carry it: {spark}.'], show: [['tread', 0.22, 0.5, 1.1], ['tray', 0.44, 0.34, 0.8], ['cushion', 0.62, 0.66, 0.8], ['swim1', 0.82, 0.45, 1.1, -0.3]] },
+  18: { head: 'The Clocking-In Hall', bg: 'shift', lines: ['Whoever clocks in stays until the bell rings.', 'You do not have to beat anybody. You only have to be standing when it is over.', 'They come faster towards the end.'], show: [['idle1', 0.28, 0.6, 1.1], ['clock0', 0.5, 0.52, 1.5], ['ball1X', 0.76, 0.72, 1]] },
+  12: { head: 'The Chimney', bg: 'chimney', lines: ['The grates blow warm air. Stand in it, and it carries you up.', 'If it ever gets really hot down here: up, and do not look back.'], show: [['apex', 0.5, 0.42, 1.1], ['grate', 0.5, 0.9, 1]] },
+  20: { head: 'The Sleeping Corridor', bg: 'sleep', lines: ['Lights out after ten! A warden goes its rounds on the rail, up and down through all three floors, always at the same pace.', 'It only sees what is in front of its lamp, on the floor it is on. Then it comes, faster and faster, and stops the moment the light is out.', 'So stand still under a moth, let it roll by, and run on behind its back.'], show: [['curfewRuns', 0.24, 0.42, 1.7], ['idle1', 0.66, 0.66, 1.1], ['moth1', 0.86, 0.3, 0.8]] },
+  tube: { head: 'The tube post is running again!', bg: 'sorting', lines: ['A tail makes static, static makes sparks, and every lamp you light sends a little current back to the ship. Nine lamps are enough to blow air through the old pipes.', 'So every charging station you have used now unfolds into a stop. Rest there, climb into the hatch with {spark}, and choose where to come out.', 'The others unfold when you first rest at them.'], show: [['station1', 0.16, 0.6, 1.5], ['stop0', 0.4, 0.6, 1.6], ['stop1', 0.64, 0.52, 2], ['capsule', 0.86, 0.34, 0.8]] },
+};
+
+// The creature book. A page fills in when its creature is met. `before` is what the ship believes until somebody finds out better.
+K.BOOK = [
+  { id: 'crawler', kind: 0, art: 'crawl1', name: 'Screw crawler', text: 'It was built to pick up loose screws, and it finds them by their shine. Since the order it puts out whatever shines. You are very shiny.' },
+  { id: 'wisp', kind: 1, art: 'wisp1', name: 'Loose alarm', text: 'An alarm light that has come off its bracket. It was told to put out lights and has never noticed that it is one.' },
+  { id: 'sentry', kind: 2, art: 'awake', name: 'Door greeter', text: 'It was built to stand by a door and wish everybody a good evening. Since the order it does so with sparks.' },
+  { id: 'roller', kind: 5, art: 'roll0', name: 'Tumbler', text: 'It used to carry suitcases and was proud of its speed. There are no suitcases left. The speed is still there.' },
+  { id: 'doorman', kind: 7, art: 'door1', name: 'Doorman', text: 'Behind that shield is a list of guests. You are not on it. Nobody has been on it for a hundred years. Its back is less strict.' },
+  { id: 'stamper', kind: 8, art: 'stamper', name: 'Great stamp', text: 'It used to stamp ten thousand letters a day. It only sees well enough to hit what is under it, and it misses the letters.' },
+  { id: 'carrier', kind: 9, art: 'carry1', name: 'School bus', text: 'A pot on legs that took the kitchen helpers to work. They are still inside, and they are still not allowed to get off alone.' },
+  { id: 'mite', kind: 10, art: 'mite1', name: 'Kitchen helper', text: 'Very small, very quick, and never alone. It has waited for a hundred years to be let off the bus.' },
+  { id: 'eel', kind: 11, art: 'eel1', name: 'Cable eel', text: 'It looked after the cables under water and gave a small shock to whatever chewed on them. Since the order it gives a big one to whatever glows. After that it has to lie down for a while.' },
+  { id: 'curfew', kind: 12, art: 'curfew', name: 'The Curfew', text: 'It goes its rounds and drives at any light that is still on after ten. It has been after ten for a hundred years. When the light goes out it stops, because then everybody is asleep.' },
+  { id: 'moth', kind: 4, art: 'moth1', name: 'Lamp moth', text: 'Nobody has ever seen one eat. They come wherever there is a light, and they never do anything there except look at it.', after: 'No. Only after the light.',
+    before: { text: 'They come out of the dark wherever there is a light, and sit down on it. Nobody on board knows what they want there.', after: 'It comes straight for your tail.' } },
+  { id: 'bigmoth', kind: 4, night: true, art: 'moth2', name: 'Ship moth', text: 'As big as a boat and as light as a letter. The council thought it was hunting the ship. Nobody asked it.', after: 'It was never after you. It only wants to see the light.',
+    before: { text: 'As big as a boat, and it makes no sound. The council wrote that it was hunting the ship.', after: 'It comes straight for your light, and it does not brake.' } },
+  { id: 'night', night: true, art: 'crawl1X', name: 'The night shift', text: 'The same as by day, in red, so that everybody could get out of the way in time. They are the ones who never sat down. They hit twice as hard.' },
+  { id: 'stoker', kind: 6, art: 'stoker', name: 'The Stoker', text: 'It has kept nine thousand people warm with one shovel. It never heard about the order. It thought you were a draught.' },
+  { id: 'warden', kind: 3, art: 'guard', name: 'The Warden', text: 'It gave the order, and then it stood guard over it, until it no longer knew why. There is a dent in its thumb.' },
+];
+K.BOOK_NEW = 'New in the creature book: {n}';
+K.BOOK_BLANK = 'Not met yet';
+// What the ship gives back at eighteen and twenty-seven lamps. Nine have a card of their own.
 K.BRIGHTER = {
-  1: 'Nine lamps, and the old tube post is humming again! At a charging station, open the map with {map} and travel by tube.',
   2: 'Eighteen lamps. The ship looks almost awake, and it has found you one more bulb of health.',
   3: 'Every lamp on the ship is lit. The dark has nowhere left to sit, and your tail has caught the northern lights.',
 };
@@ -117,18 +286,24 @@ K.LOKERO = {
   first: 'A customer! Take a number, please. Forty-one? What a coincidence.',
   hello: ['Next, please! Oh. Just you.', 'Nothing for you today. Nothing for anybody, really.', 'Do mind the queue.', 'I have sorted everything twice. By colour, then by smell.'],
   thanks: ['Stamped, sealed, yours.', 'No refunds. I have lost the form.', 'A pleasure. Do come again. Please.'],
+  dyed: 'Very smart. The post has never looked better.',
   poor: 'That costs more nuts than you have. The rusty ones out there are full of them.',
   gone: 'Sold out! I have never said that before.',
   nose: 'Our old postman had a brass nose that smelled where every letter wanted to go. He left it up in the Observatory when he went to bed. Nobody has collected it.',
   voice: 'That voice? That is the Warden. It used to read bedtime stories over those loudspeakers.',
+  bell: 'The bell? It hung at the old front door. It can wake anybody. It woke me, once.',
+  tuuli: 'She licks the stamps. I have stopped asking her not to.',
   after: 'A letter going OUT? I have practised for a hundred years. ...Where does the stamp go?',
 };
 // In the order of SHELF in engine/game.blood, which knows the prices.
 K.SHELF = [
   { icon: 'mapItem', name: 'Map of the ship', text: 'Shows every room, and what is still lying in it.', bit: 256 },
+  { icon: 'bell', name: 'Front door bell', text: 'Wakes anybody, however long they have slept.', bit: 1 << 24 },
   { icon: 'oil', name: 'Quick oil', text: 'Run faster.', bit: 64 },
   { icon: 'coil2', name: 'Copper coil', text: 'Lighting a lamp takes less static.', bit: 128 },
   { icon: 'cell', name: 'Spare cell', text: 'One more bulb of health.', bit: 512 },
+  { icon: 'dyes', name: 'Scarf dyes', text: 'Four new colours. Press here again to change.', bit: 1 << 28 },
+  { icon: 'mothlamp', name: 'Moth lantern', text: 'Somebody small lives in it, and flies ahead to whatever you have missed.', bit: 1 << 27 },
 ];
 
 K.PLANTS = [
@@ -142,11 +317,17 @@ K.ENDING = [
   { art: 'end-1', text: '"Nine thousand people," said Kipinä. "All safe. You did it very well." Then it held out the letter. "Sorry it\'s late."' },
   { letter: true },
   { art: 'end-2', text: 'The Warden read it twice. "She said it would not be long," it said. Its own lamp had been out for a hundred years. It only needed a spark.' },
+  { art: 'end-eyes', text: 'Then it spoke to every deck at once. "The order about the lights is withdrawn. Thank you. That will be all." And one after another, all over the ship, red eyes turned blue.' },
   { art: 'end-moths', text: 'And out in the dark, ten thousand lost things saw a lamp in a window, and came home.' },
-  { art: 'end-3', head: "Warden's log, day 1", text: 'Passengers awake: 9,012. One of them bit my thumb. I have decided to leave the lights on.' },
+  { art: 'end-39', text: 'Behind the moths came small lights. One, then five, then thirty-nine. Every one of them had a letter, and every one of them was late.' },
+  { art: 'end-3b', head: "Warden's log, day 1", text: 'Passengers awake: 9,012. One of them bit my thumb. I have decided to leave the lights on.' },
 ];
 // Comes before the last panel if Courier 17 was found.
 K.ENDING_17 = { art: 'end-foxes', text: '"Signed for," said the Warden, and tied the blue scarf twice so that it would hold. "You were never late. We were."' };
+
+// The same if number seventeen had woken up by then, and the last panel if Tuuli had.
+K.ENDING_17_AWAKE = { art: 'end-foxes', text: 'Number seventeen brought its letter down from the roof itself. "Signed for," said the Warden, and tied the blue scarf twice so that it would hold. "You were never late. We were."' };
+K.ENDING_TUULI = 'Passengers awake: 9,012. One of them had been up for hours and was sitting on the stamps. She bit my thumb. I have decided to leave the lights on.';
 
 K.LETTER = [
   'Dear Revontuli,',
@@ -157,7 +338,7 @@ K.LETTER = [
   'P.S. This is copy number 41. We will keep sending it until somebody writes back.',
 ];
 
-K.SECRET = { art: 'end-letter', text: '"Dear Earth. Thank you for your letter. The moths are very polite. We are keeping the fox."' };
+K.SECRET = { art: 'end-letter-b', text: '"Dear Earth. Thank you for your letter. The moths are very polite. We are keeping the fox."' };
 K.SECRET_17 = '"Dear Earth. Thank you for your letters. The moths are very polite. We are keeping the foxes."';
 K.SECRET_UNTO = 'Unto still has no mouth. We checked. ';
 K.SECRET_HINT = 'One letter home still has to be written. The Warden wants its whole log first: {n} missing.';
@@ -174,7 +355,9 @@ K.FINDS = {
 
 // What the Warden says over the loudspeakers, each once in a game.
 K.SPEAKER = {
-  first: 'ATTENTION. THIS IS THE WARDEN. A LAMP IS LIT. WHOEVER DID THAT, PLEASE UNDO IT.',
+  first: 'ATTENTION. THIS IS THE WARDEN. A LAMP IS LIT. ALL MACHINES: THE ORDER STANDS. PUT OUT EVERY LIGHT. ...THE SMALL ONE WITH THE TAIL AS WELL.',
+  boots: 'SOMEBODY IS OUT OF BED. I CAN HEAR BOOTS. ...I KNOW THOSE BOOTS.',
+  bigmoth: 'IF SOMETHING LARGE COMES CLOSE TO YOUR LIGHT, DO NOT STAND THERE AND LET IT LOOK AT YOU. NOBODY KNOWS WHAT HAPPENS THEN. ...AND THAT IS ONE OF THE SMALL ONES.',
   roses: 'DO NOT WATER THE ROSES. THE ROSES GET ONE DROP EACH. I COUNT THE DROPS.',
   climb: 'NO CLIMBING. EVERYBODY KNOWS THAT. ASK ANYBODY. ...IS THERE ANYBODY?',
   five: 'FIVE LAMPS. PLEASE. SOME OF THEM ARE AS BIG AS HOUSES, AND THEY FOLLOW THE LIGHT.',
@@ -182,7 +365,7 @@ K.SPEAKER = {
   post: 'NO POST TODAY EITHER. SHE SAID IT WOULD NOT BE LONG. I HAVE COUNTED. IT IS LONG.',
   heating: 'THE HEATING IS NOT MY DEPARTMENT. WE HAVE NOT SPOKEN SINCE HE STOPPED SINGING.',
   night: 'THE NIGHT SHIFT WEARS RED, SO THAT IT IS SEEN IN TIME. IT HAS BEEN ON DUTY FOR A VERY LONG NIGHT.',
-  bilge: 'PLEASE DO NOT TURN THE RED WHEEL AT THE BOTTOM. THE OTHER THREE ARE A LONG WAY FROM IT.',
+  bilge: 'PLEASE LEAVE THE FOUR RED WHEELS ALONE. THE WATER HOLDS UP THE TANK, AND THE TANK HIDES THE... THERE IS NOTHING BEHIND THE TANK.',
   clocking: 'WHOEVER CLOCKS IN STAYS UNTIL THE BELL. THEY COME FASTER TOWARDS THE END. THEY WANT TO GO HOME TOO.',
   window: 'THE LONG WINDOW IS CLOSED. I SWITCHED OFF THE GRAVITY, SO THAT NOBODY WOULD SIT DOWN THERE AND WAVE AT THEM.',
   tight: 'THE AIR STAYS IN AGAIN. I NO LONGER KNOW WHO IT IS FOR, BUT SOMEBODY WILL WANT IT. THANK YOU. ...NOW PUT OUT THAT TAIL.',
@@ -233,8 +416,10 @@ K.LESSONS = {
   dash: '{dash} to dash',
   flare: '{jump}, then {jump} again in the air',
   again: '{jump} again!',
-  float: '{steer} to float',
   push: '{jump} at a wall to push off',
+  stroke: '{jump} for a strong stroke',
+  plug: 'Push something over it',
+  tube: '{map} to travel by tube',
   dazzle: '{spark} at a lamp. Quick!',
 };
 // On a touch screen the buttons already carry the names of the moves.
@@ -267,17 +452,17 @@ K.HUNTS = [
   { name: 'With the first move', moves: 1, what: '2' },
 ];
 K.BACKSTAGE = {
-  played: 'A test player made of code. In one run it found everything on the ship, lit every lamp, beat both guardians and reached the ending, in eleven minutes of play. It knows where things are and thinks as long as it likes between steps, so expect to need longer. In the two big fights it reacts slowly and cannot see what comes. No person has played this version from start to end yet, so whether it is fair, and fun, is for you to say.',
-  wrong: 'Late in the night the test player, wearing every sticker, landed the last blow on a guardian and the rules stopped dead. Blood named the exact line, and a test now guards it. The first fire tail looked bad enough that a person asked for a fox tail instead. A review found touch buttons that vanished and music that stayed silent on phones. Phones and controllers have only been tested in a simulated browser.',
+  played: 'A test player made of code. In one run it found everything on the ship, lit every lamp, beat both guardians and reached the ending, in less than thirteen minutes of play. It knows where things are and thinks as long as it likes between steps, so expect to need longer. In the two big fights it reacts slowly and cannot see what comes. One person has finished an earlier version, on a Steam Deck. Whether this one is fair, and fun, is for you to say.',
+  wrong: 'That person found it too easy, had three hundred nuts left and nothing to spend them on, and asked where the girl from the story was. The numbers had said that all was well. So now she can be met, water is there to swim in, and most fights are harder. Late one night the test player had landed the last blow on a guardian and the rules stopped dead. Blood named the exact line, and a test now guards it. Phones have only been tested in a simulated browser.',
   list: [
-    ['Rules', '3,900 lines of Blood and a map drawn in 790 lines of text. Together they are a 117 KB WebAssembly file.'],
-    ['Tests', '99. The largest search in them goes through 16 million situations.'],
-    ['Difficulty', 'Three made-up players fight every machine thousands of times, and a search called CMA-ES moves its numbers until the fights go as planned.'],
-    ['Page', '6,000 lines of plain JavaScript, with no libraries.'],
-    ['Pictures', '130 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
+    ['Rules', '5,400 lines of Blood and a map drawn in 810 lines of text. Together they are a 145 KB WebAssembly file.'],
+    ['Tests', '135. The largest search in them goes through 16 million situations.'],
+    ['Difficulty', 'Three made-up players fight every machine thousands of times, and a search called CMA-ES moves its numbers until the fights go as planned. One more only hammers the button, and must not get far.'],
+    ['Page', '7,700 lines of plain JavaScript, with no libraries.'],
+    ['Pictures', '160 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
     ['Music', '33 pieces ordered from lyria-4. 19 are in the game.'],
     ['Sound effects', 'No recordings. Each one is a few lines of code.'],
-    ['Price', 'About 53 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],
+    ['Price', 'About 65 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],
   ],
   full: 'This device has no room for a search that large.',
   start: 'Press a button to watch the rules of the game look for a way through the ship. This shows the whole map.',

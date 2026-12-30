@@ -26,7 +26,11 @@ K.Sound = class {
       this.fx = this.ctx.createGain();
       this.fx.connect(this.out);
       this.tunes = this.ctx.createGain();
-      this.tunes.connect(this.ctx.destination);
+      // Under water the music comes from far away.
+      this.deep = this.ctx.createBiquadFilter();
+      this.deep.type = 'lowpass';
+      this.deep.frequency.value = 20000;
+      this.tunes.connect(this.deep).connect(this.ctx.destination);
       // A short echo gives the ship its size.
       this.echo = this.ctx.createDelay(1);
       this.echo.delayTime.value = 0.19;
@@ -72,6 +76,12 @@ K.Sound = class {
     this.fx.gain.value = on * K.options.effects ** 2 * 0.9;
     this.tunes.gain.setTargetAtTime(on * K.options.music ** 2 * 0.95 * this.low, this.ctx.currentTime, 0.12);
     for (const d of this.decks) d.apply();
+  }
+
+  under(on) {
+    if (!this.ctx || this.sunk === !!on) return;
+    this.sunk = !!on;
+    this.deep.frequency.setTargetAtTime(on ? 620 : 20000, this.ctx.currentTime, on ? 0.12 : 0.3);
   }
 
   duck(on) { this.low = on ? 0.45 : 1; this.level(); }
@@ -213,6 +223,25 @@ K.Deck = class {
 };
 
 K.FX = {
+  bzzt: (s, p) => { for (let i = 0; i < 4; i++) s.tone('sawtooth', (90 + i * 23) * p, 60, 0.05, 0.16, { at: i * 0.035 }); s.noise('highpass', 2600, 7000, 0.18, 0.2, { q: 2 }); s.tone('triangle', 240 * p, 620 * p, 0.2, 0.18, { at: 0.12, echo: 1 }); },
+  splash: (s, p) => { s.noise('lowpass', 2600 * p, 300, 0.5, 0.6, { echo: 1 }); s.noise('bandpass', 900, 2400, 0.3, 0.2, { q: 1.2, at: 0.05 }); s.tone('sine', 260 * p, 70, 0.22, 0.24); for (let i = 0; i < 5; i++) s.tone('sine', (480 + i * 120) * p, (820 + i * 110) * p, 0.07, 0.07, { at: 0.16 + i * 0.06 }); },
+  surface: (s, p) => { s.noise('bandpass', 700 * p, 3000, 0.26, 0.34, { q: 1 }); for (let i = 0; i < 4; i++) s.tone('sine', (900 + i * 160) * p, (1300 + i * 120) * p, 0.06, 0.07, { at: 0.08 + i * 0.05 }); },
+  shine: (s) => { s.tone('sine', 220, 620, 0.2, 0.12, { echo: 1 }); s.noise('highpass', 3600, 6200, 0.08, 0.07); },
+  bong: (s, p) => { for (const [k, v] of [[1, 0.26], [1.52, 0.16], [2.43, 0.1], [3.9, 0.05]]) s.tone('triangle', 104 * k * p, 97 * k * p, 1.1 / k ** 0.6, v, { echo: 1 }); s.noise('lowpass', 420, 180, 0.12, 0.3); },
+  hide: (s) => { s.tone('sine', 520, 130, 0.42, 0.16, { echo: 1 }); s.noise('lowpass', 900, 160, 0.34, 0.22); },
+  melt: (s) => { s.noise('highpass', 3200, 6400, 1.1, 0.24, { echo: 1 }); for (let i = 0; i < 9; i++) s.tone('sine', 900 - i * 40, 1300 - i * 50, 0.07, 0.07, { at: 0.25 + i * 0.1 }); s.tone('triangle', 180, 90, 0.8, 0.12); },
+  moth: (s) => s.tune([10, 14, 17, 22, 17, 26], 0.11, 'sine', 0.1, 0.9),
+  flap: (s, p) => { for (let i = 0; i < 3; i++) s.noise('lowpass', 620 * p, 120, 0.16, 0.5, { at: i * 0.09 }); },
+  settle: (s, p) => { s.noise('bandpass', 1600 * p, 900, 0.09, 0.09, { q: 2 }); s.tone('sine', 1040 * p, 1240 * p, 0.22, 0.05, { echo: 1 }); },
+  grab: (s, p) => { s.noise('lowpass', 1300 * p, 320, 0.08, 0.32); s.tone('triangle', 330 * p, 420 * p, 0.09, 0.14); },
+  bell: (s) => { for (const [f, at] of [[1046, 0], [830, 0.34]]) for (const k of [1, 2.76, 5.4]) s.tone('sine', f * k, f * k * 0.995, 1.5 / k ** 0.4, 0.15 / k, { at, echo: 1 }); },
+  winding: (s) => { for (let i = 0; i < 11; i++) { s.tone('square', 700 + i * 26, 500, 0.025, 0.09, { at: i * 0.05 }); s.noise('bandpass', 2600, 1500, 0.03, 0.18, { q: 3, at: i * 0.05 }); } },
+  brake: (s, p) => { s.tone('sawtooth', 2100 * p, 1500 * p, 0.42, 0.07, { echo: 1 }); s.tone('square', 1420 * p, 1050 * p, 0.46, 0.05); s.noise('bandpass', 3600, 2400, 0.4, 0.2, { q: 4 }); },
+  crackle: (s) => { for (let i = 0; i < 12; i++) { s.noise('highpass', 3000, 6000, 0.03, 0.1 + i * 0.012, { q: 2, at: i * 0.06 }); s.tone('sawtooth', 110 + i * 16, 90, 0.04, 0.05 + i * 0.006, { at: i * 0.06 }); } },
+  shock: (s) => { s.noise('highpass', 1600, 5200, 0.42, 0.42, { echo: 1 }); s.tone('sawtooth', 980, 60, 0.4, 0.24, { echo: 1 }); for (let i = 0; i < 6; i++) s.tone('square', 1700 - i * 200, 300, 0.05, 0.1, { at: i * 0.04 }); },
+  calm: (s) => { s.tone('sine', 660, 880, 0.18, 0.12, { echo: 1 }); s.tone('sine', 990, 1320, 0.3, 0.1, { at: 0.12, echo: 1 }); },
+  grumble: (s, p) => { s.tone('sawtooth', 74 * p, 92 * p, 0.3, 0.16, { attack: 0.05, echo: 1 }); s.tone('sawtooth', 88 * p, 66 * p, 0.36, 0.16, { attack: 0.05, at: 0.26, echo: 1 }); },
+  tweet: (s) => { for (let i = 0; i < 14; i++) s.tone('sine', i % 2 ? 2350 : 2060, i % 2 ? 2060 : 2350, 0.07, 0.17, { at: i * 0.06, echo: 1 }); s.noise('bandpass', 2300, 2500, 0.95, 0.1, { q: 9 }); },
   step: (s, p) => s.noise('bandpass', 900 * p, 500, 0.05, 0.05, { q: 2 }),
   jump: (s, p) => { s.tone('triangle', 260 * p, 560 * p, 0.14, 0.2); s.noise('highpass', 1800, 4200, 0.09, 0.05); },
   kick: (s, p) => { s.tone('triangle', 330 * p, 700 * p, 0.13, 0.2); s.noise('bandpass', 1400, 500, 0.08, 0.22, { q: 3 }); },

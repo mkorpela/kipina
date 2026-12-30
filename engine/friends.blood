@@ -1,0 +1,281 @@
+/// Everybody on the ship who can be talked to, and what they give: the guardians once they are calm, Tuuli,
+/// Courier 17, and the moths. And the moths, which can cover a light.
+namespace kipina
+
+/// Old ice, the bed behind it, and the stool at the post office where Tuuli sits once she is up.
+pub const FROST: u8 = 'e'
+pub const BED: u8 = 'T'
+pub const STOOL: u8 = 'U'
+/// Who is talking, for the page.
+const SAYS_STOKER: u32 = 6
+const SAYS_COURIER: u32 = 17
+const SAYS_TUULI: u32 = 4
+/// A moth goes to a lit lamp that is this close to its home, and a lamp may be so much further off than a tail and still win.
+const LAMP_DRAWS: f32 = 190.0
+const LAMP_WINS_BY: f32 = 40.0
+/// The page of the log that tells about them.
+const MOTH_PAGE: u32 = 3
+
+/// Give an ability with a panel of its own on the page: its bit is the value.
+pub fn Game.give(mut g: Game, ability: u32) {
+    if g.abilities & ability != 0 { return }
+    g.abilities |= ability
+    g.say(GAVE, ability.trailing_zeros())
+}
+
+/// Was the only find with this letter picked up?
+pub fn Game.has_find(g: Game, what: u8) -> bool {
+    for i in 0..g.finds.len() { if g.finds[i].what == what { return g.taken & (1u32 << i.to_u32()) != 0 } }
+    false
+}
+
+/// A guardian that has calmed down, once the player stands close enough to talk or to hand it something.
+pub fn Game.guardian_in_reach(g: Game) -> Option<Mark> {
+    if !(g.room == ARENA_ROOM && g.freed) && !(g.room == FURNACE_ROOM && g.world.warm) { return .None }
+    let (x, y) = g.middle()
+    for f in g.foes {
+        if (f.kind != WARDEN && f.kind != STOKER) || f.state != KNEEL || f.clock < 150 || room_at(f.home_x, f.home_y) != g.room { continue }
+        let (wide, high) = f.size()
+        if distance(x - f.x - wide * 0.5) < 44.0 && distance(y - f.y - high * 0.6) < 40.0 { return .Some(mark_at(if f.kind == WARDEN { 'W' } else { 'K' }, f.x + wide * 0.5, f.y + high - 6.0)) }
+    }
+    .None
+}
+
+/// The Stoker hands over an ember the first time, and talks after that.
+pub fn Game.talk_to_stoker(mut g: Game) {
+    g.say(TALKED, SAYS_STOKER)
+    g.give(EMBER)
+}
+
+/// The ember melts the ice for good. Nothing else does.
+pub fn Game.melt(mut g: Game, at: Mark) {
+    let (x, y) = at.middle()
+    let warm = g.abilities & EMBER != 0
+    if warm { g.world.thawed = true }
+    g.events.push(Event { what: THAWED, x: x + TILE, y, value: if warm { 1 } else { 0 } })
+}
+
+/// Tuuli wakes up and gives away the one light that nobody would leave on for her.
+pub fn Game.talk_to_tuuli(mut g: Game, at: Mark) {
+    let (x, y) = at.middle()
+    let first = g.abilities & NIGHT_LIGHT == 0
+    g.events.push(Event { what: if at.what == BED { WOKE_TUULI } else { TALKED }, x, y, value: SAYS_TUULI })
+    if first { g.give(NIGHT_LIGHT) }
+}
+
+/// Courier 17 has slept for too long for one spark. It takes a bell, a spring and some oil.
+pub fn Game.talk_to_courier(mut g: Game) {
+    if g.abilities & STREAK != 0 {
+        g.say(TALKED, SAYS_COURIER)
+        return
+    }
+    let has: u32 = 0
+    if g.abilities & BELL != 0 { has |= 1 }
+    if g.abilities & SPRING != 0 { has |= 2 }
+    if g.abilities & OIL != 0 { has |= 4 }
+    g.say(STIRRED, has)
+    if has == 7 { g.give(STREAK) }
+}
+
+/// Has the player read about the moths? There are none to be seen until the log, or a paper, has told of
+/// them, since nobody would know what they want. A notice in the sleeping corridor tells of them as well.
+pub fn Game.knows_moths(g: Game) -> bool {
+    let pages: u32 = 0
+    for i in 0..g.finds.len() {
+        if g.taken & (1u32 << i.to_u32()) == 0 { continue }
+        let what = g.finds[i].what
+        if what == 'E' || what == 'M' || what == 'L' { return true }
+        if what == '*' { pages += 1 }
+    }
+    g.done || pages >= MOTH_PAGE || g.seen & (1u32 << CURFEW_ROOM.to_u32()) != 0
+}
+
+/// Small moths come in threes.
+pub fn flock(mut foes: Vec<Foe>, fresh: Foe) {
+    let f = fresh
+    if f.night {
+        foes.push(f)
+        return
+    }
+    if room_at(f.home_x, f.home_y) == CURFEW_ROOM {
+        // In the sleeping corridor each one minds a spot of its own.
+        f.left = 1
+        f.roam = 10.0
+        foes.push(f)
+        return
+    }
+    f.roam = 26.0
+    for i in 0..3u8 {
+        f.left = i
+        f.x = f.home_x + if i == 0 { 0.0 } else { (i.to_f32() - 1.5) * 34.0 }
+        foes.push(f)
+    }
+}
+
+/// Just read about them: here they are, everywhere that is out of sight now.
+pub fn Game.bring_moths(mut g: Game) {
+    let (x, y) = g.middle()
+    for m in g.world.marks {
+        if Foe.from_mark(m) is .Some(fresh) {
+            let f = fresh
+            f.hp = g.world.skill(f).hp
+            if f.kind == MOTH && (distance(f.home_x - x) > 280.0 || distance(f.home_y - y) > 180.0) { flock(mut g.foes, f) }
+        }
+    }
+}
+
+/// The lamp that this moth would fly round: the nearest lit one it can see, unless a tail is nearer still.
+pub fn Game.lamp_for(g: Game, f: Foe, glows: bool) -> Option<(f32, f32)> {
+    if f.rest > 0 || f.hurt > 0 || f.state == RECOVER || f.state == VOLLEY { return .None }
+    // A friend leaves any lamp for whoever stands and waits for it.
+    if f.night && g.world.friends && g.waited > 20 { return .None }
+    let (wide, high) = f.size()
+    let (x, y) = (f.x + wide * 0.5, f.y + high * 0.5)
+    let (px, py) = g.middle()
+    let near = LAMP_DRAWS * 2.0
+    if glows { near = std.num.min(near, std.f32.sqrt((px - x) * (px - x) + (py - y) * (py - y)) + LAMP_WINS_BY) }
+    let best: Option<(f32, f32)> = .None
+    let lamp: u32 = 0
+    for m in g.world.marks {
+        if m.what != 'l' { continue }
+        let lit = g.lamps & (1u32 << lamp) != 0
+        lamp += 1
+        if !lit { continue }
+        let (lx, ly) = g.world.light_of(m)
+        let far = std.f32.sqrt((lx - x) * (lx - x) + (ly - y) * (ly - y))
+        if distance(lx - f.home_x) > LAMP_DRAWS || distance(ly - f.home_y) > LAMP_DRAWS { continue }
+        if far < near && room_at(lx, ly) == g.room && g.world.clear_line(x, y, lx, ly) {
+            near = far
+            best = .Some((lx, ly))
+        }
+    }
+    best
+}
+
+// ── On a moth's back ───────────────────────────────────────────────────────
+
+/// Nobody is carrying the player.
+pub const NOBODY: u64 = 999
+/// How far below the top of its picture the back is, and how fast it flies with somebody on it.
+const SADDLE: f32 = 12.0
+const FLIGHT: f32 = 3.1
+const LIFT: f32 = 2.4
+
+/// Whoever comes down on the back of a friend stays there.
+pub fn Game.mount_up(mut g: Game) {
+    let b = g.body
+    if g.mount != NOBODY || !g.world.friends || b.grounded || b.vy < 0.0 || b.dash > 0 || b.lock > 0 { return }
+    let (x, _) = g.middle()
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.kind != MOTH || !f.night || f.hp == 0 || room_at(f.home_x, f.home_y) != g.room { continue }
+        let under = b.y + BODY_H - f.y - SADDLE
+        if under < -2.0 || under > 10.0 || distance(x - f.x - 28.0) > 22.0 { continue }
+        g.mount = i
+        f.enter(BEAR)
+        g.foes[i] = f
+        g.say(MOUNTED, 0)
+        return
+    }
+}
+
+/// Let it fly on alone.
+pub fn Game.dismount(mut g: Game) {
+    if g.mount < g.foes.len() {
+        g.foes[g.mount].enter(WANDER)
+        g.foes[g.mount].rest = 40
+    }
+    g.mount = NOBODY
+}
+
+/// It flies wherever its rider looks, but never out of its own hall.
+pub fn Game.fly(mut g: Game, input: u32) {
+    let f = g.foes[g.mount]
+    let r = ROOMS[g.room]
+    let steer: f32 = (if input & RIGHT != 0 { 1.0 } else { 0.0 }) - (if input & LEFT != 0 { 1.0 } else { 0.0 })
+    let climb: f32 = (if input & DOWN != 0 { 1.0 } else { 0.0 }) - (if input & UP != 0 { 1.0 } else { 0.0 })
+    f.vx = toward(f.vx, steer * FLIGHT, if steer == 0.0 { 0.06 } else { 0.13 })
+    f.vy = toward(f.vy, climb * LIFT + sway(f.clock) * 0.25, 0.12)
+    if steer != 0.0 {
+        f.face = steer
+        g.body.face = steer
+    }
+    f.clock += 1
+    // Moth and rider need room together.
+    let tall = 34.0 - SADDLE + BODY_H
+    let (left, top) = ((r.col * SCREEN_W).to_f32() * TILE, (r.row * SCREEN_H).to_f32() * TILE)
+    let (right, bottom) = (left + (r.wide * SCREEN_W).to_f32() * TILE, top + (r.high * SCREEN_H).to_f32() * TILE)
+    let x = std.num.clamp(f.x + f.vx, left + 4.0, right - 60.0)
+    if g.world.blocked(x + 8.0, f.y + SADDLE - BODY_H, 40.0, tall, false) { f.vx = 0.0 } else { f.x = x }
+    let y = std.num.clamp(f.y + f.vy, top + BODY_H + 4.0, bottom - 38.0)
+    if g.world.blocked(f.x + 8.0, y + SADDLE - BODY_H, 40.0, tall, false) { f.vy = 0.0 } else { f.y = y }
+    g.foes[g.mount] = f
+    g.body.x = f.x + 28.0 - BODY_W * 0.5 - f.face * 3.0
+    g.body.y = f.y + SADDLE - BODY_H
+    g.body.vx = f.vx
+    g.body.vy = 0.0
+    g.body.grounded = false
+    g.body.sliding = false
+    g.body.dash_ready = true
+    g.body.flare_ready = true
+}
+
+/// The big moths know how big they are, and keep their distance.
+pub fn Game.befriend(mut g: Game) {
+    g.abilities |= FRIENDS
+    g.world.friends = true
+}
+
+/// The spring and the oil lie about in the ship like finds, but there is no room left in the save for more
+/// finds. So they count as abilities.
+pub fn Game.pick_up_parts(mut g: Game) {
+    let (x, y) = g.middle()
+    for m in g.world.marks {
+        if m.what != 'a' && m.what != 'b' { continue }
+        let (mx, my) = m.middle()
+        if distance(x - mx) < 13.0 && distance(y - my) < 14.0 { g.give(if m.what == 'a' { SPRING } else { OIL }) }
+    }
+}
+
+// ── Moths ───────────────────────────────────────────────────────────────────
+
+pub fn Game.settled_moths(g: Game) -> u32 {
+    let n: u32 = 0
+    for f in g.foes { if f.kind == MOTH && f.state == CROUCH && room_at(f.home_x, f.home_y) == g.room { n += 1 } }
+    n
+}
+
+/// Can this one not see the player now? Only a machine that is not busy attacking can lose sight of a light.
+pub fn Game.misses(g: Game, f: Foe, covered: bool) -> bool {
+    if !covered || f.alive() || f.kind == WARDEN || f.kind == STOKER { return false }
+    f.state == WANDER || (f.kind == WISP && f.state == RUSH)
+}
+
+/// Under a moth no light gets out.
+pub fn Game.covered(g: Game) -> bool { g.settled_moths() > 0 }
+
+/// A swipe, a dash or a blow sends every moth up into the air.
+pub fn Game.shake_moths(mut g: Game) {
+    let (x, _) = g.middle()
+    let some = false
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.kind != MOTH || f.state != CROUCH { continue }
+        f.scatter(x)
+        // They are up and away before the claws come round.
+        f.swing = g.swing
+        g.foes[i] = f
+        some = true
+    }
+    if some { g.say(SCATTERED, 0) }
+}
+
+/// A blow that lands among moths sends the others off too.
+pub fn Game.scare(mut g: Game, x: f32, y: f32) {
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.kind != MOTH || f.night || f.hp == 0 || f.state == RECOVER || distance(f.x - x) > 80.0 || distance(f.y - y) > 60.0 { continue }
+        f.scatter(x)
+        g.foes[i] = f
+    }
+}

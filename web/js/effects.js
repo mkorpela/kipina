@@ -45,7 +45,8 @@ K.Effects = class {
     this.words.push({ text, x, y, size, color, burst, age: 0, life: 34, turn: (Math.random() - 0.5) * 0.35 });
   }
 
-  say(text, who, life = 100) { this.bubbles = this.bubbles.filter((b) => b.who !== who); this.bubbles.push({ text, who, age: 0, life }); }
+  // `foe` is the number of a machine, for those that have no name.
+  say(text, who, life = 100, foe) { this.bubbles = this.bubbles.filter((b) => b.who !== who); this.bubbles.push({ text, who, foe, age: 0, life }); }
 
   step() {
     for (const b of this.bits) {
@@ -84,6 +85,14 @@ K.Effects = class {
         g.arc(x, y, r, 0, 7);
         g.fillStyle = b.color;
         g.fill();
+      } else if (b.kind === 'bubble') {
+        g.globalAlpha = Math.min(1, (1 - t) * 3);
+        g.strokeStyle = b.color;
+        g.lineWidth = 0.8;
+        g.beginPath();
+        g.arc(x, y, b.size + 0.6, 0, 7);
+        g.stroke();
+        g.globalAlpha = 1;
       } else if (b.kind === 'puff') {
         g.globalAlpha = 0.85 * (1 - t);
         g.beginPath();
@@ -159,22 +168,30 @@ K.Effects = class {
     }
   }
 
-  drawBubble(g, b, x, y, left, right, small) {
+  // `top` is the upper edge of the view, where the gauges take up the left corner.
+  drawBubble(g, b, x, y, left, right, small, top) {
     const size = 9.5 * small;
     g.save();
     g.font = `${size}px Bangers, Impact, sans-serif`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     const most = 130 * small;
-    const lines = [''];
-    for (const word of b.text.split(' ')) {
-      const longer = `${lines[lines.length - 1]} ${word}`.trim();
-      if (g.measureText(longer).width > most && lines[lines.length - 1]) lines.push(word); else lines[lines.length - 1] = longer;
-    }
+    const fold = (width) => {
+      const lines = [''];
+      for (const word of b.text.split(' ')) {
+        const longer = `${lines[lines.length - 1]} ${word}`.trim();
+        if (g.measureText(longer).width > width && lines[lines.length - 1]) lines.push(word); else lines[lines.length - 1] = longer;
+      }
+      return lines;
+    };
+    // As narrow as it gets without one more line, so that no word is left over on its own.
+    let lines = fold(most);
+    for (let w = most - size; w > size * 4; w -= size) { const less = fold(w); if (less.length > lines.length) break; lines = less; }
     const wide = Math.max(...lines.map((l) => g.measureText(l).width)) / 2 + size * 0.9;
     const high = (lines.length * size * 1.12) / 2 + size * 0.6;
-    const cx = Math.min(Math.max(x, left + wide + 6), right - wide - 6);
     const cy = y - high - 8;
+    const from = left + (cy - high < top + 58 * small && x > left + 132 * small ? 142 * small : 0);
+    const cx = Math.min(Math.max(x, from + wide + 6), right - wide - 6);
     const pop = Math.min(1, b.age / 5);
     g.globalAlpha = Math.min(1, (b.life - b.age) / 8);
     g.translate(cx, cy);

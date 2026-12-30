@@ -12,6 +12,7 @@ the numbers. This happens while the game is built. Nothing adapts while somebody
 node tools/play/tune.mjs check          # is everything about as hard as it should be? (a minute)
 node tools/play/tune.mjs "wisp,warden"  # look for numbers and say what they would do
 node tools/play/tune.mjs all write      # keep the ones that are clearly better (long, uses every core)
+node tools/play/tune.mjs sense          # are hammering and stickers worth what they should be? (a minute)
 ```
 
 ## The parts
@@ -42,8 +43,19 @@ node tools/play/tune.mjs all write      # keep the ones that are clearly better 
 - Give timed rooms a real way to win first, by a player that follows the best route, then tune how much slack is left.
 - A search has no taste. Asked for a flooding room that beginners can win, ours chose water so slow that it had not
   reached the floor when the last valve turned: right numbers, no flood. Put what the player must see into the limits.
+  And no number helps a room whose rules people do not like: that one has no clock at all now.
 - If the best answer sits on a limit, find out what the limit is for before moving it.
 - Tougher versions should know one more trick. More health alone only makes them longer.
+
+- **One real game outranks all of it.** The made-up people called the ship about right. The first person to finish it
+  found it too easy, because they know the rules by heart and still play each fight as if it were the only one. After
+  that game every wish past the first deck was raised by half, and the damage of the night shift doubled.
+- When people get a new way to win (a stronger sticker, a longer dash), make a made-up person who uses it. If that one
+  comes out better off than somebody who fights, cut the new thing back, not the fights. Numbers do not settle it alone:
+  going dark by holding a button passed that check, and still felt too powerful to play with, so it went.
+- Try the laziest player too. Somebody who only runs forward and hammers one button must lose.
+- Things that get harder deeper in need a floor: measure the last deck as well, so that there is still time to dodge.
+- Fight a machine where it lives. One that hangs from a ceiling, or swims, tells nothing in an empty arena.
 
 ## What it does not tell you
 

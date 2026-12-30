@@ -27,12 +27,35 @@ Give it a stage: a save to start from in `STAGES`, and a method that does it and
 to the list in `all.sh`, and the call to the `whole` run, where the player should come to it. A stage says what it found
 in its last line, so read those, not only whether it ended.
 
+## Turn what people say into checks
+
+Notes from a real game are worth more than any run by the pilot, and they fade. For each one ask: which rule was broken,
+and what else could break it? Then write that down as a test.
+
+- "One of the stampers hung in the air" became a test that walks under every one of them and looks for its ceiling.
+- "I never met the girl from the story" became `words.mjs`: everybody the story names has to stand somewhere.
+- "What she says is a bit shallow" became `chatter.mjs`: she talks for two hundred lines and must not start on
+  anything twice before all of it is said.
+- "I did not understand what the valves were doing" was no number at all. The room had to show it, and that took two
+  tries. In the first, one valve had to come before the others, and nothing said so. Now the room starts full, every
+  valve lets out a part of the water in any order, and what is in the way goes down with it before everybody's eyes.
+- "The rooms with new physics need a short pause" became a card for each, a check that none is missing, and a test that
+  no machine waits within twelve steps of their doors.
+- "The chasing game did not play well, the machine is too fast" meant that the place was wrong, not the number. It got a
+  corridor of its own with hiding places at even distances, and a test in which somebody with slow hands gets through
+  unseen and somebody who only runs does not.
+- "It is slow on this machine" was no check at all until then. Time `painter.frame` with a tiny read-back after it, room
+  by room, on the weakest computer there is. Ours lost most of its time to big canvases that were redrawn for nothing.
+- "Too easy" and "too much money" became numbers in the tables of `tune.mjs` and `purse.mjs`.
+
 ## What to watch for
 
 - The pilot knows where things are. That a stage finishes proves that it *can* be done, not that anybody would find it.
 - In the big fights use `human: true`: it decides late and does not know the machine's next idea.
 - When a stage fails, look at where and in what state before touching the rules. Often the player only ran out of health
   on a long way, and needs a rest where a person would take one.
+- In water and without weight the search needs other steps: every direction, and strokes. The pilot changes over by
+  itself (`wet`, room 19). A new kind of place needs its own steps, or the search quietly finds no way.
 - The engine must not grow its memory during a run, or copies are no longer safe. The pilot stops if it does.
 - Runs belong to the rules they were made with. Record again after any change to the engine.
 - Look at the pictures too. `tour.mjs`, `small.mjs` and `devices.mjs` photograph every room and screen; a page without

@@ -1,11 +1,15 @@
 /// The long window. The gravity there is switched off, and the ship's air runs out through three
-/// cracks until somebody welds them shut. Kipinä has no use for air, but the passengers do.
+/// cracks. Whatever floats about in the hall and is flat enough will plug one: the wind presses it on.
+/// Kipinä has no use for air, but the passengers do.
 namespace kipina
 
-/// A crack in the glass.
+/// A crack in the glass, and a loose thing that floats about.
 pub const CRACK: u8 = 'A'
+pub const LOOSE: u8 = 'O'
 /// The row of `SKILLS` that says how hard the leak is.
-pub const LEAK_SKILL: u64 = 24
+pub const LEAK_SKILL: u64 = 28
+/// How much slower the air runs out in the gentle way to play.
+const GENTLE: f32 = 0.6
 const FULL: f32 = 100.0
 const SEALED_ALL: u8 = 7
 /// The hall begins behind the curtain and its gate.
@@ -13,17 +17,158 @@ const HALL_COL: u64 = 32
 /// Where the wind throws you when the air is gone: the floor of the airlock.
 const LOCK_COL: u64 = 25
 const LOCK_FLOOR: u64 = 6
-/// How far the wind to an open crack reaches, and how hard it pulls.
+/// How far the wind to an open crack reaches, and how hard it pulls at a fox and at a loose thing.
 const WIND_FAR: f32 = 120.0
 const WIND: f32 = 0.05
+const THING_WIND: f32 = 0.09
 /// Static in the tail for every machine broken, once it is dusted.
 const DUST_CHARGE: u8 = 2
+/// No bigger than Kipinä, so that it fits wherever it is let go.
+const THING: f32 = 10.0
+/// How near a thing must be to its crack to be sucked onto it, on its own and in somebody's paws.
+const SNAP: f32 = 12.0
+const SNAP_HELD: f32 = 30.0
+const THROW: f32 = 3.8
+/// Nothing in the paws.
+pub const EMPTY: u64 = 99
+
+/// Something that floats about in the hall, by its middle.
+@derive(Copy)
+pub struct Loose {
+    x: f32
+    y: f32
+    vx: f32
+    vy: f32
+    /// The crack it plugs, counted from 1, or 0 while it is loose.
+    plugs: u8
+    /// The last swing that hit it.
+    swing: u32
+}
 
 pub fn Game.crack_open(g: Game, nth: u64) -> bool { g.air > 0.0 && g.sealed & (1u8 << nth.to_u8()) == 0 }
 
+/// Every loose thing back where it floated, except for those that already do their job.
+pub fn Game.lay_loose(mut g: Game, all: bool) {
+    g.holding = EMPTY
+    let nth: u64 = 0
+    for m in g.world.marks {
+        if m.what != LOOSE { continue }
+        let (x, y) = m.middle()
+        let fresh = Loose { x, y, vx: 0.0, vy: 0.0, plugs: 0, swing: 0 }
+        if nth >= g.loose.len() { g.loose.push(fresh) } else if all || g.loose[nth].plugs == 0 { g.loose[nth] = fresh }
+        nth += 1
+    }
+    if g.abilities & DUST == 0 { return }
+    let crack: u64 = 0
+    for m in g.world.marks {
+        if m.what != CRACK { continue }
+        let (x, y) = m.middle()
+        g.loose[crack] = Loose { x, y, vx: 0.0, vy: 0.0, plugs: crack.to_u8() + 1, swing: 0 }
+        crack += 1
+    }
+}
+
+/// The loose thing within reach of the paws, or the one in them.
+pub fn Game.loose_in_reach(g: Game) -> Option<u64> {
+    if g.room != WINDOW_ROOM { return .None }
+    if g.holding != EMPTY { return .Some(g.holding) }
+    let (x, y) = g.middle()
+    let best: f32 = 26.0
+    let found: Option<u64> = .None
+    for i in 0..g.loose.len() {
+        let t = g.loose[i]
+        if t.plugs != 0 { continue }
+        let away = distance(t.x - x) + distance(t.y - y)
+        if away < best { best = away; found = .Some(i) }
+    }
+    found
+}
+
+/// Take hold of a loose thing, or let go of it.
+pub fn Game.grab(mut g: Game, i: u64) {
+    if g.holding == i {
+        g.holding = EMPTY
+        g.say(LET_GO, i.to_u32())
+    } else {
+        g.holding = i
+        g.say(GRABBED, i.to_u32())
+    }
+}
+
+/// A swipe knocks loose things about, and throws the one in the paws.
+pub fn Game.swat_loose(mut g: Game) {
+    if g.room != WINDOW_ROOM { return }
+    let (dx, dy): (f32, f32) = match g.aim { ABOVE => (0.0, -1.0), BELOW => (0.0, 1.0), _ => (g.body.face, 0.0) }
+    let (x, y, wide, high) = g.reach()
+    for i in 0..g.loose.len() {
+        let t = g.loose[i]
+        if t.plugs != 0 || t.swing == g.swing { continue }
+        if g.holding != i && !overlap(x, y, wide, high, t.x - THING, t.y - THING, THING * 2.0, THING * 2.0) { continue }
+        t.swing = g.swing
+        t.vx = dx * THROW + g.body.vx * 0.4
+        t.vy = dy * THROW + g.body.vy * 0.4
+        if g.holding == i { g.holding = EMPTY }
+        g.loose[i] = t
+        g.events.push(Event { what: KNOCKED, x: t.x, y: t.y, value: i.to_u32() })
+    }
+}
+
+/// Loose things sail on until something stops them, bounce off walls and go where the wind goes.
+priv fn Game.run_loose(mut g: Game) {
+    let (x, y) = g.middle()
+    let half = THING * 0.5
+    for i in 0..g.loose.len() {
+        let t = g.loose[i]
+        if t.plugs != 0 { continue }
+        let held = g.holding == i
+        if held {
+            t.x = x + g.body.face * 6.0
+            t.y = y + 1.0
+            t.vx = g.body.vx
+            t.vy = g.body.vy
+            if g.world.blocked(t.x - half, t.y - half, THING, THING, false) { t.x = x }
+        } else if overlap(g.body.x, g.body.y, BODY_W, BODY_H, t.x - half - 3.0, t.y - half - 3.0, THING + 6.0, THING + 6.0) {
+            // A nose is enough to push it.
+            t.vx = toward(t.vx, g.body.vx * 1.2 + (if t.x < x { -0.4 } else { 0.4 }), 0.35)
+            t.vy = toward(t.vy, g.body.vy * 1.2 + (if t.y < y { -0.2 } else { 0.2 }), 0.35)
+        }
+        let nth: u64 = 0
+        for m in g.world.marks {
+            if m.what != CRACK { continue }
+            if g.crack_open(nth) && t.plugs == 0 {
+                let (mx, my) = m.middle()
+                let away = std.f32.sqrt((mx - t.x) * (mx - t.x) + (my - t.y) * (my - t.y)) + 0.01
+                if away < (if held { SNAP_HELD } else { SNAP }) {
+                    t = Loose { x: mx, y: my, vx: 0.0, vy: 0.0, plugs: nth.to_u8() + 1, swing: t.swing }
+                    if held { g.holding = EMPTY }
+                    g.seal(nth, m)
+                } else if away < WIND_FAR && !held {
+                    t.vx = (t.vx + (mx - t.x) / away * THING_WIND) * 0.97
+                    t.vy = (t.vy + (my - t.y) / away * THING_WIND) * 0.97
+                }
+            }
+            nth += 1
+        }
+        if t.plugs == 0 && !held {
+            t.vx = std.num.clamp(t.vx * 0.994, -4.0, 4.0)
+            t.vy = std.num.clamp(t.vy * 0.994, -4.0, 4.0)
+            if g.stops_thing(t.x + t.vx - half, t.y - half) { t.vx = -t.vx * 0.6 } else { t.x += t.vx }
+            if g.stops_thing(t.x - half, t.y + t.vy - half) { t.vy = -t.vy * 0.6 } else { t.y += t.vy }
+        }
+        g.loose[i] = t
+    }
+}
+
+/// The gate stops a loose thing even while it stands open, so that none of them gets lost in the airlock.
+priv fn Game.stops_thing(g: Game, x: f32, y: f32) -> bool {
+    g.world.blocked(x, y, THING, THING, false) || g.world.touches(x, y, THING, THING, GATE)
+}
+
 /// The air runs out faster the more cracks are open, and its wind pulls at whoever floats by.
 pub fn Game.run_air(mut g: Game) {
-    if g.room != WINDOW_ROOM || g.abilities & DUST != 0 || g.dead > 0 || g.spiked > 0 { return }
+    if g.room != WINDOW_ROOM || g.dead > 0 || g.spiked > 0 { return }
+    g.run_loose()
+    if g.abilities & DUST != 0 { return }
     let r = ROOMS[WINDOW_ROOM]
     let (x, y) = g.middle()
     if g.air == 0.0 {
@@ -57,18 +202,19 @@ pub fn Game.run_air(mut g: Game) {
     }
     g.air -= g.world.skills[LEAK_SKILL].speed * open * if g.sturdy { GENTLE } else { 1.0 }
     if g.air > 0.0 { return }
-    // What has been welded holds. The rest freezes over again.
+    // What has been plugged holds. The rest freezes over again.
     g.air = 0.0
     g.world.shut = false
+    g.lay_loose(false)
     g.safe_x = (r.col * SCREEN_W + LOCK_COL).to_f32() * TILE + 3.0
     g.safe_y = (r.row * SCREEN_H + LOCK_FLOOR).to_f32() * TILE - BODY_H
     g.say(BLOWN_OUT, 0)
-    g.lose_bulb()
+    g.lose_bulbs(1)
     if g.hp == 0 { g.die() } else { g.spiked = 50 }
 }
 
-/// Weld a plate over a crack.
-pub fn Game.seal(mut g: Game, nth: u64, at: Mark) {
+/// Something sits on a crack, and the wind itself keeps it there.
+priv fn Game.seal(mut g: Game, nth: u64, at: Mark) {
     let (x, y) = at.middle()
     g.sealed |= 1u8 << nth.to_u8()
     g.events.push(Event { what: SEALED, x, y, value: nth.to_u32() })

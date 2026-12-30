@@ -57,7 +57,7 @@ test "a new game wakes at the start, whole, with the ship stocked" {
     assert g.hp == 4 && g.max_hp() == 4
     assert g.room == 0 && g.abilities == 0 && g.taken == 0
     assert g.finds.len() == 32
-    assert g.pods.len() == 9
+    assert g.pods.len() == 5
     let wardens: u64 = 0
     for f in g.foes { if f.kind == WARDEN { wardens += 1 } }
     assert wardens == 1
@@ -187,6 +187,11 @@ test "running fills the tail, a spark lights a lamp, and its light mends" {
     assert g.charge == 1 && g.lamps != 0
     assert g.hold(0, 100, MENDED) == 2
     assert g.hp == 4 && g.hold(0, 60, MENDED) == 0
+    // It has two mendings in it, and gets them back at the next rest.
+    g.hp = 2
+    assert g.hold(0, 200, MENDED) == 0 && g.lamp_spent(g.lamps.trailing_zeros().to_u64())
+    g.mends = [0; 32]
+    assert g.hold(0, 100, MENDED) == 2
     // It stays lit, also in a save.
     let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
     assert back.lamps == g.lamps
@@ -283,6 +288,16 @@ test "a save comes back the same and nonsense is refused" {
     assert Game.load(short, 1) is .None
     let cut: [u32; 8] = [2, 0, 0, 0, 0, 0, 0, 0]
     assert Game.load(cut, 1) is .None
+    // Version 2 knew nine charging stations. Its fifth and its ninth are still there, under other numbers.
+    let nine = save
+    nine[0] = 2
+    nine[14] = 0b1_0010_0000
+    for (was, col, row) in [(4u32, 64u64, 48u64), (8, 144, 82), (2, 64, 48), (5, 56, 65)] {
+        nine[3] = was
+        let .Some(g) = Game.load(nine, 1) else { assert false; return }
+        assert g.pods[g.pod].col == col && g.pods[g.pod].row == row
+        assert g.stops & 0b11000 == 0b11000
+    }
     // A pod that does not exist falls back to the start of the game.
     let lost = save
     lost[3] = 500
@@ -398,15 +413,15 @@ test "a game saved after the fight can still be finished, and stays finished" {
     assert later.done
 }
 
-test "after the letter the machines are gone, and a moth sits at every lit lamp" {
+test "after the letter no machine hunts any more, and a moth sits at every lit lamp" {
     let g = fresh()
     g.lamps = 0b10101
     g.done = true
     g.wake()
     let moths: u64 = 0
     for f in g.foes {
-        if f.kind == MOTH && f.roam < 40.0 { moths += 1 }
-        assert !f.hostile() || room_at(f.home_x, f.home_y) == SORTING_ROOM
+        if f.kind == MOTH && f.roam == 20.0 { moths += 1 }
+        assert f.state == CALM || !f.hostile() || room_at(f.home_x, f.home_y) == SORTING_ROOM
     }
     assert moths == 3
 }
@@ -491,8 +506,9 @@ test "a rolling tumbler is all armour, except from above" {
     g.body.face = 1.0
     g.foes[0].state = RUSH
     g.foes[0].face = -1.0
+    let whole = g.foes[0].hp
     assert g.hold(STRIKE, 2, BATTED) == 1
-    assert g.foes[0].hp == 3 && g.foes[0].face == 1.0
+    assert g.foes[0].hp == whole && g.foes[0].face == 1.0
     let _ = g.hold(0, 30, BATTED)
     g.mercy = 60
     g.foes[0].state = RUSH
@@ -504,10 +520,10 @@ test "a rolling tumbler is all armour, except from above" {
     g.strike_rest = 0
     g.freeze = 0
     assert g.hold(DOWN | STRIKE, 8, STRUCK) == 1
-    assert g.foes[0].hp == 2
+    assert g.foes[0].hp == whole - 1
 }
 
-test "moths are soft, harmless and good to bounce on" {
+test "moths are soft, good to bounce on, and worth nothing" {
     let g = fresh()
     g.abilities = CLAWS | PHASE | FLARE
     g.put(145, 14)
@@ -529,7 +545,38 @@ test "moths are soft, harmless and good to bounce on" {
         if bounced > 0 { break }
     }
     assert soft == 1 && bounced == 1
-    assert g.foes[0].hp == 1 && g.hp == 4 && g.nuts == 0
+    assert g.foes[0].hp == 0 && g.hp == 4 && g.nuts == 0
+}
+
+test "a swipe or a spark kills a moth, a big one takes more, and nobody hurts one after the letter" {
+    for big in 0..2u8 {
+        for told in 0..2u8 {
+            for spark in 0..2u8 {
+                let g = fresh()
+                g.done = told == 1
+                g.put(38, 65)
+                g.foes.clear()
+                g.abilities = if spark == 1 { RETURN } else { 0 }
+                let blows: u32 = 0
+                g.only(if big == 1 { 'w' } else { 'm' }, 39, 65)
+                g.foes[0].hp = g.world.skill(g.foes[0]).hp
+                for _ in 0..8 {
+                    if g.foes[0].hp == 0 { break }
+                    g.put(38, 65)
+                    g.body.face = 1.0
+                    g.shots.clear()
+                    g.strike = 0
+                    g.strike_rest = 0
+                    g.foes[0].x = g.body.x + if spark == 1 { 60.0 } else { 14.0 }
+                    g.foes[0].y = g.body.y + 2.0
+                    g.foes[0].enter(WANDER)
+                    g.foes[0].rest = 200
+                    blows += g.hold(STRIKE, 1, FLUFFED) + g.hold(0, 14, FLUFFED)
+                }
+                if told == 1 { assert g.foes[0].hp > 0 } else { assert g.foes[0].hp == 0 && blows == if big == 1 { 4 } else { 1 } }
+            }
+        }
+    }
 }
 
 test "outside a jump goes much higher" {
@@ -574,7 +621,8 @@ test "the Stoker uses every attack and never leaves the furnace" {
         g.hp = 4
         g.mercy = 10
         // Not in step with its attacks.
-        g.tick(if (i / 90 + i / 217) % 2 == 0 { RIGHT } else { LEFT })
+        let to_it = if g.foes[stoker_of(g)].x > g.body.x { RIGHT } else { LEFT }
+        g.tick(if i / 500 % 2 == 0 { to_it } else if (i / 90 + i / 217) % 2 == 0 { RIGHT } else { LEFT })
         let f = g.foes[stoker_of(g)]
         if f.clock == 0 {
             if f.state == RUSH { rolls += 1 }
@@ -663,25 +711,28 @@ test "the heat rises, burns, waits at the last foothold and is outrun once" {
 test "machines leave brass nuts, and Lokero sells each thing once" {
     let g = fresh()
     g.put(38, 65)
-    g.nuts = 420
+    g.nuts = 1100
     assert !g.buy(0)
     let at = Mark { what: 'N', col: 0, row: 0 }
     for m in g.world.marks { if m.what == 'N' { at = m } }
     g.put(at.col, at.row)
     let hp = g.max_hp()
-    assert g.buy(0) && !g.buy(0) && g.nuts == 380
-    assert g.buy(1) && g.buy(3) && !g.buy(9)
-    assert g.nuts == 130 && g.max_hp() == hp + 1 && g.hp == hp + 1
-    assert g.buy(2) && g.nuts == 10
+    let all: u32 = 0
+    for i in 0..SHELF.len() {
+        let had = g.nuts
+        assert g.buy(i) && !g.buy(i) && g.nuts == had - SHELF[i].0
+        all |= SHELF[i].1
+    }
+    assert !g.buy(9) && g.max_hp() == hp + 1 && g.hp == hp + 1
     let .Some(back) = Game.load(g.save(), 3) else { assert false; return }
-    assert back.nuts == 10 && back.abilities == CHART | FAST | THRIFTY | SPARE
+    assert back.nuts == g.nuts && back.abilities == all
     assert back.max_hp() == hp + 1
-    g.nuts = 39
+    g.nuts = SHELF[0].0 - 1
     g.abilities = 0
-    assert !g.buy(0) && g.nuts == 39
+    assert !g.buy(0) && g.nuts == SHELF[0].0 - 1
 }
 
-test "the shelf costs more than is given once, and no more than a curious player earns" {
+test "the shelf costs more than is given once, but nobody has to fight for hours to own it" {
     let g = fresh()
     // The stacks, both guardians and the first harvest of the nut tree.
     let once: u32 = 60 + 40
@@ -690,9 +741,14 @@ test "the shelf costs more than is given once, and no more than a curious player
     for f in g.foes { if f.kind != STAMPER && f.kind != MOTH && f.kind != WARDEN && f.kind != STOKER { machines += nuts_in(f) } }
     let all: u32 = 0
     for thing in SHELF { all += thing.0 }
-    assert all > once && all <= once + machines * 5 / 2
-    // The machines on the way to the claws nearly pay for the map.
-    assert SHELF[0].0 <= 40
+    assert all > once + machines * 2 && all <= once + machines * 6
+    // Nothing on it is small change, and the map, which everybody wants first, is no bargain.
+    let cheaper: u32 = 0
+    for thing in SHELF {
+        assert thing.0 >= 50
+        if thing.0 < SHELF[0].0 { cheaper += 1 }
+    }
+    assert cheaper >= 3
 }
 
 test "the nose is kept, although it takes the last bit there is" {
@@ -934,15 +990,16 @@ test "with Return to Sender, an orb goes back to its sentry" {
 }
 
 test "seeking and bouncing sparks reach what a straight one misses" {
-    for (stickers, expected) in [(BIG, 0u32), (SEEKING, 1u32)] {
+    // It bends a little toward what is nearly in front, and not at all toward what is overhead or behind.
+    for (stickers, col, row, expected) in [(0u32, 42u64, 64u64, 0u32), (SEEKING, 42, 64, 1), (SEEKING, 39, 62, 0), (SEEKING, 35, 64, 0)] {
         let g = fresh()
         g.put(38, 65)
-        g.only('f', 43, 62)
+        g.only('f', col, row)
         g.foes[0].hp = 9
-        g.abilities = stickers
+        g.abilities = stickers | RETURN
         g.body.face = 1.0
         let hits = g.hold(STRIKE, 1, STRUCK)
-        for _ in 0..50 { g.foes[0].y = 62.0 * TILE; hits += g.hold(0, 1, STRUCK) }
+        for _ in 0..50 { g.foes[0].x = col.to_f32() * TILE; g.foes[0].y = row.to_f32() * TILE; g.mercy = 9; hits += g.hold(0, 1, STRUCK) }
         assert hits == expected
     }
 }
@@ -1108,8 +1165,9 @@ test "a doorman is hit from behind, from above or after a slam, and not through 
     g.only('d', 39, 65)
     g.body.face = 1.0
     g.foes[0].face = -1.0
+    let whole = g.foes[0].hp
     assert g.hold(STRIKE, 2, BLOCKED) == 1
-    assert g.foes[0].hp == 4 && g.body.vx < -2.0
+    assert g.foes[0].hp == whole && g.body.vx < -2.0
     let _ = g.hold(0, 30, BLOCKED)
     // Its back is turned.
     g.put(38, 65)
@@ -1126,7 +1184,7 @@ test "a doorman is hit from behind, from above or after a slam, and not through 
     g.foes[0].clock = 0
     g.mercy = 60
     assert g.hold(STRIKE, 2, STRUCK) == 1
-    assert g.foes[0].hp == 2
+    assert g.foes[0].hp == whole - 2
 }
 
 test "a doorman comes at the player, slams its door and turns round slowly" {
@@ -1159,7 +1217,7 @@ test "the great stamp warns, comes down, stamps machines too and cannot be broke
     if Foe.from_mark(Mark { what: 'c', col: 47, row: 65 }) is .Some(f) { g.foes.push(f) }
     let warned = false
     let stamped: u32 = 0
-    for _ in 0..90 {
+    for _ in 0..60 {
         // Hold the crawler still beneath it, and the player clear of it.
         g.foes[1].x = g.foes[0].x + 3.0
         g.mercy = 9
@@ -1236,6 +1294,7 @@ test "a parcel is only kept when the player says so" {
 
 test "a long streak in the hall does not fill it with beaten machines" {
     let g = enter_hall(4)
+    let before = g.foes.len()
     for _ in 0..30 {
         let _ = g.hold(SPARK, 1, SPUN)
         for i in 0..g.foes.len() { if room_at(g.foes[i].home_x, g.foes[i].home_y) == LOST_ROOM { g.foes[i].hp = 0 } }
@@ -1244,7 +1303,7 @@ test "a long streak in the hall does not fill it with beaten machines" {
         g.hp = 4
         let _ = g.hold(0, 2, SPUN)
     }
-    assert g.foes.len() < 60
+    assert g.foes.len() < before + 12
 }
 
 test "the first lamp opens the bulkheads, and until then nothing can switch Kipinä off" {
@@ -1274,7 +1333,7 @@ test "the first lamp opens the bulkheads, and until then nothing can switch Kipi
 
 priv fn Game.nights(g: Game, room: u64) -> u32 {
     let n: u32 = 0
-    for f in g.foes { if f.night && (room == 999 || room_at(f.home_x, f.home_y) == room) { n += 1 } }
+    for f in g.foes { if f.night && f.kind != MOTH && (room == 999 || room_at(f.home_x, f.home_y) == room) { n += 1 } }
     n
 }
 
@@ -1283,12 +1342,17 @@ test "the night shift starts on the deeper decks and spreads once the boilers ar
     let first = g.nights(999)
     assert g.nights(BOILER_ROOM) > 0 && g.nights(ARCHIVE_ROOM) > 0 && g.nights(STAIR_ROOM) == 2
     assert g.nights(COOLANT_ROOM) == 0 && g.nights(CRYO_ROOM) == 0
+    // The dash wakes a few more of them.
+    g.abilities = CLAWS | PHASE
+    g.wake()
+    assert g.nights(COOLANT_ROOM) > 0 && g.nights(CRYO_ROOM) > 0 && g.nights(GREEN_ROOM) == 0
+    first = g.nights(999)
     g.world.warm = true
     g.wake()
     assert g.nights(999) > first
     assert g.nights(COOLANT_ROOM) > 0 && g.nights(CRYO_ROOM) > 0 && g.nights(OBSERVATORY_ROOM) > 0
-    // Never where somebody learns to walk, gardens or solves a puzzle.
-    for room in [0u64, 1, 2, 3, SORTING_ROOM] { assert g.nights(room) == 0 }
+    // Never where somebody learns to walk or solves a puzzle.
+    for room in [0u64, 1, SORTING_ROOM] { assert g.nights(room) == 0 }
     let gentle = Game.new(true, 7)
     gentle.world.warm = true
     gentle.wake()
@@ -1334,12 +1398,16 @@ test "each machine of the night shift knows one more trick" {
         }
         assert seen >= least && seen <= most
     }
-    // The wisp darts, and the stamp slides after whoever is below.
+    // The wisp dives twice, and the stamp slides after whoever is below.
     let slow = duel('f', false, 5)
     let quick = duel('f', true, 5)
-    assert slow.attacks(LEAP, 200) == 0 && quick.attacks(LEAP, 200) >= 1
-    let still = duel('h', false, 4)
-    let slides = duel('h', true, 4)
+    let once = slow.attacks(LEAP, 130)
+    assert once >= 1 && quick.attacks(LEAP, 130) > once
+    let still = fresh()
+    let slides = fresh()
+    // Under the low ceiling of the Cryo Gallery, since it needs one to slide along.
+    still.duel('h', false, 113, 48, 117, 46)
+    slides.duel('h', true, 113, 48, 117, 46)
     let from = slides.foes[0].x
     for _ in 0..40 {
         still.tick(0)
@@ -1485,51 +1553,299 @@ priv fn Game.spark_at(mut g: Game, m: Mark) {
     g.tick(SPARK)
 }
 
-test "the stuck valve is the lowest, and the only one that can be turned while it is dry" {
-    let g = fresh()
-    for nth in 0..3u64 { assert g.valve(nth).row < g.valve(3).row }
-    g.spark_at(g.valve(0))
-    assert g.flood == 0.0 && g.valves == 0
-    g.spark_at(g.valve(3))
-    assert g.flood > 0.0 && g.world.shut
-}
-
-test "the water rises, sinks for a while after a valve, and gives whoever it reaches a shock and a new start" {
-    let g = fresh()
-    g.world.power = true
-    g.spark_at(g.valve(3))
-    let first = g.flood
-    for _ in 0..60 { g.tick(0) }
-    assert g.flood < first
-    g.spark_at(g.valve(0))
-    let then = g.flood
-    for _ in 0..20 { g.tick(0) }
-    assert g.flood > then && g.valves == 1
-    // Now stay on the floor until it comes.
-    g.body = Body.new(g.valve(3).col.to_f32() * TILE, (g.valve(3).row + 1).to_f32() * TILE - BODY_H)
-    let hp = g.hp
-    let wet = false
-    for _ in 0..4000 {
-        g.tick(0)
-        if g.saw(DRENCHED) { wet = true; break }
+test "every valve lets out a part of the water, in any order, and none of it comes back" {
+    for first in 0..4u64 {
+        for step in [1u64, 3] {
+            let g = fresh()
+            g.foes.clear()
+            g.put(63, 87)
+            g.tick(0)
+            assert g.world.water == LEVELS[0]
+            for k in 0..4u64 {
+                let nth = (first + k * step) % 4
+                assert g.valve_ready(nth) && !g.drained
+                g.spark_at(g.valve(nth))
+                assert g.saw(TURNED) && !g.valve_ready(nth) && g.drained == (k == 3)
+                for _ in 0..260 {
+                    let was = g.world.water
+                    g.breath = 100
+                    g.mercy = 9
+                    g.tick(0)
+                    assert g.world.water >= was && g.hp == g.max_hp()
+                }
+                assert g.world.water == LEVELS[k + 1]
+                // Whoever leaves now finds it as it was left, and so does whoever wakes up again.
+                if Game.load(g.save(), 5) is .Some(h) { assert h.valves == g.valves && h.world.water == g.world.water && h.drained == g.drained } else { assert false }
+            }
+            // The second time nothing happens.
+            g.spark_at(g.valve(first))
+            assert !g.saw(TURNED)
+        }
     }
-    assert wet && g.hp == hp - 1 && g.flood == 0.0 && g.valves == 0 && !g.world.shut
-    for _ in 0..60 { g.tick(0) }
-    let (x, _) = g.middle()
-    let (vx, _) = g.valve(3).middle()
-    assert distance(x - vx) < 17.0 && g.valve_ready(3)
 }
 
-test "three valves empty the bilge for good and leave one more bulb" {
+/// Down in the pool of the bilge, over its floor, with nothing else in it.
+priv fn in_the_pool() -> Game {
     let g = fresh()
+    g.foes.clear()
+    let m = g.valve(3)
+    g.body = Body.new((m.col - 5).to_f32() * TILE, (m.row - 1).to_f32() * TILE)
+    g.room = BILGE_ROOM
+    g.tick(0)
+    g
+}
+
+test "in water every direction works, whoever does nothing rises, and at the surface a jump leads out" {
+    let g = in_the_pool()
+    assert g.was_wet
+    let (x, y) = (g.body.x, g.body.y)
+    for _ in 0..20 { g.tick(RIGHT) }
+    assert g.body.x > x + 20.0
+    for _ in 0..16 { g.tick(LEFT | DOWN) }
+    assert g.body.y > y
+    // Up to the surface, and no higher. The head is out, and the breath comes back.
+    g.valves = 3
+    for _ in 0..700 { g.tick(0) }
+    let (mx, _) = g.middle()
+    assert g.was_wet && !g.world.wet(mx, g.body.y) && g.breath == g.lungs()
+    let top = g.body.y
+    let least = top
+    for _ in 0..30 {
+        g.tick(JUMP)
+        least = std.num.min(least, g.body.y)
+    }
+    assert least < top - 30.0
+    // Under water the same button is a stroke, and a dash goes in any direction.
+    let down = in_the_pool()
+    down.tick(0)
+    down.tick(JUMP | UP)
+    assert down.body.vy < -2.5
+    let dive = in_the_pool()
+    dive.abilities = PHASE
+    dive.body.y -= 20.0
+    dive.tick(0)
+    dive.tick(DASH | DOWN)
+    assert dive.body.vy > 5.0 && dive.body.vx == 0.0
+}
+
+test "one breath lasts for so long, and then it is back to the shore with one bulb less" {
+    let g = in_the_pool()
+    let hp = g.hp
+    let n: u32 = 0
+    while !g.saw(DRENCHED) && n < 2000 { g.tick(DOWN); n += 1 }
+    assert n + 5 > g.lungs() && n < g.lungs() + 30 && g.hp == hp - 1
+    for _ in 0..90 { g.tick(0) }
+    let (x, y) = g.middle()
+    assert !g.world.wet(x, y) && g.body.grounded && g.room == BILGE_ROOM
+}
+
+/// In the shaft right under the ceiling, and in the mouth of it.
+priv fn World.corked(w: World) -> bool { w.blocked(97.0 * TILE + 3.0, 88.0 * TILE, BODY_W, BODY_H, true) }
+
+test "the float tank goes down with the water, and one more bulb is behind it" {
+    let g = fresh()
+    g.foes.clear()
     let max = g.max_hp()
-    g.spark_at(g.valve(3))
-    for nth in [2u64, 1, 0] { g.spark_at(g.valve(nth)) }
-    assert g.abilities & DIVER != 0 && g.flood == 0.0 && !g.world.shut
-    assert g.max_hp() == max + 1 && g.hp == g.max_hp()
-    assert !g.valve_ready(3) && !g.valve_ready(0)
+    g.put(63, 87)
+    g.tick(0)
+    assert g.world.corked() && g.world.float_top() == TANK_HIGH && g.max_hp() == max
+    let top = g.world.float_top()
+    for nth in [2u64, 0, 3, 1] {
+        // It corks up the shaft for as long as any water is left to go.
+        assert g.world.blocked(96.0 * TILE + 3.0, g.world.float_top() + 24.0, BODY_W, BODY_H, true) && g.world.float_top() < 94.0 * TILE + 8.0
+        assert g.world.stops(SLUICE, false)
+        g.spark_at(g.valve(nth))
+        for _ in 0..260 { g.breath = 100; g.mercy = 9; g.tick(0) }
+        assert g.world.float_top() > top
+        top = g.world.float_top()
+    }
+    // It lies on the floor of the trench, there is room over it, and the sluice door is open.
+    assert top == TANK_LOW && !g.world.corked() && !g.world.stops(SLUICE, false)
+    assert !g.world.blocked(97.0 * TILE + 3.0, 95.0 * TILE, BODY_W, 2.0 * TILE, true)
+    // The bulb is not there for the asking: somebody has to go and get it.
+    assert g.abilities & DIVER == 0 && g.max_hp() == max
+    if Game.load(g.save(), 5) is .Some(h) { assert h.drained && !h.world.corked() && h.abilities & DIVER == 0 } else { assert false }
+    g.hp = 1
+    g.put(99, 89)
+    for _ in 0..90 { g.tick(RIGHT) }
+    assert g.abilities & DIVER != 0 && g.max_hp() == max + 1 && g.hp == g.max_hp()
+    // A save from before the tank has the bulb, and so the water has run out in it.
     let save = g.save()
-    if Game.load(save, 5) is .Some(h) { assert h.abilities & DIVER != 0 && h.max_hp() == max + 1 } else { assert false }
+    save[7] = save[7] & ~(2048u32 | 61440)
+    if Game.load(save, 5) is .Some(h) { assert h.drained && !h.world.corked() && h.max_hp() == max + 1 } else { assert false }
+}
+
+test "nobody is ever caught under the float tank or inside it" {
+    for k in 0..4u8 {
+        for col in 95..100u64 {
+            for row in 96..100u64 {
+                let g = fresh()
+                g.valves = 15 >> (4 - k)
+                g.world.water = g.water_mark()
+                g.foes.retain { f => f.kind == EEL }
+                g.put(col, row)
+                if g.world.blocked(g.body.x, g.body.y, BODY_W, BODY_H, false) { continue }
+                g.foes[0].x = g.body.x
+                g.foes[0].y = g.body.y
+                g.valves = 15
+                for _ in 0..700 {
+                    g.breath = 100
+                    g.mercy = 9
+                    g.tick(UP)
+                    assert !g.world.blocked(g.body.x, g.body.y, BODY_W, BODY_H, false)
+                }
+                let f = g.foes[0]
+                assert !g.world.blocked(f.x, f.y, 26.0, 11.0, false)
+            }
+        }
+    }
+}
+
+test "from the bottom of the drained pool a stroke and a leap lead out again" {
+    let g = in_the_pool()
+    g.valves = 15
+    g.drained = true
+    for _ in 0..700 { g.breath = 100; g.tick(DOWN) }
+    assert g.world.water == LEVELS[4] && g.was_wet
+    let least = g.body.y
+    for i in 0..60u32 {
+        g.tick(if i % 12 < 6 { JUMP } else { 0 })
+        least = std.num.min(least, g.body.y)
+    }
+    assert least < 99.0 * TILE - BODY_H
+}
+
+/// Six tiles beside the lowest valve, with an eel at the valve.
+priv fn beside_an_eel() -> Game {
+    let g = in_the_pool()
+    let m = g.valve(3)
+    g.only('q', m.col + 1, m.row - 1)
+    g.body.x = (m.col - 5).to_f32() * TILE
+    g
+}
+
+test "an eel comes for a tail that glows, crackles first, and its shock fills the water around it" {
+    let g = beside_an_eel()
+    let warned: u32 = 0
+    let shocked: u32 = 0
+    for i in 0..400u32 {
+        g.breath = 100
+        // To and fro, and never clear of it.
+        g.tick(if i % 40 < 20 { RIGHT } else { LEFT })
+        if g.saw(CRACKLED) { warned = i }
+        if g.saw(DISCHARGED) {
+            shocked = i
+            break
+        }
+        assert g.hp == g.max_hp()
+    }
+    // Nobody is shocked without a fair warning.
+    assert warned > 0 && shocked > warned + 30
+    for _ in 0..30 { g.breath = 100; g.tick(0) }
+    assert g.hp == g.max_hp() - 1
+    // Then it is empty: it hangs there, and can be touched.
+    g.mercy = 0
+    assert g.foes[0].state == RECOVER
+    let left = g.hp
+    for _ in 0..40 {
+        g.breath = 100
+        g.body.x = g.foes[0].x + 8.0
+        g.body.y = g.foes[0].y
+        g.tick(0)
+    }
+    assert g.hp == left
+}
+
+test "whoever strikes an eel while it crackles sets it off" {
+    let g = beside_an_eel()
+    let i: u32 = 0
+    let warned = false
+    while !warned && i < 400 {
+        g.breath = 100
+        g.tick(if i % 40 < 20 { RIGHT } else { LEFT })
+        warned = g.saw(CRACKLED)
+        i += 1
+    }
+    assert warned && g.foes[0].state == WIND_UP && g.hp == g.max_hp()
+    // Beside its middle, and one swipe towards it.
+    g.body.x = g.foes[0].x - 12.0
+    g.body.y = g.foes[0].y - 2.0
+    g.breath = 100
+    g.mercy = 0
+    g.tick(RIGHT)
+    let after: u32 = 0
+    let gone_off = false
+    while !gone_off && after < 12 {
+        g.breath = 100
+        g.tick(if after == 0 { STRIKE } else { 0 })
+        gone_off = g.saw(DISCHARGED)
+        after += 1
+    }
+    // Long before it would have gone off by itself.
+    assert gone_off
+    assert g.foes[0].state == LEAP
+    // Whoever stays under water with it is hit once.
+    for _ in 0..30 {
+        g.breath = 100
+        g.body.y = g.foes[0].y
+        g.tick(0)
+    }
+    assert g.hp == g.max_hp() - 1
+}
+
+test "an eel finds nobody who keeps still, and uncurls when the glow goes out" {
+    let still = beside_an_eel()
+    for _ in 0..200 {
+        still.breath = 100
+        still.body.y = 98.0 * TILE
+        still.body.vy = 0.0
+        still.tick(0)
+        assert still.foes[0].state == WANDER
+    }
+    let g = beside_an_eel()
+    let curled = false
+    for i in 0..400u32 {
+        g.breath = 100
+        if curled { g.body.vy = 0.0; g.body.vx = 0.0 }
+        g.tick(if curled { 0 } else if i % 40 < 20 { RIGHT } else { LEFT })
+        if g.saw(CRACKLED) { curled = true }
+        assert !g.saw(DISCHARGED)
+        if curled && g.foes[0].state == WANDER { break }
+    }
+    assert curled && g.foes[0].state == WANDER && g.hp == g.max_hp()
+}
+
+test "a shock stays in the water, does not go round corners, and an eel on land is only a cable" {
+    let g = beside_an_eel()
+    let f = g.foes[0]
+    f.enter(LEAP)
+    f.clock = 6
+    // Close, but out of the water.
+    g.foes[0] = f
+    g.mercy = 0
+    let water = g.world.water
+    g.body.x = f.x
+    g.body.y = f.y - 30.0
+    assert f.shock(g.world) > 40.0
+    g.tick(0)
+    assert g.hp == g.max_hp() - 1
+    let dry = fresh()
+    dry.valves = 15
+    dry.world.water = LEVELS[4]
+    dry.put(73, 98)
+    dry.only('q', 73, 98)
+    for _ in 0..200 { dry.tick(0) }
+    assert dry.foes[0].state == STUNNED && dry.hp == 4 && dry.foes[0].shock(dry.world) == 0.0
+    // The same spot, dry: nothing happens there.
+    let safe = beside_an_eel()
+    safe.foes[0] = f
+    safe.mercy = 0
+    safe.valves = 15
+    safe.world.water = LEVELS[4]
+    safe.body.x = f.x
+    safe.body.y = f.y - 30.0
+    safe.tick(0)
+    assert safe.hp == safe.max_hp() && water > 0.0
 }
 
 /// Where the time clock stands.
@@ -1584,9 +1900,9 @@ test "with the time card the last bulb holds once between two rests" {
     g.world.power = true
     g.abilities |= OVERTIME
     g.hp = 1
-    g.lose_bulb()
+    g.lose_bulbs(1)
     assert g.hp == 1 && g.borrowed
-    g.lose_bulb()
+    g.lose_bulbs(1)
     assert g.hp == 0
     g.wake()
     assert !g.borrowed
@@ -1628,6 +1944,10 @@ test "without weight nothing falls, every direction is a push, and it goes on by
     let speed = g.body.vy
     for _ in 0..10 { g.tick(0) }
     assert speed < -1.0 && g.body.vy < speed * 0.7
+    // Paddling the other way stops sooner than waiting does.
+    let n: u32 = 0
+    while g.body.vy < 0.0 { g.tick(DOWN); n += 1 }
+    assert n < 12
     for _ in 0..60 { g.tick(DOWN | RIGHT) }
     assert g.body.vy > 0.0 && g.body.x > x
 }
@@ -1649,7 +1969,58 @@ test "whoever touches a wall can kick off it in any direction" {
     assert g.body.vy <= speed
 }
 
-test "the leak begins behind the gate, and the air runs slower with every crack that is welded" {
+/// Bring loose thing `i` to a crack.
+priv fn Game.plug(mut g: Game, i: u64, nth: u64) {
+    let (x, y) = g.crack(nth).middle()
+    g.loose[i].x = x
+    g.loose[i].y = y + 4.0
+    g.tick(0)
+}
+
+test "a loose thing is pushed, taken along, thrown and sucked onto a crack" {
+    let g = at_the_window()
+    assert g.loose.len() == 4
+    let (x, y) = (g.loose[0].x, g.loose[0].y)
+    // A spark takes hold, and then it goes wherever the fox goes.
+    g.body = Body.new(x - 16.0, y - 7.0)
+    g.tick(0)
+    g.tick(SPARK)
+    assert g.holding == 0
+    for _ in 0..40 { g.tick(UP) }
+    assert g.loose[0].y < y - 20.0 && distance(g.loose[0].x - g.body.x) < 20.0
+    // A swipe throws it, and it sails on by itself.
+    g.body.face = 1.0
+    let from = g.loose[0].x
+    g.tick(STRIKE)
+    for _ in 0..12 { g.tick(0) }
+    assert g.holding == EMPTY && g.loose[0].x > from + 25.0
+    // Without anybody's help the wind takes it the last bit of the way.
+    let (cx, cy) = g.crack(2).middle()
+    g.loose[0].x = cx - 60.0
+    g.loose[0].y = cy
+    g.loose[0].vx = 0.0
+    g.loose[0].vy = 0.0
+    let n: u32 = 0
+    while g.loose[0].plugs == 0 && n < 300 { g.mercy = 9; g.tick(0); n += 1 }
+    assert g.loose[0].plugs == 3 && g.sealed == 4
+}
+
+@timeout(ms: 60000)
+test "loose things never get stuck in a wall or out of the hall" {
+    let g = at_the_window()
+    g.air = 0.0
+    g.abilities |= DUST
+    let left = (ROOMS[WINDOW_ROOM].col * SCREEN_W).to_f32() * TILE
+    for round in 0..3000u32 {
+        for i in 0..g.loose.len() {
+            if round % 90 == (i * 20).to_u32() { g.loose[i].vx = (random(mut g.rng) % 80).to_f32() / 10.0 - 4.0; g.loose[i].vy = (random(mut g.rng) % 80).to_f32() / 10.0 - 4.0 }
+        }
+        g.tick(0)
+        for t in g.loose { assert t.x > left + 32.0 && !g.world.blocked(t.x - 5.0, t.y - 5.0, 10.0, 10.0, false) }
+    }
+}
+
+test "the leak begins behind the gate, and the air runs slower with every crack that is plugged" {
     let g = at_the_window()
     assert g.air > 0.0 && g.world.shut
     let lost: [f32; 3] = [0.0; 3]
@@ -1657,16 +2028,16 @@ test "the leak begins behind the gate, and the air runs slower with every crack 
         let before = g.air
         for _ in 0..30 { g.tick(0) }
         lost[nth] = before - g.air
-        if nth < 2 { g.spark_at(g.crack(nth)) }
+        if nth < 2 { g.plug(nth, nth) }
     }
     assert g.sealed == 3
     assert lost[0] > lost[1] && lost[1] > lost[2] && lost[2] > 0.0
 }
 
-test "when the air is gone the wind throws you into the airlock, and what is welded holds" {
+test "when the air is gone the wind throws you into the airlock, and what is plugged holds" {
     let g = at_the_window()
     let hp = g.hp
-    g.spark_at(g.crack(1))
+    g.plug(2, 1)
     let gone = false
     for _ in 0..6000 {
         g.mercy = 9
@@ -1682,14 +2053,15 @@ test "when the air is gone the wind throws you into the airlock, and what is wel
     g.body = Body.new((r.col * SCREEN_W + 36).to_f32() * TILE, (r.row * SCREEN_H + 5).to_f32() * TILE)
     g.tick(0)
     assert g.air > 0.0 && !g.crack_open(1) && g.crack_open(0) && g.crack_open(2)
-    g.spark_at(g.crack(0))
-    g.spark_at(g.crack(2))
+    assert g.loose[2].plugs == 2 && g.loose[0].plugs == 0
+    g.plug(0, 0)
+    g.plug(1, 2)
     assert g.abilities & DUST != 0 && g.air == 0.0 && !g.world.shut && g.hp == g.max_hp()
     // Now it holds for good, in a save too.
     g.body = Body.new((r.col * SCREEN_W + 36).to_f32() * TILE, (r.row * SCREEN_H + 5).to_f32() * TILE)
     for _ in 0..30 { g.tick(0) }
     assert g.air == 0.0
-    if Game.load(g.save(), 5) is .Some(h) { assert h.abilities & DUST != 0 } else { assert false }
+    if Game.load(g.save(), 5) is .Some(h) { assert h.abilities & DUST != 0 && h.loose[0].plugs == 1 && h.loose[3].plugs == 0 } else { assert false }
 }
 
 test "the gentle way to play leaves more time for the leak" {
@@ -1735,4 +2107,666 @@ test "with dust in the tail every broken machine gives static" {
         }
         assert g.charge == charge
     }
+}
+
+// ── What the first person to finish the game asked for ─────────────────────
+
+test "the great stamp never hangs where there is no ceiling" {
+    let g = fresh()
+    for m in g.world.marks {
+        if m.what != 'h' { continue }
+        let r = ROOMS[room_at(m.col.to_f32() * TILE, m.row.to_f32() * TILE)]
+        for night in [false, true] {
+            let assert .Some(fresh) = Foe.from_mark(m)
+            let f = fresh
+            f.night = night
+            assert f.hangs(g.world, f.x)
+            let hung: u32 = 0
+            for i in 0..1600u32 {
+                // Somebody walks to and fro through the whole room under it.
+                let way = i % 400
+                let px = m.col.to_f32() * TILE + if way < 200 { way.to_f32() - 100.0 } else { 300.0 - way.to_f32() }
+                let shots: Vec<Shot> = []
+                let events: Vec<Event> = []
+                f.step(g.world, px, (m.row + 3).to_f32() * TILE, mut shots, mut events, mut g.rng)
+                if f.state != WANDER { continue }
+                assert f.hangs(g.world, f.x)
+                hung += 1
+            }
+            assert hung > 10 && f.x >= (r.col * SCREEN_W).to_f32() * TILE
+        }
+    }
+}
+
+test "nobody waits at the door of a room where the world works differently" {
+    let g = fresh()
+    for room in [OUTSIDE_ROOM, BILGE_ROOM, SHIFT_ROOM, WINDOW_ROOM] {
+        let r = ROOMS[room]
+        let (left, top) = (r.col * SCREEN_W, r.row * SCREEN_H)
+        let (right, floor) = (left + r.wide * SCREEN_W, top + r.high * SCREEN_H)
+        for m in g.world.marks {
+            if m.col < left || m.col >= right || m.row < top || m.row >= floor { continue }
+            let machine = false
+            if Foe.from_mark(m) is .Some(f) { machine = f.hostile() }
+            if !machine { continue }
+            // Twelve steps from every gap in the outer wall, so that there is time to learn how it goes.
+            for row in top..floor {
+                for col in left..right {
+                    if col != left && col + 1 != right && row != top && row + 1 != floor { continue }
+                    if g.world.blocked(col.to_f32() * TILE + 4.0, row.to_f32() * TILE + 4.0, 8.0, 8.0, false) { continue }
+                    let far = distance(col.to_f32() - m.col.to_f32()) + distance(row.to_f32() - m.row.to_f32())
+                    assert far > 12.0
+                }
+            }
+        }
+    }
+}
+
+@timeout(ms: 120000)
+test "no machine ends up in a wall or in another room, whatever the player does" {
+    for night in [false, true] {
+        let g = fresh()
+        g.long_night = night
+        g.restock(999)
+        for i in 0..g.foes.len() {
+            let f = g.foes[i]
+            if !f.hostile() { continue }
+            let (wide, high) = f.size()
+            let home = room_at(f.home_x, f.home_y)
+            let px: f32 = f.x
+            let py: f32 = f.y
+            for n in 0..900u32 {
+                if n % 45 == 0 {
+                    px = f.home_x + (random(mut g.rng) % 300).to_f32() - 150.0
+                    py = f.home_y + (random(mut g.rng) % 120).to_f32() - 60.0
+                }
+                g.shots.clear()
+                g.events.clear()
+                f.step(g.world, px, py, mut g.shots, mut g.events, mut g.rng)
+                assert !g.world.blocked(f.x, f.y, wide, high, false)
+                assert room_at(f.x + wide * 0.5, f.y + high * 0.5) == home || f.kind == WISP
+            }
+        }
+    }
+}
+
+test "static gives a little and throws back whoever has no dash, without a scratch" {
+    // The curtain at the west end of the Cryo Gallery.
+    let g = fresh()
+    g.put(93, 48)
+    g.foes.clear()
+    let edge: f32 = 95.0 * TILE - BODY_W
+    let most: f32 = 0.0
+    let thrown = false
+    for _ in 0..90 {
+        g.tick(RIGHT)
+        most = std.num.max(most, g.body.x)
+        if g.saw(REPELLED) { thrown = true; break }
+    }
+    assert thrown && most <= edge && g.hp == 4
+    for _ in 0..8 { g.tick(RIGHT) }
+    assert g.body.x < edge - 12.0
+    // With the dash there is nothing to it.
+    g.abilities = PHASE
+    for _ in 0..60 { g.tick(0) }
+    g.tick(DASH | RIGHT)
+    let again = g.hold(RIGHT, 40, REPELLED)
+    assert again == 0 && g.body.x > 97.0 * TILE
+}
+
+/// A moth, sitting where the player stands.
+priv fn Game.under_moth(mut g: Game) {
+    let (x, y) = g.middle()
+    if Foe.from_mark(Mark { what: 'm', col: cell(x).to_u64(), row: cell(y).to_u64() }) is .Some(fresh) {
+        let f = fresh
+        f.state = CROUCH
+        g.foes.push(f)
+    }
+}
+
+test "machines pass by whoever sits still under a moth" {
+    for under in 0..2u8 {
+        let g = duel('t', false, 8)
+        g.world.shut = false
+        g.charge = 9
+        if under == 1 { g.under_moth() }
+        assert (g.hold(0, 150, FIRED) > 0) == (under == 0)
+        assert g.covered() == (under == 1)
+    }
+    // A crawler is a machine like the others: it walks right past.
+    for under in 0..2u8 {
+        let g = duel('c', false, 5)
+        g.charge = 9
+        if under == 1 { g.under_moth() }
+        assert (g.hold(0, 300, HURT) > 0) == (under == 0)
+    }
+    // Curling up alone hides nothing.
+    let g = duel('t', false, 8)
+    g.world.shut = false
+    g.charge = 9
+    assert g.hold(DOWN, 150, FIRED) > 0
+}
+
+test "a machine in the middle of its attack is not fooled" {
+    let g = duel('c', false, 4)
+    let f = g.foes[0]
+    for (kind, night, state, x, blind) in [
+        (SENTRY, false, WANDER, 60.0f32, true), (SENTRY, false, WIND_UP, 60.0, false), (WISP, false, RUSH, 60.0, true),
+        (TUMBLER, true, WANDER, 90.0, true), (TUMBLER, false, WANDER, 20.0, true),
+        (CRAWLER, false, WANDER, 90.0, true), (CRAWLER, false, RUSH, 40.0, false), (EEL, false, WANDER, 90.0, true), (WARDEN, false, WANDER, 90.0, false),
+    ] {
+        f.kind = kind
+        f.night = night
+        f.state = state
+        f.x = g.body.x + x
+        f.y = g.body.y
+        assert g.misses(f, true) == blind && !g.misses(f, false)
+    }
+}
+
+test "a moth settles on whoever stands still, and is gone with the first step" {
+    let g = fresh()
+    g.foes.clear()
+    g.put(20, 65)
+    let home = g.body
+    for i in 0..3u8 {
+        if Foe.from_mark(Mark { what: 'm', col: 18 + i.to_u64(), row: 60 }) is .Some(fresh) {
+            let f = fresh
+            f.left = i
+            g.foes.push(f)
+        }
+    }
+    // Nobody comes to a tail with nothing in it.
+    g.charge = 0
+    let _ = g.hold(0, 200, SETTLED)
+    g.charge = 3
+    g.body = home
+    assert g.hold(0, 400, SETTLED) == 1 && g.covered() && g.settled_moths() == 1
+    assert g.hold(RIGHT, 4, SCATTERED) == 1 && !g.covered()
+    // Nobody sits down on somebody who walks, and then the next one has its turn.
+    let settled: u32 = 0
+    for i in 0..6u32 { settled += g.hold(if i % 2 == 0 { RIGHT } else { LEFT }, 20, SETTLED) }
+    assert settled == 0
+    let waited: u32 = 0
+    while !g.covered() && waited < 400 { g.tick(0); waited += 1 }
+    assert waited > 15 && waited < 120
+    assert g.hold(STRIKE, 2, SCATTERED) == 1 && !g.covered()
+    // They stay near their home.
+    g.put(38, 65)
+    g.foes.retain { f => f.kind == MOTH }
+    assert g.hold(0, 400, SETTLED) == 0 && !g.covered()
+}
+
+test "nobody sees a moth before the third page of the log, or a paper, has told about them" {
+    let g = fresh()
+    let pages: Vec<u64> = []
+    for i in 0..g.finds.len() { if g.finds[i].what == '*' { pages.push(i) } }
+    g.taken = (1u32 << pages[0].to_u32()) | (1u32 << pages[1].to_u32())
+    g.restock(999)
+    assert g.moths() == 0 && !g.knows_moths()
+    let third = g.finds[pages[2]]
+    g.put(third.col, third.row)
+    assert g.knows_moths() && g.moths() > 9
+    // They do not turn up out of thin air.
+    let (x, y) = g.middle()
+    for f in g.foes { if f.kind == MOTH { assert distance(f.x - x) > 200.0 || distance(f.y - y) > 113.0 } }
+    let all = fresh()
+    all.taken = 1u32 << index_of(all, 'E').to_u32()
+    all.restock(999)
+    assert all.moths() >= g.moths()
+}
+
+priv fn Game.moths(g: Game) -> u32 {
+    let n: u32 = 0
+    for f in g.foes { if f.kind == MOTH { n += 1 } }
+    n
+}
+
+test "a lit lamp is brighter than a tail, and moths come back to it after a scare" {
+    let g = fresh()
+    let lamp = find_mark(g, 'l')
+    g.put(lamp.col - 1, lamp.row)
+    g.charge = 9
+    let (lx, ly) = g.world.light_of(lamp)
+    g.only('m', lamp.col - 2, lamp.row - 3)
+    // With the lamp dark it takes the tail, but not once the lamp is lit.
+    assert g.hold(0, 400, SETTLED) == 1
+    g.lamps = 1
+    g.charge = 9
+    g.only('m', lamp.col - 2, lamp.row - 3)
+    assert g.hold(0, 500, SETTLED) == 0
+    let (wide, high) = g.foes[0].size()
+    assert distance(g.foes[0].x + wide * 0.5 - lx) < 30.0 && distance(g.foes[0].y + high * 0.5 - ly) < 24.0
+    g.foes[0].scatter(lx - 40.0)
+    let _ = g.hold(0, 40, SETTLED)
+    assert distance(g.foes[0].x + wide * 0.5 - lx) > 30.0 || distance(g.foes[0].y + high * 0.5 - ly) > 24.0
+    assert g.hold(0, 500, SETTLED) == 0
+    assert distance(g.foes[0].x + wide * 0.5 - lx) < 30.0 && distance(g.foes[0].y + high * 0.5 - ly) < 24.0
+}
+
+test "a big moth knocks whoever runs about, until somebody holds still and lets it look" {
+    let g = fresh()
+    g.foes.clear()
+    g.put(145, 14)
+    g.charge = 9
+    g.only('w', 145, 9)
+    // Somebody who walks to and fro is run over, but not hurt. A spark says nothing to it.
+    let hit: u32 = 0
+    for i in 0..12u32 { hit += g.hold(if i % 2 == 0 { RIGHT } else { LEFT }, 40, BUFFETED) }
+    assert hit >= 1 && g.hp == 4 && !g.world.friends
+    g.foes[0].enter(WANDER)
+    g.foes[0].rest = 0
+    assert g.hold(0, 40, LOOKED) == 0
+    assert g.hold(0, 600, LOOKED) == 1 && g.world.friends
+    let calm: u32 = 0
+    for i in 0..12u32 { calm += g.hold(if i % 2 == 0 { RIGHT } else { LEFT }, 40, BUFFETED) }
+    assert calm == 0
+    let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
+    assert back.world.friends
+}
+
+test "the Stoker gives an ember, the ember melts the ice, and Tuuli under it gives away her night light" {
+    let g = fresh()
+    let ice = find_mark(g, FROST)
+    let bed = find_mark(g, BED)
+    g.foes.clear()
+    // Without the ember it is only cold.
+    g.spark_at(ice)
+    assert g.saw(THAWED) && !g.world.thawed
+    g.world.warm = true
+    g.wake()
+    g.put(172, 82)
+    let _ = g.hold(0, 170, TALKED)
+    let stoker = g.foes[stoker_of(g)]
+    g.body.x = stoker.x - 14.0
+    g.tick(0)
+    g.tick(SPARK)
+    assert g.saw(TALKED) && g.saw(GAVE) && g.abilities & EMBER != 0
+    g.tick(0)
+    g.tick(SPARK)
+    assert g.saw(TALKED) && !g.saw(GAVE)
+    g.foes.clear()
+    assert g.world.blocked(ice.col.to_f32() * TILE + 16.0, ice.row.to_f32() * TILE, 8.0, 8.0, false)
+    g.spark_at(ice)
+    assert g.world.thawed && !g.world.blocked(ice.col.to_f32() * TILE + 16.0, ice.row.to_f32() * TILE, 8.0, 8.0, false)
+    g.spark_at(bed)
+    assert g.saw(WOKE_TUULI) && g.abilities & NIGHT_LIGHT != 0
+    // Then she sits at the post office, and the tail fills while standing still.
+    g.spark_at(find_mark(g, STOOL))
+    assert g.saw(TALKED)
+    g.charge = 0
+    let _ = g.hold(0, 200, 0)
+    assert g.charge >= 1
+    let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
+    assert back.world.thawed && back.abilities & (EMBER | NIGHT_LIGHT) == EMBER | NIGHT_LIGHT
+}
+
+priv fn find_mark(g: Game, what: u8) -> Mark {
+    for m in g.world.marks { if m.what == what { return m } }
+    Mark { what, col: 0, row: 0 }
+}
+
+test "Courier 17 wakes up for a bell, a spring and some oil, and for nothing less" {
+    let g = fresh()
+    let old = find_mark(g, 'L')
+    g.foes.clear()
+    g.spark_at(old)
+    assert g.has_find('L')
+    for part in [b"a", b"b"] {
+        g.tick(0)
+        g.spark_at(old)
+        assert g.saw(STIRRED) && g.abilities & STREAK == 0
+        let m = find_mark(g, part[0])
+        g.put(m.col, m.row)
+    }
+    assert g.abilities & (SPRING | OIL) == SPRING | OIL
+    g.foes.clear()
+    g.spark_at(old)
+    assert g.abilities & STREAK == 0
+    g.abilities |= BELL
+    g.tick(0)
+    g.spark_at(old)
+    assert g.saw(GAVE) && g.abilities & STREAK != 0
+    g.tick(0)
+    g.spark_at(old)
+    assert g.saw(TALKED)
+}
+
+test "with the blue streak a dash hits what it goes through, once" {
+    for (streak, hits) in [(0u32, 0u32), (STREAK, 1)] {
+        let g = fresh()
+        g.put(33, 65)
+        g.only('t', 36, 65)
+        g.abilities = PHASE | streak
+        g.body.face = 1.0
+        assert g.hold(DASH | RIGHT, 18, STRUCK) == hits
+        // And there is time to get clear, which there is not without it.
+        assert (g.hp == 4) == (streak != 0)
+    }
+}
+
+test "the night shift hits twice as hard, except in the gentle way to play" {
+    for (gentle, night, left) in [(false, false, 3u8), (false, true, 2), (true, true, 6)] {
+        let g = Game.new(gentle, 3)
+        g.world.power = true
+        g.put(38, 65)
+        g.only('c', 38, 65)
+        g.foes[0].night = night
+        let _ = g.hold(0, 3, HURT)
+        assert g.hp == left
+    }
+}
+
+test "whatever runs at you is quicker on the deeper decks" {
+    let w = World.new()
+    for kind in [CRAWLER, TUMBLER, MITE] {
+        let .Some(fresh) = Foe.from_mark(Mark { what: 'c', col: 40, row: 65 }) else { assert false; return }
+        let f = fresh
+        f.kind = kind
+        let shallow = w.skill(f)
+        let r = ROOMS[ARCHIVE_ROOM]
+        f.home_x = (r.col * SCREEN_W + 5).to_f32() * TILE
+        f.home_y = (r.row * SCREEN_H + 5).to_f32() * TILE
+        let deep = w.skill(f)
+        assert deep.warn < shallow.warn && deep.speed > shallow.speed && deep.rest < shallow.rest
+        // Never so quick that nobody can get out of the way.
+        assert deep.warn >= 10
+    }
+}
+
+test "the Warden lends out its whistle after the ending, and it calls the machines back" {
+    let g = enter_arena()
+    g.freed = true
+    g.wake()
+    assert !g.whistle(true)
+    g.deliver()
+    assert g.done && g.abilities & WHISTLE == 0
+    g.deliver()
+    assert g.abilities & WHISTLE != 0
+    g.wake()
+    let quiet = g.nights(999)
+    assert g.whistle(true) && g.nights(999) > quiet + 15
+    let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
+    assert back.long_night && g.whistle(false) && g.nights(999) == quiet
+}
+
+test "a big moth that has had its look comes down to whoever waits, and carries them round the hall" {
+    let g = fresh()
+    g.foes.clear()
+    g.put(150, 14)
+    g.only('w', 166, 4)
+    g.befriend()
+    assert g.hold(0, 400, MOUNTED) == 0
+    let f = g.foes[0]
+    let feet = g.body.y + BODY_H
+    // Beside the fox, with its back low enough for one hop, and not on top of it.
+    assert f.y + 12.0 < feet && f.y + 12.0 > feet - 40.0
+    assert distance(f.x + 28.0 - g.body.x - 5.0) > 25.0 && distance(f.x + 28.0 - g.body.x - 5.0) < 60.0
+    let up: u32 = 0
+    let from_x = f.x + 28.0
+    for i in 0..90u32 {
+        let (x, _) = g.middle()
+        let way = if x < from_x - 6.0 { RIGHT } else if x > from_x + 6.0 { LEFT } else { 0 }
+        g.tick(if g.mount == NOBODY { way | if i < 14 { JUMP } else { 0 } } else { 0 })
+        for e in g.events { if e.what == MOUNTED { up += 1 } }
+    }
+    assert up == 1 && g.mount == 0
+    // Round the whole hall, into every corner and wall. It never leaves it and is never stuck in anything.
+    let left: f32 = 9999.0
+    let right: f32 = 0.0
+    let top: f32 = 9999.0
+    let seed: u64 = 77
+    let hold: u32 = 0
+    for i in 0..6000u32 {
+        if i % 45 == 0 {
+            seed = (seed * 48271 + 11) % 2147483647
+            let way = [LEFT, RIGHT, UP, DOWN, LEFT | UP, RIGHT | UP, LEFT | DOWN, RIGHT | DOWN][seed / 97 % 8]
+            hold = way
+        }
+        g.tick(if i < 500 { RIGHT | UP } else if i < 1100 { LEFT | UP } else { hold })
+        assert g.mount == 0 && g.room == OUTSIDE_ROOM && g.hp >= 4
+        assert !g.world.blocked(g.body.x, g.body.y, BODY_W, BODY_H, false)
+        left = std.num.min(left, g.body.x)
+        right = std.num.max(right, g.body.x)
+        top = std.num.min(top, g.body.y)
+    }
+    assert left < 126.0 * TILE && right > 170.0 * TILE && top < 3.0 * TILE
+    // One jump, and off again.
+    let from = g.body.y
+    assert g.hold(JUMP, 3, HOPPED_OFF) == 1 && g.mount == NOBODY && g.body.y < from
+    // Whoever is not a friend yet is no seat.
+    let h = fresh()
+    h.foes.clear()
+    h.put(150, 14)
+    h.only('w', 150, 11)
+    assert h.hold(JUMP, 60, MOUNTED) == 0
+}
+
+/// Somebody with the hands of a person: runs to the next moth, needs a moment to stop, and sets off again some
+/// time after the warden has gone by or left the floor. Answers how often it was caught.
+priv fn sneak(mut g: Game, waits: bool, pause: u32) -> u32 {
+    // Where to go, floor by floor, and whether there is a moth to hide under.
+    let stops: [(u64, u64, bool); 13] = [
+        (158, 99, true), (167, 99, true), (175, 99, true), (176, 96, false), (176, 94, false), (172, 94, true), (163, 94, true),
+        (155, 94, true), (152, 91, false), (153, 89, false), (158, 89, true), (166, 89, true), (174, 89, true),
+    ]
+    let caught: u32 = 0
+    let slow: u32 = 0
+    let clear: u32 = 0
+    let at: u64 = 0
+    for _ in 0..9000 {
+        if at == stops.len() {
+            g.tick(RIGHT)
+        } else {
+            let (col, row, moth) = stops[at]
+            let tx = col.to_f32() * TILE + 3.0
+            let ty = (row + 1).to_f32() * TILE - BODY_H
+            let there = distance(g.body.x - tx) < 9.0 && distance(g.body.y - ty) < 4.0 && g.body.grounded
+            if there {
+                slow += 1
+                let f = g.foes[curfew_of(g)]
+                let gone = f.state == WANDER && (distance(f.y - g.body.y) > 50.0 || (g.body.x - f.x) * f.face < -30.0)
+                clear = if gone { clear + 1 } else { 0 }
+                if (moth && waits && g.covered() && clear > pause) || (!waits && slow > 14) || (!moth && slow > 2) {
+                    at += 1
+                    slow = 0
+                    clear = 0
+                }
+                g.tick(0)
+            } else {
+                slow = 0
+                let way = if g.body.x < tx - 5.0 { RIGHT } else if g.body.x > tx + 5.0 { LEFT } else { 0 }
+                let high = g.body.y > ty + 6.0 && distance(g.body.x - tx) < 14.0
+                g.tick(way | if high && (g.body.grounded || g.body.vy < 0.0) { JUMP } else { 0 })
+            }
+        }
+        for e in g.events {
+            if e.what != CAUGHT { continue }
+            caught += 1
+            at = e.value.to_u64() * 5
+        }
+        if g.abilities & CONFISCATED != 0 || caught > 3 { return caught }
+    }
+    99
+}
+
+priv fn curfew_of(g: Game) -> u64 {
+    for i in 0..g.foes.len() { if g.foes[i].kind == CURFEW { return i } }
+    999
+}
+
+test "the sleeping corridor can be crossed from moth to moth, but not by running" {
+    let g = fresh()
+    g.abilities = CLAWS | PHASE
+    g.put(148, 99)
+    assert g.hold(RIGHT, 40, ENTERED) == 1 && g.room == CURFEW_ROOM
+    let moths: u32 = 0
+    for f in g.foes { if f.kind == MOTH && room_at(f.home_x, f.home_y) == CURFEW_ROOM { moths += 1 } }
+    assert moths == 9
+    assert sneak(mut g, true, 25) == 0
+    // Quick or slow to set off, it goes about as well.
+    for pause in [10u32, 40, 60, 90] {
+        let other = fresh()
+        other.put(148, 99)
+        other.hold(RIGHT, 40, 0)
+        assert sneak(mut other, true, pause) <= 1
+        assert other.abilities & CONFISCATED != 0
+    }
+    assert g.abilities & CONFISCATED != 0 && g.hp == 5 && g.foes[curfew_of(g)].state == KNEEL
+    // It stays asleep, and the bulb stays won.
+    let .Some(back) = Game.load(g.save(), 1) else { assert false; return }
+    assert back.max_hp() == 5 && back.foes[curfew_of(back)].state == KNEEL
+    // The fastest fox there can be, dashing all the way, is caught on the first floor.
+    let h = fresh()
+    h.abilities = CLAWS | PHASE | FAST | AIRMAIL
+    h.put(148, 99)
+    let caught: u32 = 0
+    for i in 0..500u32 {
+        h.tick(RIGHT | if i % 4 == 0 { DASH } else { 0 })
+        for e in h.events { if e.what == CAUGHT { caught += 1 } }
+        if caught > 0 { break }
+    }
+    assert caught == 1 && h.hp == 3
+}
+
+test "the warden goes its rounds on time, and sees a light only ahead of it on its own floor" {
+    let g = fresh()
+    g.put(148, 99)
+    assert g.hold(RIGHT, 40, ENTERED) == 1
+    let warden = curfew_of(g)
+    // Nobody in the door is any business of it. Two rounds take equally long, and it shows itself soon.
+    g.put(151, 99)
+    let (ends, last, long): (u32, u32, u32) = (0, 0, 0)
+    let first: u32 = 0
+    for i in 0..3000u32 {
+        g.tick(0)
+        let f = g.foes[warden]
+        assert f.state == WANDER
+        if first == 0 && distance(f.y + 21.0 - 1576.0) < 1.0 { first = i }
+        if f.roam == 0.0 && f.rest == 49 {
+            assert ends < 2 || i - last == long
+            long = i - last
+            last = i
+            ends += 1
+        }
+    }
+    assert first > 60 && first < 200
+    assert ends >= 3 && long < 1200
+    // A light on every spot of the ship's longest corridor, with the warden at every place of its round.
+    let seen: u32 = 0
+    for up in 0..2u8 {
+        for k in 0..63u64 {
+            for spot in [(156u64, 99u64), (164, 99), (172, 99), (170, 94), (160, 94), (158, 89), (171, 89)] {
+                let h = fresh()
+                h.put(spot.0, spot.1)
+                h.hold(0, 2, 0)
+                h.foes.retain { f => f.kind == CURFEW }
+                let w = curfew_of(h)
+                h.foes[w].enter(WANDER)
+                h.foes[w].start_round((k.to_f32() * 20.0, up))
+                let was = h.foes[w]
+                let news = h.hold(0, 1, SPOTTED)
+                let same = distance(was.y + 21.0 - h.body.y) < 40.0 && distance(was.y - h.foes[w].y) < 0.1
+                if news > 0 {
+                    seen += 1
+                    assert same && (h.body.x - was.x - 7.0) * h.foes[w].face > -12.0
+                } else {
+                    assert !same || (h.body.x - was.x - 7.0) * was.face < 12.0 || h.foes[w].rest > 0 || h.foes[w].roam == 0.0
+                }
+            }
+        }
+    }
+    assert seen > 100
+}
+
+test "under a moth the warden stops dead, rolls on past, and comes again with the light" {
+    let g = fresh()
+    g.put(148, 99)
+    g.hold(RIGHT, 30, 0)
+    // To the first moth, and stand.
+    for _ in 0..200 { if g.body.x < 158.0 * TILE { g.tick(RIGHT) } else { break } }
+    let warden = curfew_of(g)
+    assert g.hold(0, 90, SETTLED) == 1 && g.covered()
+    // It rolls by overhead, both ways, and nothing happens.
+    let by: u32 = 0
+    for _ in 0..500 {
+        let before = g.foes[warden].x > g.body.x
+        g.tick(0)
+        assert g.hp == 4 && g.foes[warden].state != RUSH
+        if g.foes[warden].x > g.body.x != before && distance(g.foes[warden].y - g.body.y) < 50.0 { by += 1 }
+    }
+    assert by == 2
+    // Until the light is on again in front of it.
+    let news: u32 = 0
+    for _ in 0..1200 {
+        let f = g.foes[warden]
+        let ahead = distance(f.y - g.body.y) < 50.0 && (g.body.x - f.x) * f.face > 60.0
+        news += g.hold(if ahead { RIGHT } else { 0 }, 1, SPOTTED)
+        if news > 0 { break }
+    }
+    assert news == 1 && !g.covered()
+    // Under the next one it stops dead again.
+    let halts: u32 = 0
+    for _ in 0..300 { halts += g.hold(if g.body.x < 167.0 * TILE { RIGHT } else { 0 }, 1, HALTED) }
+    assert halts <= 1
+    // Whoever does not hide is caught, loses one bulb and is put down at the start of the floor.
+    let caught: u32 = 0
+    for i in 0..1500u32 { caught += g.hold(if i % 40 < 20 { RIGHT } else { LEFT }, 1, CAUGHT) }
+    assert caught >= 1 && g.hp <= 3
+    // Nothing that a fox can do breaks it.
+    assert g.foes[curfew_of(g)].hp > 0
+}
+
+test "after the letter every machine is calm, until somebody blows the whistle" {
+    let g = fresh()
+    g.deliver()
+    let calm: u32 = 0
+    for f in g.foes {
+        if f.state == CALM { calm += 1 }
+        assert !f.hostile() || f.state == CALM || room_at(f.home_x, f.home_y) == SORTING_ROOM || room_at(f.home_x, f.home_y) == g.room
+    }
+    assert calm > 25
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.state != CALM { continue }
+        let h = fresh()
+        h.done = true
+        h.world.power = true
+        h.foes = [f]
+        let (wide, high) = f.size()
+        h.body.x = f.x + wide * 0.5
+        h.body.y = f.y + high - BODY_H
+        h.room = room_at(f.home_x, f.home_y)
+        h.charge = 9
+        let hello: u32 = 0
+        for k in 0..900u32 {
+            h.tick(if k % 60 == 30 { STRIKE } else { 0 })
+            for e in h.events {
+                if e.what == GREETED { hello += 1 }
+                assert e.what != HURT
+            }
+            assert h.foes[0].state == CALM
+            assert h.foes[0].hp == f.hp
+            let now = h.foes[0]
+            assert !h.world.blocked(now.x, now.y, wide, high, false) || h.world.blocked(f.x, f.y, wide, high, false)
+        }
+        // The great stamps hang too high for a chat.
+        assert hello >= 1 || f.kind == STAMPER
+    }
+    g.abilities |= WHISTLE
+    assert g.whistle(true)
+    for f in g.foes { assert f.state != CALM }
+}
+
+test "a station on the line of the tube post opens its hatch for whoever is plugged in" {
+    let g = fresh()
+    g.foes.clear()
+    let at = g.pods[1]
+    g.put(at.col, at.row)
+    g.hold(0, 10, 0)
+    assert g.resting
+    assert g.hold(SPARK, 2, BOARDING) == 0
+    g.tick(0)
+    g.bright = 1
+    assert g.hold(SPARK, 2, BOARDING) == 1
 }

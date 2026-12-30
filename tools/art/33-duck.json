@@ -1,0 +1,15 @@
+{
+ "style": "",
+ "jobs": [
+  {
+   "name": "props-15",
+   "prompt": "Sprite sheet for a side-scrolling game: exactly 3 separate drawings side by side in one row, one per cell of a clean grid of 3 columns and 1 row, evenly spaced, generous empty margin around each, nothing overlapping, nothing cut off. Background: perfectly flat pure green #00FF00, no floor, no water, no shadow, no grid lines, no glow around the shapes, no loose effects. Comic-book style like the reference image: bold dark ink outlines, warm painted colours, a little worn and old. The three drawings: 1 A GIANT RUBBER BATH DUCK, strict side view facing LEFT, plump and round, faded yellow rubber with an orange beak, one patched spot, a few water stains and a very serious expression, sitting upright as if floating; 2 THE SAME GIANT RUBBER BATH DUCK, same size, half out of air, sagging and tilted over on its side with a surprised look, as if it had just sunk to the floor; 3 AN OLD DIVER'S LAMP: one round warm glowing light bulb inside a brass wire cage with a brass screw base, standing upright, wet, about a third of the size of the duck.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "get-diver"
+   ],
+   "plain": true
+  }
+ ]
+}

@@ -16,31 +16,31 @@ pub struct Skill {
 
 /// For every kind of machine its ordinary self, then the night shift. Last the three rooms against
 /// the clock, which read the numbers in their own way.
-pub const SKILLS: [Skill; 25] = [
+pub const SKILLS: [Skill; 29] = [
     // the crawler
     Skill { hp: 3, warn: 26, speed: 2.1, rest: 70, span: 42 },
     Skill { hp: 5, warn: 18, speed: 2.76, rest: 40, span: 46 },
     // the wisp
-    Skill { hp: 2, warn: 24, speed: 1.25, rest: 90, span: 26 },
+    Skill { hp: 3, warn: 24, speed: 1.41, rest: 90, span: 26 },
     Skill { hp: 4, warn: 30, speed: 1.35, rest: 117, span: 21 },
     // the sentry
-    Skill { hp: 3, warn: 34, speed: 2.0, rest: 50, span: 18 },
-    Skill { hp: 4, warn: 25, speed: 2.12, rest: 20, span: 18 },
+    Skill { hp: 3, warn: 26, speed: 1.83, rest: 34, span: 18 },
+    Skill { hp: 5, warn: 27, speed: 2.42, rest: 15, span: 18 },
     // the Warden
-    Skill { hp: 48, warn: 34, speed: 4.63, rest: 42, span: 61 },
+    Skill { hp: 60, warn: 35, speed: 5.72, rest: 32, span: 65 },
     Skill { hp: 34, warn: 36, speed: 4.0, rest: 44, span: 54 },
     // the moth
     Skill { hp: 1, warn: 0, speed: 0.6, rest: 0, span: 0 },
-    Skill { hp: 1, warn: 0, speed: 0.6, rest: 0, span: 0 },
+    Skill { hp: 4, warn: 0, speed: 0.6, rest: 0, span: 0 },
     // the tumbler
-    Skill { hp: 3, warn: 24, speed: 2.5, rest: 50, span: 130 },
-    Skill { hp: 4, warn: 24, speed: 2.7, rest: 50, span: 130 },
+    Skill { hp: 4, warn: 32, speed: 2.53, rest: 66, span: 167 },
+    Skill { hp: 5, warn: 31, speed: 3.46, rest: 73, span: 106 },
     // the Stoker
-    Skill { hp: 26, warn: 41, speed: 3.63, rest: 48, span: 66 },
+    Skill { hp: 38, warn: 35, speed: 3.96, rest: 47, span: 79 },
     Skill { hp: 22, warn: 36, speed: 3.3, rest: 50, span: 70 },
     // the doorman
-    Skill { hp: 4, warn: 24, speed: 3.2, rest: 40, span: 50 },
-    Skill { hp: 5, warn: 18, speed: 3.4, rest: 18, span: 32 },
+    Skill { hp: 5, warn: 24, speed: 3.58, rest: 65, span: 28 },
+    Skill { hp: 6, warn: 23, speed: 3.45, rest: 27, span: 33 },
     // the great stamp
     Skill { hp: 1, warn: 14, speed: 0.97, rest: 19, span: 34 },
     Skill { hp: 1, warn: 16, speed: 0.92, rest: 33, span: 53 },
@@ -50,17 +50,41 @@ pub const SKILLS: [Skill; 25] = [
     // the mites inside it
     Skill { hp: 1, warn: 16, speed: 1.9, rest: 50, span: 0 },
     Skill { hp: 1, warn: 13, speed: 2.3, rest: 36, span: 0 },
-    // the flood: frames the water sinks after each valve, how fast it moves, how far down it starts
-    Skill { hp: 1, warn: 636, speed: 0.109, rest: 42, span: 1 },
+    // the eel in the bilge: its speed is that of the chase, its span how far the shock reaches
+    Skill { hp: 5, warn: 45, speed: 1.75, rest: 102, span: 69 },
+    Skill { hp: 5, warn: 42, speed: 2.1, rest: 70, span: 54 },
+    // the Curfew: frames it takes to notice, its first speed, how far a light must be for it to start at once,
+    // frames it stands still
+    Skill { hp: 1, warn: 40, speed: 3.0, rest: 300, span: 60 },
+    Skill { hp: 1, warn: 40, speed: 3.0, rest: 300, span: 60 },
+    // the bilge: frames that one breath lasts
+    Skill { hp: 1, warn: 1, speed: 1.0, rest: 340, span: 1 },
     // the night shift's shift: machines at once, the first gap and the last one in frames, seconds until the bell
     Skill { hp: 10, warn: 95, speed: 1.0, rest: 30, span: 45 },
-    // the leak: how fast the air runs out for every open crack, how much each weld gives back
-    Skill { hp: 1, warn: 1, speed: 0.047, rest: 22, span: 1 },
+    // the leak: how fast the air runs out for every open crack, how much each plug gives back
+    Skill { hp: 1, warn: 1, speed: 0.039, rest: 1, span: 1 },
 ]
 
-/// The numbers a machine goes by.
-@inline
-pub fn World.skill(w: World, f: Foe) -> Skill { w.skill_of(f.kind, f.night) }
+/// The numbers a machine goes by. Whatever runs at its prey gets quicker about it on the deeper decks.
+pub fn World.skill(w: World, f: Foe) -> Skill {
+    let s = w.skill_of(f.kind, f.night)
+    if w.gentle || f.night || (f.kind != CRAWLER && f.kind != TUMBLER && f.kind != MITE) { return s }
+    let deep = depth_of(room_at(f.home_x, f.home_y))
+    s.warn -= s.warn * deep / 8
+    s.rest -= s.rest * deep / 6
+    s.speed *= 1.0 + 0.09 * deep.to_f32()
+    s
+}
+
+/// How far into the ship a room lies, from 0 to 3. The sorting hall needs a tumbler that keeps its own time.
+priv fn depth_of(room: u64) -> u32 {
+    match room {
+        COOLANT_ROOM | CRYO_ROOM | OBSERVATORY_ROOM => 1,
+        ARCHIVE_ROOM | BOILER_ROOM | LOST_ROOM => 2,
+        STAIR_ROOM | OUTSIDE_ROOM | SHIFT_ROOM | WINDOW_ROOM => 3,
+        _ => 0,
+    }
+}
 
 /// The gentle way to play gives more warning, and its guardians tire sooner.
 pub fn World.skill_of(w: World, kind: u8, night: bool) -> Skill {

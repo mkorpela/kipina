@@ -79,7 +79,7 @@ test "every screen is 30 by 17 and the ship has one of each key thing" {
         }
     }
     let w = World.new()
-    for what in b"P123456LEMNKWi" {
+    for what in b"P123456LEMNKWieTUab" {
         let total: u64 = 0
         for m in w.marks { if m.what == what { total += 1 } }
         assert total == 1
@@ -120,6 +120,10 @@ test "the dash opens the way to the Stoker, who keeps the flare" {
     assert s.found(find(w, 'K'))
     assert !s.found(find(w, '3'))
     assert !s.found(find(w, 'L')) && !s.found(find(w, 'W'))
+    // The ice in the gallery can be seen, and what is behind it has to wait for the ember.
+    assert s.found(find(w, FROST)) && !s.found(find(w, BED))
+    // Both things that the old courier needs can be had by now.
+    assert s.found(find(w, 'a')) && s.found(find(w, 'b'))
 }
 
 test "a calm Stoker opens the way to the flare and no further" {
@@ -154,9 +158,17 @@ test "with everything, the whole ship is in reach" {
     assert s.count(w, 's') == 4 && s.count(w, 'g') == 4 && s.count(w, 'l') == 27
 }
 
+@timeout(ms: 120000)
+test "the bed in the ice is in reach once the ice has melted" {
+    let w = ship(true)
+    assert !explore(w, start_of(w), CLAWS | PHASE).found(find(w, BED))
+    w.thawed = true
+    assert explore(w, start_of(w), CLAWS | PHASE).found(find(w, BED))
+}
+
 /// The rooms that were open, as bits. A doorway with a curtain in it is not a room yet.
 priv fn Search.rooms(s: Search) -> u32 {
-    let tiles: [u64; 20] = [0; 20]
+    let tiles: [u64; 21] = [0; 21]
     for at in 0..s.been.len() {
         if s.been[at] { tiles[room_at((at % MAP_W).to_f32() * TILE, (at / MAP_W).to_f32() * TILE)] += 1 }
     }
@@ -165,35 +177,60 @@ priv fn Search.rooms(s: Search) -> u32 {
     rooms
 }
 
-@timeout(ms: 120000)
-test "every new move opens new rooms, and something in the rooms that were open before" {
-    let stages: [(u32, bool); 4] = [(0, false), (CLAWS, false), (CLAWS | PHASE, false), (CLAWS | PHASE | FLARE, true)]
-    let before = explore(ship(false), start_of(ship(false)), 0)
-    for i in 1..stages.len() {
-        let (abilities, warm) = stages[i]
-        let w = ship(warm)
-        let now = explore(w, start_of(w), abilities)
-        let old = before.rooms()
-        assert now.rooms() & old == old
-        assert (now.rooms() ^ old).popcount() >= 2
-        let back: u64 = 0
-        for m in w.marks {
-            if m.what != '+' && m.what != 'n' && m.what != 's' && m.what != '*' && m.what != '4' { continue }
-            let (x, y) = m.middle()
-            if now.found(m) && !before.found(m) && old & (1u32 << room_at(x, y).to_u32()) != 0 { back += 1 }
-        }
-        assert back >= 1
-        before = now
+/// Does the next move open rooms, and something in the rooms that were open before?
+priv fn assert_opens(before: (u32, bool), after: (u32, bool)) {
+    let start = ship(false)
+    let first = explore(start, start_of(start), 0).rooms()
+    let was = explore(ship(before.1), start_of(start), before.0)
+    let w = ship(after.1)
+    let now = explore(w, start_of(w), after.0)
+    let old = was.rooms()
+    assert now.rooms() & old == old && old & first == first
+    assert (now.rooms() ^ old).popcount() >= 2
+    let back: u64 = 0
+    for m in w.marks {
+        if m.what != '+' && m.what != 'n' && m.what != 's' && m.what != '*' && m.what != '4' { continue }
+        let (x, y) = m.middle()
+        if now.found(m) && !was.found(m) && old & (1u32 << room_at(x, y).to_u32()) != 0 { back += 1 }
     }
+    assert back >= 1
 }
+
+test "the claws open new rooms, and something in the old ones" { assert_opens((0, false), (CLAWS, false)) }
+@timeout(ms: 120000)
+test "the dash opens new rooms, and something in the old ones" { assert_opens((CLAWS, false), (CLAWS | PHASE, false)) }
+@timeout(ms: 120000)
+test "the flare opens new rooms, and something in the old ones" { assert_opens((CLAWS | PHASE, false), (CLAWS | PHASE | FLARE, true)) }
 
 test "the rooms against the clock can be reached with the claws and the dash" {
     let w = ship(false)
     let s = explore(w, start_of(w), CLAWS | PHASE)
-    assert s.count(w, VALVE) == 4 && s.found(find(w, CLOCK)) && s.count(w, CRACK) == 3
-    // The highest valve hangs between curtains of static.
-    let less = explore(w, start_of(w), CLAWS)
-    assert less.count(w, VALVE) < 4 && less.count(w, CRACK) == 0
+    assert s.count(w, VALVE) == 4 && s.found(find(w, CLOCK)) && s.count(w, CRACK) == 3 && s.count(w, LOOSE) == 4
+    assert explore(w, start_of(w), CLAWS).count(w, CRACK) == 0
+}
+
+test "in the bilge every valve is in reach at every height of the water, and the bulb only at the lowest" {
+    for abilities in [CLAWS, CLAWS | PHASE] {
+        for k in 0..5u64 {
+            // With the hatch shut, so that nobody goes the long way round.
+            let w = ship(false)
+            w.shut = true
+            w.water = LEVELS[k]
+            let s = explore(w, Body.new(63.0 * TILE, 88.0 * TILE - BODY_H), abilities)
+            assert s.count(w, VALVE) == 4
+            assert s.found(find(w, LAST_BULB)) == (k == 4)
+            // And from everywhere there is a way back up to the ledge by the hatch.
+            let safe = nowhere()
+            for col in 62..66u64 { safe[87 * MAP_W + col] = true }
+            let back = Search.new()
+            for b in s.standing {
+                let at = tile_under(b)
+                if safe[at] { continue }
+                assert back.walk(w, b, abilities, safe)
+                safe[at] = true
+            }
+        }
+    }
 }
 
 test "the duct beside the claws needs them" {
