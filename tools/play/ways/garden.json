@@ -1,0 +1,19 @@
+[
+{"from":[1027,770],"goals":"8708","moves":3,"lost":0,"keys":"64 0x2","tiles":"8704 1 2"},
+{"from":[1084,770],"goals":"8693","moves":3,"lost":0,"keys":"65 0 1x2 64 0x2 1x2 0 64 0 1","tiles":"8708 -2x2 0 -1x3 -2 0 -1 0 -2x2"},
+{"from":[857,770],"goals":"8695","moves":3,"lost":0,"keys":"2 0","tiles":"8693 1"},
+{"from":[868,770],"goals":"8697","moves":3,"lost":0,"keys":"64 0x2","tiles":"8694 2 1"},
+{"from":[925,770],"goals":"8699","moves":3,"lost":0,"keys":"2","tiles":"8698"},
+{"from":[936,770],"goals":"8693","moves":3,"lost":0,"keys":"65 0 1x2","tiles":"8698 -1 -2 -1"},
+{"from":[857,770],"goals":"8695","moves":3,"lost":0,"keys":"2 0","tiles":"8693 1"},
+{"from":[868,770],"goals":"8697","moves":3,"lost":0,"keys":"64 0x2","tiles":"8694 2 1"},
+{"from":[925,770],"goals":"8699","moves":3,"lost":0,"keys":"2","tiles":"8698"},
+{"from":[936,770],"goals":"8693","moves":3,"lost":0,"keys":"65 0 1x2","tiles":"8698 -1 -2 -1"},
+{"from":[857,770],"goals":"8695","moves":3,"lost":0,"keys":"2 0","tiles":"8693 1"},
+{"from":[868,770],"goals":"8697","moves":3,"lost":0,"keys":"64 0x2","tiles":"8694 2 1"},
+{"from":[925,770],"goals":"8699","moves":3,"lost":0,"keys":"2","tiles":"8698"},
+{"from":[936,770],"goals":"8693","moves":3,"lost":0,"keys":"65 0 1x2","tiles":"8698 -1 -2 -1"},
+{"from":[857,770],"goals":"8695","moves":3,"lost":0,"keys":"2 0","tiles":"8693 1"},
+{"from":[868,770],"goals":"8697","moves":3,"lost":0,"keys":"64 0x2","tiles":"8694 2 1"},
+{"from":[925,770],"goals":"8699","moves":3,"lost":0,"keys":"2","tiles":"8698"}
+]

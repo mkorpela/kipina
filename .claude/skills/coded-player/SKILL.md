@@ -22,11 +22,29 @@ node tools/play/pilot.mjs out/runs/whole.json whole 7 on   # goes on with the st
 node tools/play/replay.mjs out/runs/story.json   # watch it on the page
 ```
 
+## Ways it knows already
+
+Looking for ways took nine tenths of the time, and nearly all of it went into finding the same ones again. So every
+stage keeps them in `tools/play/ways/`: the buttons, and the tiles they lead through. `goTo` first plays a known way
+from about the same place. If that does not arrive any more, it searches close to the old way, and only then everywhere.
+
+- A known way counts only if it arrives under the rules as they are now. An old list can cost time, but cannot make a
+  broken ship look whole. With a jump that was too weak, the same stages failed with the lists and without them.
+- That there is *no* way cannot be shown by walking it. It is believed only for the same rules and the same state.
+- Fights are kept too, but they are used again only if rules and state are the same to the last byte, since half a
+  second of difference makes another fight of it. The real rules still play them and say who won.
+- So all stages take a second when nothing changed, and the whole game in one run takes one too. Before, it was more
+  than four minutes and more than half an hour. After a small change to the rules the stages take one to two minutes.
+- After a change to rules or rooms run `all.sh`, and commit the lists that it wrote. `WAYS=new` looks for all of them
+  again, which is worth it now and then: a known way is a good one, but perhaps no longer the best.
+- What did not help was a greedier search. The estimate counts tiles through open air, so being greedy about it only
+  crowds the places under ledges that nobody can jump to.
+
 ## When you add something
 
 Give it a stage: a save to start from in `STAGES`, and a method that does it and throws if it did not work. Add the name
-to the list in `all.sh`, and the call to the `whole` run, where the player should come to it. A stage says what it found
-in its last line, so read those, not only whether it ended.
+to the list in `all.sh`, and the call to the `whole` run, where the player should come to it. A stage fails if it left
+something behind that is not in its list `later`. For a long time ours only wrote "cannot reach it yet" and was done.
 
 ## Turn what people say into checks
 
@@ -79,6 +97,9 @@ and what else could break it? Then write that down as a test.
 - In water and without weight the search needs other steps: every direction, and strokes. The pilot changes over by
   itself (`wet`, room 19). A new kind of place needs its own steps, or the search quietly finds no way.
 - The engine must not grow its memory during a run, or copies are no longer safe. The pilot stops if it does.
+- Checks that look at the clock go wrong when the machine is busy. Wait for what should happen, counted in steps of the
+  game, and not for some milliseconds. With six browsers side by side the swipes "failed" in 17 of 18 runs, and none
+  of them was lost.
 - Runs belong to the rules they were made with. Record again after any change to the engine. After a change to the
   pilot alone the first part still holds, and the run can go on from its last step.
 - When it says that something did nothing, print its last sixty frames first. Ours pressed a button while it was still

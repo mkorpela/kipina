@@ -3,7 +3,10 @@
 // buttons it pressed, which replay.mjs then plays on the page.
 //   node tools/play/pilot.mjs [out/run.json] [stage] [seed]     (the stages are listed near the end)
 //   node tools/play/pilot.mjs out/runs/whole.json whole 7 on    (goes on with the step at which that run stopped)
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Ways that were found are kept in tools/play/ways, and are tried first the next time. WAYS=new looks for all of them
+// again, and WAYS=off neither reads nor writes any.
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -62,10 +65,30 @@ export async function engine() {
 }
 
 const HOLD = 5;
+// How far from a known way somebody may be to be led along it, in tiles, and what a tile beside it costs, in frames.
+const BESIDE = 5;
+const ASTRAY = 18;
+
+// A way as it is kept: where it began and what for, the buttons of every fifth frame, and the tiles it went through.
+const WAYS = new URL('./ways/', import.meta.url);
+const short = (list) => { const out = []; for (const b of list) { const last = out.at(-1); if (last?.[0] === b) last[1]++; else out.push([b, 1]); } return out.map(([b, n]) => (n > 1 ? `${b}x${n}` : `${b}`)).join(' '); };
+const long = (text) => text.split(' ').flatMap((w) => { const [b, n = 1] = w.split('x').map(Number); return Array(n).fill(b); });
+// A stage that has no list of its own yet begins with those of all the others.
+const readWays = (stage) => {
+  if (process.env.WAYS || !existsSync(WAYS)) return [];
+  const own = `${stage}.json`;
+  const all = readdirSync(WAYS).filter((f) => f.endsWith('.json')).sort();
+  return (all.includes(own) ? [own] : all).flatMap((f) => JSON.parse(readFileSync(new URL(f, WAYS), 'utf8'))).map(({ from, goals, moves, lost, keys, tiles, none, fight }) => { if (none) return { goals, none }; if (fight) return { fight, plan: long(keys) }; let q = 0; return { from, goals, moves, lost, keys: long(keys), tiles: long(tiles).map((d) => (q += d)) }; });
+};
+const writeWays = (stage, ways) => {
+  mkdirSync(WAYS, { recursive: true });
+  const line = ({ from, goals, moves, lost, keys, tiles, none, fight, plan }) => JSON.stringify(none ? { goals, none } : fight ? { fight, keys: short(plan) } : { from, goals, moves, lost, keys: short(keys), tiles: short(tiles.map((q, i) => q - (i ? tiles[i - 1] : 0))) });
+  writeFileSync(new URL(`${stage}.json`, WAYS), `[\n${ways.map(line).join(',\n')}\n]\n`);
+};
 
 export class Pilot {
-  constructor(K, e, seed, { quiet = false, sturdy = false } = {}) {
-    Object.assign(this, { K, e, seed, quiet, B: K.BUTTON, run: [], buys: [], marks: [] });
+  constructor(K, e, seed, { quiet = false, sturdy = false, ways = null } = {}) {
+    Object.assign(this, { K, e, seed, quiet, keeps: !!ways, B: K.BUTTON, run: [], buys: [], marks: [], ways: ways || [], went: [], last: -1, shut: new Set(), how: { again: 0, beside: 0, new: 0, none: 0, fought: 0, planned: 0 } });
     this.at = Object.fromEntries(K.HEAD.map((name, i) => [name, i]));
     e.game = e.e.kip_new(sturdy ? 1 : 0, seed);
     this.s = e.read();
@@ -129,8 +152,59 @@ export class Pilot {
 
   tileOf(s) { return Math.floor((s.y + 7) / 16) * this.K.MAP_W + Math.floor((s.x + 5) / 16); }
 
+  // A way that led to the same place before, if it still does. It is played with the rules as they are now, so one that
+  // is out of date is of no use, but does no harm. Where it does not fit any more, the search keeps close to it.
+  again(won, goals, wanted) {
+    const { e, at } = this;
+    const { x, y, hp, abilities } = this.s;
+    const W = this.K.MAP_W;
+    // It is enough that it ended at one of these places: with one thing more in a room, all the ways there still hold.
+    const ends = (q) => goals.some((g) => Math.abs(q % W - g.col) < 3 && Math.abs(Math.floor(q / W) - g.row) < 3);
+    const ways = this.ways.filter((w) => w.keys && !(w.moves & ~abilities) && (w.goals === wanted || ends(w.tiles.at(-1))));
+    const start = e.copy();
+    // The one that began closest to here, and of those the one that came next the last time.
+    const off = (w) => Math.max(Math.abs(w.from[0] - x), Math.abs(w.from[1] - y));
+    const turn = (w) => (this.ways.indexOf(w) - this.last - 1 + this.ways.length) % this.ways.length;
+    const other = (w) => (w.goals === wanted ? 0 : 1);
+    for (const w of ways.filter((o) => off(o) < 12).sort((a, b) => other(a) - other(b) || Math.round(off(a)) - Math.round(off(b)) || turn(a) - turn(b))) {
+      e.paste(start);
+      for (let i = 0; i < w.keys.length; i++) {
+        for (let k = 0; k < HOLD; k++) e.tick(w.keys[i]);
+        const s = this.look();
+        if (s[at.dead] || s[at.spiked] || hp - s[at.hp] > w.lost) break;
+        if (won(s, at)) { e.paste(start); this.how.again++; this.last = this.ways.indexOf(w); return { list: w.keys.slice(0, i + 1), looked: i + 1 }; }
+      }
+    }
+    e.paste(start);
+    const [c, r] = [(x + 5) / 16, (y + 7) / 16];
+    const close = ways.filter((w) => w.tiles.some((q) => Math.hypot(q % W + 0.5 - c, Math.floor(q / W) + 0.5 - r) < BESIDE));
+    if (!close.length) return null;
+    const found = this.seek(won, goals, 30000, this.along(close));
+    if (found) this.how.beside++;
+    return found;
+  }
+
+  // For every tile, how many frames it is from there to the end of one of these ways, by going back to it first.
+  along(ways) {
+    const { K, e } = this;
+    const [W, N] = [K.MAP_W, K.MAP_W * K.MAP_H];
+    const solid = [K.TILE.HULL, K.TILE.SLICK];
+    const far = new Int32Array(N).fill(-1);
+    const queue = [];
+    const put = (q, cost) => (queue[cost] ||= []).push(q);
+    for (const { tiles } of ways) tiles.forEach((q, i) => put(q, (tiles.length - i) * HOLD));
+    for (let cost = 0; cost < queue.length; cost++) {
+      for (const q of queue[cost] || []) {
+        if (far[q] >= 0) continue;
+        far[q] = cost;
+        for (const p of [q - 1, q + 1, q - W, q + W]) if (p >= 0 && p < N && far[p] < 0 && !solid.includes(e.tiles[p])) put(p, cost + ASTRAY);
+      }
+    }
+    return far;
+  }
+
   // Spread out from here, soonest first, until `won(state, at)`. Answers the buttons that lead there.
-  seek(won, goals, most) {
+  seek(won, goals, most, along = null) {
     const { e, at, B } = this;
     const first = this.s;
     const moves = [];
@@ -139,9 +213,9 @@ export class Pilot {
     const floating = [];
     for (const steer of [0, B.LEFT, B.RIGHT]) for (const rise of [0, B.UP, B.DOWN]) for (const act of [0, B.JUMP]) floating.push(steer | rise | act);
     if (first.abilities & 2) floating.push(B.LEFT | B.DASH, B.RIGHT | B.DASH);
-    const far = this.spread(goals);
+    const far = along || this.spread(goals);
     const W = this.K.MAP_W;
-    const ahead = (x, y) => { const d = far[Math.floor((y + 7) / 16) * W + Math.floor((x + 5) / 16)]; return d < 0 ? 900 : d * 6; };
+    const ahead = (x, y) => { const d = far[Math.floor((y + 7) / 16) * W + Math.floor((x + 5) / 16)]; return d < 0 ? 900 : along ? d : d * 6; };
     const start = e.copy();
     const base = ahead(first.x, first.y);
     // Costs are whole frames, so a list per frame does as a queue.
@@ -188,9 +262,19 @@ export class Pilot {
   }
 
   goTo(won, goals, most = 250000, wait = 6) {
-    const found = this.seek(won, goals, most);
-    if (!found) return 0;
-    for (const bits of found.list) this.play(bits, HOLD);
+    const wanted = goals.map((g) => g.row * this.K.MAP_W + g.col).join();
+    let found = this.again(won, goals, wanted);
+    if (!found) {
+      // That there is no way cannot be shown by walking it, so it is only believed for the same rules and the same game.
+      const none = this.mark(`${most}`);
+      if (this.ways.some((w) => w.none === none && w.goals === wanted)) this.how.none++;
+      else if ((found = this.seek(won, goals, most))) this.how.new++;
+      if (!found) { this.went.push({ goals: wanted, none }); return 0; }
+    }
+    const { x, y, hp, abilities } = this.s;
+    const way = { from: [Math.round(x), Math.round(y)], goals: wanted, moves: abilities & 7, lost: 0, keys: found.list, tiles: [] };
+    for (const bits of found.list) { way.tiles.push(this.tileOf(this.s)); this.play(bits, HOLD); way.lost = Math.max(way.lost, hp - this.s.hp); }
+    this.went.push(way);
     // Let go of everything for a moment, as anybody would when a picture comes up.
     this.play(0, wait);
     return found.looked;
@@ -209,7 +293,7 @@ export class Pilot {
       const high = (left.reduce((m, i) => m | (1 << i), 0) >>> 16) & 0xffff;
       const had = this.s.taken;
       const looked = this.goTo((t, i) => (t[i.taken] & ~had & low) || (t[i.taken2] & ~(had >>> 16) & high), left.map((i) => e.finds[i]), most);
-      if (!looked) { this.log(`cannot reach ${left.map((i) => `${e.finds[i].what}@${e.finds[i].col},${e.finds[i].row}`).join(' ')} yet`); return; }
+      if (!looked) { left.forEach((i) => this.shut.add(i)); this.log(`cannot reach ${left.map((i) => `${e.finds[i].what}@${e.finds[i].col},${e.finds[i].row}`).join(' ')} yet`); return; }
       const got = e.finds.filter((_, i) => (this.s.taken & ~had) & (1 << i)).map((f) => `'${f.what}' at ${f.col},${f.row}`);
       this.log(`took ${got.join(' and ')}  health ${this.s.hp}/${this.s.maxHp}, charge ${this.s.charge}, nuts ${this.s.nuts}  (${looked} looked at)`);
       this.lampNearby();
@@ -284,10 +368,28 @@ export class Pilot {
     if (!ok) throw new Error('could not reach a station');
   }
 
+  // The rules, everything that is going on, and `more`, as one short text.
+  mark(more) { return createHash('sha1').update(this.K.WASM).update(this.e.copy()).update(more).digest('hex'); }
+
+  // A fight goes the same way again if nothing at all is different: neither the rules nor what is going on. Then the
+  // moves of the last time are played, and the rules say how it ended. Otherwise it is planned anew.
+  fight(foes, over, how = {}) {
+    if (!this.keeps) return this.planned(foes, over, how);
+    const fight = this.mark(JSON.stringify(how));
+    const known = this.ways.find((w) => w.fight === fight);
+    const from = this.run.length;
+    for (const bits of known?.plan || []) if (!over(this.s) && !this.s.dead) this.play(bits, 6);
+    let end = over(this.s) ? 'won' : this.s.dead ? 'lost' : '';
+    this.how[end && known ? 'fought' : 'planned']++;
+    end ||= this.planned(foes, over, how);
+    this.went.push({ fight, plan: this.run.slice(from).filter((_, i) => i % 6 === 0) });
+    return end;
+  }
+
   // Many random plans from here: keep the best, do a little of it, and think again.
   // `foes(state)` are the ones to beat. With `human`, the next moves are already decided when the
   // plan is made, and the dice are thrown anew for every plan, so nothing can be foreseen.
-  fight(foes, over, { human = false, plans = 90, limit = 240, weight = 9 } = {}) {
+  planned(foes, over, { human = false, plans = 90, limit = 240, weight = 9 } = {}) {
     const { e, B } = this;
     const acts = [0, 0, B.JUMP, B.STRIKE, B.STRIKE, B.JUMP | B.STRIKE, ...(this.s.abilities & 2 ? [B.DASH] : [0]), B.DOWN | B.STRIKE, B.UP | B.STRIKE];
     const lag = human ? 3 : 0;
@@ -756,7 +858,8 @@ const STAGES = {
   ending: { save: (at, has) => [3, 0, has(7), at(8), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.rest(p.station(8)); p.boss(3); p.finish(); } },
   // The way from the furnace to the bridge without the chimney.
   climb: { save: (at, has) => [3, 0, has(7), at(4), 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => p.inRoom(p.e.finds[i], 8) || (p.e.finds[i].what === 's' && p.inRoom(p.e.finds[i], 2)))); p.rest(p.station(8)); } },
-  finds: { run(p) { p.firstLamp(); p.gather(p.e.finds.map((_, i) => i).filter((i) => [0, 1, 2, 3].some((r) => p.inRoom(p.e.finds[i], r)))); } },
+  // One seed in the Greenhouse is there for whoever comes back.
+  finds: { later: ['s@74,21'], run(p) { p.firstLamp(); p.gather(p.e.finds.map((_, i) => i).filter((i) => [0, 1, 2, 3].some((r) => p.inRoom(p.e.finds[i], r)))); } },
   finds2: { save: (at, has) => [3, 0, has(1), at(4), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [4, 5].some((r) => p.inRoom(p.e.finds[i], r)))); } },
   nose: { save: (at, has) => [3, 0, has(1), at(2), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p, { index }) { p.gather(index('i')); p.rest(); } },
   finds3: { save: (at, has) => [3, 0, has(3), at(6), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], run(p) { p.gather(p.e.finds.map((_, i) => i).filter((i) => [6, 7].some((r) => p.inRoom(p.e.finds[i], r)))); } },
@@ -817,7 +920,7 @@ async function main() {
   const stage = STAGES[kind];
   if (!stage) throw new Error(`stages: ${Object.keys(STAGES).join(' ')}`);
   const dice = stage.human ? e.findDice() : 0;
-  const p = new Pilot(K, e, seed);
+  const p = new Pilot(K, e, seed, { ways: readWays(kind) });
   p.dice = dice;
   let save = null;
   if (stage.save) {
@@ -838,9 +941,16 @@ async function main() {
       p.log(`going on with step ${p.marks.length + 1} of ${stage.steps.length}`);
       stage.run(p, { index }, p.marks.length);
     } else stage.run(p, { index });
+    // What was given up on the way has to be in the bag by now, or be known to need a move from later on.
+    const missing = [...p.shut].filter((i) => !(p.s.taken & (1 << i))).map((i) => `${e.finds[i].what}@${e.finds[i].col},${e.finds[i].row}`).filter((f) => !(stage.later || []).includes(f));
+    if (missing.length) throw new Error(`nobody can get to ${missing.join(' ')}`);
   } catch (err) { sorry = err; }
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify({ seed, save, stage: kind, run: p.run, buys: p.buys, marks: p.marks }));
+  const { again, beside, new: fresh, none, fought, planned } = p.how;
+  if (fought + planned) p.log(`${fought + planned} fights: ${fought} fought before, ${planned} planned`);
+  p.log(`${again + beside + fresh + none} ways: ${again} known ones, ${beside} close to a known one, ${fresh} looked for${none ? `, ${none} known to be shut` : ''}`);
+  if (!sorry && !on && process.env.WAYS !== 'off') writeWays(kind, p.went);
   p.log(sorry ? `FAILED ${kind} at ${p.s.x / 16 | 0},${p.s.y / 16 | 0}: ${sorry.message}` : `done: ${kind}, ${p.hurts} knocks taken`);
   process.exit(sorry ? 1 : 0);
 }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every stage of the pilot, side by side. Prints what each one did.
+# Every stage of the pilot, side by side. Prints what each one did, and fails if one of them did not get through.
 #   sh tools/play/all.sh [seconds at most] [stages]
 cd "$(dirname "$0")/../.."
 most=${1:-240}
@@ -11,3 +11,6 @@ for s in "$@"; do
 done
 wait
 for s in "$@"; do echo "== $s, $(cat "out/runs/$s.secs") s to work out"; tail -${LINES_EACH:-14} "out/runs/$s.txt"; done
+bad=0
+for s in "$@"; do grep -q "^ *[0-9:]*  done: $s," "out/runs/$s.txt" || { echo "FAIL $s"; bad=1; }; done
+exit $bad
