@@ -1,5 +1,6 @@
 #!/bin/sh
-# Runs the heavy steps on another machine, in one folder there.
+# Runs the heavy steps on another machine, in one folder there. Its name can also be set once for this copy of the
+# repository, with: git config kipina.host user@host
 #
 #   KIPINA_MAC=user@host sh tools/mac.sh push            copy the sources over, but no art, music or built files;
 #                                                        then name the files of the page that differ
@@ -8,7 +9,8 @@
 #   KIPINA_MAC=user@host sh tools/mac.sh send <path>     copy a file or folder over, art and music too
 #   KIPINA_MAC=user@host sh tools/mac.sh same            does the page there have the same files as here?
 set -e
-HOST=${KIPINA_MAC:?set KIPINA_MAC to user@host}
+HOST=${KIPINA_MAC:-$(git config kipina.host || true)}
+: "${HOST:?set KIPINA_MAC to user@host, or: git config kipina.host user@host}"
 DIR=${KIPINA_DIR:-kipina-work/src}
 cd "$(dirname "$0")/.."
 list='find web -type f ! -name "._*" -exec cksum {} +'

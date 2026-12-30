@@ -41,6 +41,9 @@ sh tools/fresh.sh            # must say "wasm.js matches the engine"
 sh tools/play/all.sh         # the coded player still gets through every part (see the coded-player skill)
 ```
 
+Commit `wasm.js` and the ways in `tools/play/ways` together with the rules. The hooks look after the first, and run
+the tests of the rules before a commit that changes them.
+
 A new `.blood` file also goes into the list in `tools/fresh.sh`.
 
 ## To add a machine

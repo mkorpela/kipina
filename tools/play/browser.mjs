@@ -34,7 +34,9 @@ export async function open({ width = 1280, height = 720, phone = false, scale = 
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: phone, isMobile: phone, ...more });
   const page = await context.newPage();
   const problems = [];
-  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`); });
+  // Many browsers side by side fight over the one sound device of this machine. That is not the page's fault.
+  const crowded = /^The AudioContext encountered an error from the audio device/;
+  page.on('console', (m) => { if (crowded.test(m.text())) return; if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`exception: ${e.stack || e}`));
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`${r.status()} ${r.url()}`); });
   await page.goto(`http://127.0.0.1:${server.address().port}/`);

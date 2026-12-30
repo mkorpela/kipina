@@ -7,21 +7,24 @@ description: Check and publish a new version of the game to GitHub Pages, so tha
 
 Publishing is public and hard to take back. Do it when the person who owns the page has asked for it.
 
-1. **Everything passes on the version that goes out**, not on an earlier one:
-   ```sh
-   blood test --release engine && blood lint
-   sh tools/fresh.sh
-   sh tools/play/all.sh && sh tools/play/all.sh 3000 whole
-   node tools/play/tune.mjs check
-   for s in small devices corners props slow music tour monkey friends words folder; do node tools/play/$s.mjs || echo "$s FAILED"; done
-   ```
-   Look at the pictures from `tour` and `small`. If something fails and cannot be mended, do not publish; say what fails.
-2. **The words are still true.** The numbers behind "How it was made" (`K.BACKSTAGE` in `web/js/story.js`) and in the
-   README come from counting: tests, lines, pictures, rooms, the length of the full run. Count again.
-3. **Nothing private goes along.** Read `git diff origin/main` for names, addresses, machine names, keys and local paths.
-4. **A clean copy works.** Unpack `git archive HEAD` in an empty folder and open its page there. This finds files that
-   were never committed.
+What has to pass is written down in `tools/gate.mjs` and not here. Git calls it before every commit and every push, so
+it does not depend on who remembers what. Never go around it with `--no-verify`: if a gate is wrong, mend the gate.
+
+1. **The gates are on.** `git config core.hooksPath` must say `.githooks`. If not: `node tools/gate.mjs hooks`.
+2. **Commit.** The first gate takes about two seconds. It refuses private words, keys and paths, broken files, an old
+   `wasm.js`, and numbers on the page "How it was made" that are not true any more.
+3. **Run the second gate before pushing**: `node tools/gate.mjs push`. It tests a clean copy of the commit from end to
+   end. Afterwards `git push` finds that everything has passed, and is quick. If something fails and cannot be mended,
+   do not publish; say what fails.
+4. **Look.** No script sees that a picture is ugly. `node tools/play/tour.mjs` and `small.mjs` photograph every room and
+   screen.
 5. **Push, then start the workflow** "Publish the game" by hand. Find the run that belongs to your commit and wait for it.
 6. **Check the public address**, not the workflow: `node tools/play/site.mjs https://pabot.org/kipina/` asks for every file
    and starts the game.
 7. **Say what was not checked.** Simulated phones and controllers are not real ones, and a coded player is not a person.
+
+## When a new kind of mistake gets through
+
+Put it into the gate, not into this list. A step that somebody has to remember is one that will be forgotten. Quick
+checks go into `quick()`. Slow ones go into `GROUPS`, with every file that they read, since a group is only run again
+when one of its files has changed. Then break something on purpose, and see that the gate says so.

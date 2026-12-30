@@ -480,7 +480,7 @@ K.BACKSTAGE = {
     ['Tests', '151. The largest search in them goes through 16 million situations.'],
     ['Difficulty', 'Three made-up players fight every machine thousands of times, and a search called CMA-ES moves its numbers until the fights go as planned. One more only hammers the button, and must not get far.'],
     ['Page', '9,900 lines of plain JavaScript, with no libraries.'],
-    ['Pictures', '167 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
+    ['Pictures', '169 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
     ['Music', '33 pieces ordered from lyria-4. 19 are in the game.'],
     ['Sound effects', 'No recordings. Each one is a few lines of code.'],
     ['Price', 'About 67 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],

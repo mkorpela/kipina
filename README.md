@@ -139,13 +139,35 @@ sh tools/build.sh             # engine/*.blood -> web/js/wasm.js
 sh tools/fresh.sh             # is that file built from the engine as it is now?
 blood test --release engine   # rules, routes and saves
 blood lint
+node tools/counts.mjs         # are the numbers on the page "How it was made" still true?
 ```
+
+#### The gates
+
+What has to be right before anything becomes public is not left to anybody's memory. Turn the hooks on once in each copy
+of the repository:
+
+```sh
+node tools/gate.mjs hooks
+git config kipina.host user@host      # only if the heavy checks should run on another machine
+```
+
+- **Before a commit**, in about two seconds: JavaScript and JSON can be read, `wasm.js` is built from these rules, the
+  numbers on the page are true, and no key, mail address, path of somebody's machine or word from your own private list
+  (`.git/info/private-words`) is in it. If the rules changed, their tests run as well.
+- **Before a push**: every new commit and its message is searched in the same way. Then a clean copy of the commit is
+  tested as a whole: rules, coded player, difficulty, prices, pits and the page.
+
+Both look at what git has, not at what lies around in the folder. What passed is remembered by the content that it
+depends on, so new words in this file do not play the whole game again. `node tools/gate.mjs push` runs the second gate
+without pushing. A hook is a help and no lock: git can be told to skip it, and a new copy has none until it is turned on.
 
 The page checks need Node and Playwright with a Chromium browser:
 
 ```sh
 sh tools/play/all.sh                              # the coded player goes through every part of the game
-sh tools/play/all.sh 3000 whole                   # and all of it in one run, which takes about half an hour
+sh tools/play/all.sh 3000 whole                   # and all of it in one run
+WAYS=new sh tools/play/all.sh                     # the same, but without the ways that are known already
 node tools/play/replay.mjs out/runs/story.json    # and its run is shown on the real page
 node tools/play/opening.mjs                       # pictures of each lesson in the first rooms
 node tools/play/tour.mjs                          # pictures of every room and screen

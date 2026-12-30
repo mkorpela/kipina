@@ -1,0 +1,3 @@
+#!/bin/sh
+# Looks at what is about to be committed, in seconds. Turned on with: node tools/gate.mjs hooks
+exec node tools/gate.mjs commit

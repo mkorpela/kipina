@@ -15,6 +15,14 @@ const pause = (page, ms) => page.evaluate((n) => new Promise((ok) => { const nex
 
 // The most speed up, and the most speed sideways while rising, in the next third of a second. One look
 // could come too late on a busy computer, or while the fox still stands against a ledge.
+// How many steps of the game pass between the moment when a press reaches the page and the swipe, -1 if there is none.
+// Counted in steps and from that moment, so that it does not matter how busy this machine is.
+const swipe = async (page, press) => {
+  await page.evaluate(() => { window.pressedAt = null; addEventListener('pointerdown', () => { window.pressedAt ??= K.app.now.frames; }, { capture: true, once: true }); });
+  const seen = page.evaluate(() => new Promise((ok) => { let n = 0; const next = () => { const { strike, frames } = K.app.now; const at = window.pressedAt; if (at !== null && strike > 0) ok(frames - at); else if (at !== null ? frames - at > 60 : ++n > 1200) ok(-1); else requestAnimationFrame(next); }; next(); }));
+  await press();
+  return seen;
+};
 const rise = (page) => page.evaluate(() => new Promise((ok) => { let n = 20; let best = 0; let vx = 0; const next = () => { const s = K.app.now; best = Math.min(best, s.vy); if (s.vy < -1) vx = Math.max(vx, s.vx); if (n-- > 0) requestAnimationFrame(next); else ok({ vx, vy: best }); }; next(); }));
 
 async function phone(name, width, height) {
@@ -44,9 +52,8 @@ async function phone(name, width, height) {
   await pause(page, 700);
   const rest = await state(page);
   check(Math.abs(rest.vx) < 0.1, `${name}: stops when let go`);
-  await page.tap('#b-strike');
-  await pause(page, 60);
-  check((await state(page)).strike > 0, `${name}: swipes`);
+  const soon = await swipe(page, () => page.tap('#b-strike'));
+  check(soon >= 0 && soon <= 6, `${name}: swipes ${soon} steps after the press`);
   // A thumb in a hurry, without looking. The first person who played on a phone kept hitting the wrong button. In the
   // layout of that day this thumb went wrong 5 to 7 times in a hundred, and a dash with a swipe was no single press at all.
   const thumb = await page.evaluate(() => {
@@ -118,8 +125,8 @@ async function controller(id, brand, jumpName) {
   await page.evaluate(() => { pad.buttons[0] = { pressed: true, touched: true, value: 1 }; });
   check((await rise(page)).vy < -1, `${brand}: the bottom button jumps`);
   await page.evaluate(() => { pad.buttons[0] = { pressed: false, touched: false, value: 0 }; }); await pause(page, 700);
-  await page.evaluate(() => { pad.buttons[2] = { pressed: true, touched: true, value: 1 }; }); await pause(page, 50);
-  check((await state(page)).strike > 0, `${brand}: the left button swipes`);
+  const soon = await swipe(page, () => page.evaluate(() => { window.pressedAt = K.app.now.frames; pad.buttons[2] = { pressed: true, touched: true, value: 1 }; }));
+  check(soon >= 0 && soon <= 6, `${brand}: the left button swipes ${soon} steps after the press`);
   await page.evaluate(() => { pad.buttons[2] = { pressed: false, touched: false, value: 0 }; });
   await press(9); check(await page.evaluate(() => K.app.screen) === 'pause', `${brand}: the menu button pauses`);
   await press(9); check(!await page.evaluate(() => K.app.screen), `${brand}: and goes on`);

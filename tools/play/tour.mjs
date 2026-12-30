@@ -130,4 +130,5 @@ console.log('arrived in', await page.evaluate(() => `${K.ROOMS[K.app.now.room].n
 await page.evaluate(() => K.app.log()); await wait(500); await shot('22-log');
 await page.evaluate(() => { K.app.close(); K.app.meetGuardian(true); }); await wait(900); await shot('23-stoker');
 console.log(problems.length ? problems.join('\n') : 'no console errors');
+process.exitCode = problems.length ? 1 : 0;
 await close();

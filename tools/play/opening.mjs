@@ -46,4 +46,5 @@ for (let shots = 0; shots < 26 && at < Math.min(run.length, 3600);) {
 }
 console.log(seen.join('\n'));
 console.log(problems.length ? problems.join('\n') : 'no console errors');
+process.exitCode = problems.length ? 1 : 0;
 await close();

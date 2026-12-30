@@ -1,0 +1,5 @@
+#!/bin/sh
+# Tests every commit that is about to become public. What has passed before is not tested again.
+while read -r _ sha _ _; do
+  case "$sha" in *[!0]*) node tools/gate.mjs push "$sha" < /dev/null || exit 1 ;; esac
+done
