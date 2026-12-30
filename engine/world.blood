@@ -169,7 +169,7 @@ priv fn tile_of(letter: u8) -> u8 {
 pub fn World.new() -> World {
     let tiles: Vec<u8> = Vec.filled(MAP_W * MAP_H, HULL)
     let marks: Vec<Mark> = []
-    // Saves know the finds by their number, so the ones added later go last, in the order they came.
+    // Saves know the finds and the stations by their number, so the ones added later go last, in the order they came.
     let later: Vec<Mark> = []
     let newest: Vec<Mark> = []
     for sy in 0..SCREENS_Y {
@@ -187,6 +187,7 @@ pub fn World.new() -> World {
                         'k' => later.push(Mark { what: 'n', col, row }),
                         'j' => later.push(Mark { what: '+', col, row }),
                         'i' => newest.push(Mark { what: 'i', col, row }),
+                        'G' => newest.push(Mark { what: 'S', col, row }),
                         _ => marks.push(Mark { what: letter, col, row }),
                     }
                 }

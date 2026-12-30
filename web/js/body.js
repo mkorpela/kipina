@@ -9,7 +9,6 @@ K.plight = (s) => (s.hp <= 1 ? 3 : s.hp / s.maxHp <= 0.34 ? 2 : s.hp / s.maxHp <
   const VISOR = '#141d2d';
   // The middle and the rim of an eye, how wide it is open, and how often it fails.
   const EYES = [['#ffedb0', '#ffb02e', 1, 0], ['#ffdf94', '#ff9626', 0.74, 0], ['#ffb08c', '#ff4326', 0.44, 0.16], ['#ff9a80', '#ff2a18', 0.36, 0.34]];
-  const STRING = 110;
   // Where plates come loose on a machine, as parts of its drawing. The alarm has only cables further down.
   const SPOTS = [[0.4, 0.42], [0.62, 0.56], [0.52, 0.3]];
   const HIGH = [[0.42, 0.34], [0.66, 0.42], [0.54, 0.22]];
@@ -65,10 +64,6 @@ K.plight = (s) => (s.hp <= 1 ? 3 : s.hp / s.maxHp <= 0.34 ? 2 : s.hp / s.maxHp <
     stepBody(s) {
       const p = K.plight(s);
       const awake = !s.dead && !s.waking;
-      if (this.hadHp !== undefined && s.hp !== this.hadHp && awake) this.string = { was: this.hadHp, now: s.hp, age: 0, down: s.hp < this.hadHp };
-      this.hadHp = awake ? s.hp : undefined;
-      if (this.string && ++this.string.age > STRING) this.string = null;
-      if (this.string && !awake) this.string = null;
       if (p === 3 && awake) {
         const back = [s.x + 5 - s.face * 3, s.y + 2];
         if (this.time % 11 === 0) this.fx.smoke(back[0] + (Math.random() - 0.5) * 5, back[1], 1);
@@ -79,49 +74,6 @@ K.plight = (s) => (s.hp <= 1 ? 3 : s.hp / s.maxHp <= 0.34 ? 2 : s.hp / s.maxHp <
       }
       this.stepLoot(s);
       this.stepDamage(s);
-    },
-
-    // The string of bulbs over Kipinä's head, for a moment whenever a bulb breaks or lights up.
-    drawString(s, px, py) {
-      const o = this.string;
-      if (!o) return;
-      const g = this.g;
-      const im = this.art.images.sprites;
-      const n = s.maxHp;
-      const k = Math.sqrt(this.small);
-      const gap = 7.6 * k;
-      const out = Math.min(1, o.age / 7) * Math.min(1, (STRING - o.age) / 16);
-      const long = (n - 1) * gap;
-      const cx = Math.min(Math.max(px, this.cam.x + long / 2 + 12), this.cam.x + K.VIEW_W - long / 2 - 12);
-      const y = Math.max(py - 40 - 6 * k, this.cam.y + 14);
-      const shake = o.down && o.age < 14 ? Math.sin(o.age * 2.3) * (14 - o.age) * 0.2 : 0;
-      const cord = (i) => y + Math.sin((Math.PI * (i + 0.5)) / n) * 3.4 * k;
-      g.save();
-      g.globalAlpha = out;
-      g.translate(shake, 0);
-      g.lineCap = 'round';
-      for (const [color, wide] of [[K.INK, 2.2], ['#7d8b70', 0.8]]) {
-        g.beginPath();
-        g.moveTo(cx - long / 2 - gap * 0.7, y - 1);
-        for (let i = 0; i < n; i++) g.lineTo(cx - long / 2 + i * gap, cord(i));
-        g.lineTo(cx + long / 2 + gap * 0.7, y - 1);
-        g.strokeStyle = color;
-        g.lineWidth = wide;
-        g.stroke();
-      }
-      const a = K.ATLAS.bulb1;
-      for (let i = 0; i < n; i++) {
-        const x = cx - long / 2 + i * gap;
-        const breaks = o.down && i >= o.now && i < o.was;
-        const lights = !o.down && i >= o.was && i < o.now;
-        const lit = breaks ? o.age < 9 || (o.age < 22 && o.age % 5 < 2) : lights ? o.age > 8 : i < s.hp;
-        const swing = breaks ? Math.sin(o.age * 0.4) * 0.5 * Math.max(0, 1 - o.age / 70) : Math.sin(this.time * 0.06 + i) * 0.06;
-        if (lit) this.glow(x, cord(i) + 6 * k, 10 * k, breaks ? 'rgba(255,240,210,.8)' : 'rgba(255,190,80,.5)');
-        const size = 0.084 * k * (lights && o.age > 8 ? 1 + 0.5 * Math.max(0, 1 - (o.age - 8) / 12) : 1);
-        K.sprite(g, im, lit ? 'bulb1' : 'bulb0', x, cord(i) - 1, size, 1, a[4] + a[2] / 2, a[5] + 4, { turn: swing });
-        if (breaks && o.age === 9 && o.told !== this.time) { o.told = this.time; this.fx.shards(x, cord(i) + 6, 5, ['#ffe9a8', '#ffffff', '#8a97a5'], 1.7); this.fx.lines(x, cord(i) + 6, 6, ['#ffffff', '#ffd257'], 3); }
-      }
-      g.restore();
     },
 
     // ── Machines ───────────────────────────────────────────────────────────

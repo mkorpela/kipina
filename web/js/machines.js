@@ -183,7 +183,8 @@
     // Where the pipe goes into the ceiling.
     pipeTop(p) {
       let row = p.row - 3;
-      while (row > 0 && !this.engine.tile(p.col, row)) row--;
+      // A ledge is no ceiling: the pipe goes through it.
+      while (row > 0 && ![K.TILE.HULL, K.TILE.SLICK].includes(this.engine.tile(p.col, row))) row--;
       return Math.max((row + 1) * 16, (p.row - 13) * 16);
     },
 
@@ -201,6 +202,8 @@
         if (!wants(i)) { this.stops[i] = 0; return; }
         // It waits until somebody is there to see it.
         if (was >= 1 || !this.sees(x, y - 30, 0, 30, -20)) return;
+        // And until the light of the ninth lamp has come.
+        if (this.pulse && this.time - this.pulse.at < this.pulse.there + 12) return;
         const k = this.stops[i] = Math.min(1, was + 1 / 84);
         const past = (at) => was < at && k >= at;
         const side = this.inward(x);
@@ -229,44 +232,33 @@
       const g = this.g;
       const k = this.stops[i];
       const { sprites } = this.art.images;
-      const trip = this.trip && near(this.trip.x, x, 2) && near(this.trip.y, y, 2) ? this.trip : null;
+      const trip = this.tripAt(x, y);
       const shut = trip && (trip.up ? trip.left < TRIP.up - 8 : trip.left > 6);
       const name = k < 0.62 ? 'stop0' : shut ? 'stop2' : 'stop1';
       const jolt = k < 1 ? Math.sin(this.time * 2.1) * 0.7 : trip ? Math.sin(this.time * 1.7) * 0.5 : 0;
-      const top = this.pipeTop(p);
-      if (k >= 0.62) {
-        // The pipe goes up into the ceiling, piece by piece.
-        const end = y - 50 - (y - 50 - top) * Math.min(1, (k - 0.62) / 0.3);
-        const glass = g.createLinearGradient(x - 4, 0, x + 4, 0);
-        for (const [at, c] of [[0, 'rgba(150,200,220,.75)'], [0.3, 'rgba(235,250,255,.8)'], [0.5, 'rgba(120,170,195,.55)'], [1, 'rgba(90,130,155,.75)']]) glass.addColorStop(at, c);
-        g.fillStyle = glass;
-        g.fillRect(x - 4, end, 8, y - 50 - end);
-        g.fillStyle = K.INK;
-        g.fillRect(x - 5, end, 1.2, y - 50 - end);
-        g.fillRect(x + 3.8, end, 1.2, y - 50 - end);
-        if (trip) {
-          const t = trip.up ? Math.max(0, (TRIP.up - 12 - trip.left) / (TRIP.up - 12)) ** 2 : 1 - Math.min(1, (TRIP.down - trip.left) / (TRIP.down - 8)) ** 0.7;
-          const at = y - 34 + (top - 20 - (y - 34)) * t;
-          if (at > end - 14 && at < y - 44) {
-            g.save();
-            g.beginPath();
-            g.rect(x - 4, end, 8, y - 50 - end);
-            g.clip();
-            this.place('capsule', x, at, { high: 9, mid: true, turn: -Math.PI / 2 });
-            g.restore();
-          }
-          this.glow(x, Math.max(end, Math.min(y - 40, at)), 26, 'rgba(255,215,130,.6)');
-        }
-        for (let ring = y - 64; ring > end + 4; ring -= 26) {
-          g.fillStyle = K.INK; g.fillRect(x - 6.2, ring - 2.6, 12.4, 5.2);
-          g.fillStyle = '#b0843e'; g.fillRect(x - 5.2, ring - 1.7, 10.4, 3.4);
-          g.fillStyle = 'rgba(255,240,200,.5)'; g.fillRect(x - 3.6, ring - 1.7, 1.6, 3.4);
-        }
-        if (k >= 0.9) { g.fillStyle = K.INK; g.fillRect(x - 8.5, top - 1, 17, 5); g.fillStyle = '#b0843e'; g.fillRect(x - 7.4, top - 1, 14.8, 3.8); }
-        this.glow(x - 10, y - 38, 18, `rgba(150,255,140,${0.3 + 0.08 * Math.sin(this.time * 0.07)})`);
-      }
+      if (k >= 0.62) this.glow(x - 10, y - 38, 18, `rgba(150,255,140,${0.3 + 0.08 * Math.sin(this.time * 0.07)})`);
       K.sprite(g, sprites, name, x + jolt, y, STOP.scale, 1, STOP.mid[name], STOP.feet);
-      if (k >= 1) this.place('tubesign', x + 0.4, y - 73, { high: 17, mid: true });
+      if (k >= 1) this.place('tubesign', x + 14, y - 74, { high: 17, mid: true });
     },
+
+    // Somebody on the way through the pipe.
+    drawTrip(x, y, top, low) {
+      const trip = this.tripAt(x, y);
+      if (!trip) return;
+      const g = this.g;
+      const t = trip.up ? Math.max(0, (TRIP.up - 12 - trip.left) / (TRIP.up - 12)) ** 2 : 1 - Math.min(1, (TRIP.down - trip.left) / (TRIP.down - 8)) ** 0.7;
+      const at = y - 34 + (top - 20 - (y - 34)) * t;
+      if (at < low + 6) {
+        g.save();
+        g.beginPath();
+        g.rect(x - 4, top, 8, low - top);
+        g.clip();
+        this.place('capsule', x, at, { high: 9, mid: true, turn: -Math.PI / 2 });
+        g.restore();
+      }
+      this.above(() => this.glow(x, Math.max(top, Math.min(y - 40, at)), 26, 'rgba(255,215,130,.6)'));
+    },
+
+    tripAt(x, y) { return this.trip && near(this.trip.x, x, 2) && near(this.trip.y, y, 2) ? this.trip : null; },
   });
 }

@@ -119,6 +119,9 @@
       const alive = 1 - dying;
       e.lamps.forEach((m, i) => { const lit = this.lampLight[i]; const [lx, ly] = this.lampAt(m); this.hole(lx, ly, 26 + 150 * lit, (0.4 + 0.6 * lit) * (0.35 + 0.65 * alive)); });
       e.stations.forEach((m, i) => at(m, s.stops & (1 << i) ? 64 : 44, i === s.pod && dying ? 0.95 : 0.7 * (0.4 + 0.6 * alive), 20));
+      // What burns in the tube of a station lights it up to there.
+      const n = K.count(s.lamps);
+      if (n) e.stations.forEach((m) => { const high = 5 * (n >= 9 ? 9 : n); this.hole(m.col * 16 + 8, m.row * 16 - 35 - high, 26 + high, 0.75 * (0.3 + 0.7 * alive)); });
       if (alive > 0.05) this.wipe(s, at, alive);
       this.g.drawImage(this.shades, left, top, WIDE, HIGH);
     },

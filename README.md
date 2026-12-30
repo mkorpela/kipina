@@ -42,8 +42,9 @@ How the fox is doing can be seen on the fox: the eyes and the way it walks tell 
 its tail how much static is in it. That tail is often the only light in the room.
 
 Running charges it, and a spark from it lights lamps. A lit lamp grows a drop of light every ten seconds, and
-each drop mends one bulb of health. Every lamp also puts one bulb on in the rings on the walls: nine of them set
-the old tube post going, and there is more to come after that. After three lamps, the same button held down lets
+each drop mends one bulb of health. Its light also runs along the floor and climbs into the glass over every charging
+station, one of nine pieces for each lamp: when the glass is full, the old tube post runs again, and there is more to
+come after that. After three lamps, the same button held down lets
 all the static go at once, in a flash that blinds the machines near by and leaves you in the dark. The machines
 have orders to put out every light, and yours is the only one that walks. A moth can cover it, but only while you
 stand still.
@@ -52,10 +53,12 @@ Nothing but the story has to be read. A see-through fox shows each move where it
 the rules of odd places and the map of the tube post are pictures that move. Add `#nowords` to the address to see
 the game without its words.
 
-Charging stations save the game. **Brave** is the intended difficulty; **Gentle** gives more health and
-slower dangers, and is a good start on a touch screen. You can switch between them in the middle of a
-game under Options, which also has music, effects, how dark the ship is, screen shake, vibration and a clock
-for the hurried.
+Charging stations save the game, and whoever goes out wakes up at the last one. A wall that is too high for now is
+marked on the map as soon as somebody has tried it a few times, and the mark turns to gold with the move that opens it.
+
+**Brave** is the intended difficulty; **Gentle** gives more health and slower dangers, and is a good start on a touch
+screen. You can switch between them in the middle of a game under Options, which also has music, effects, how dark the
+ship is, screen shake, vibration and a clock for the hurried.
 
 On a **Steam Deck**, Steam shows the browser a keyboard and a mouse unless told otherwise. The game can be
 played that way, and names the right buttons (R2 swipes, L2 sparks, L1 dashes). To get the gamepad itself,
@@ -107,6 +110,10 @@ Another check fights the guardians with and without the best stickers. That is `
 `tools/play/purse.mjs` does the same sort of sum for the shop: what there is to earn, how long each price takes, and
 what somebody would get who only breaks the same machines over and over. They pay half the second time and then nothing.
 
+`tools/play/cross.mjs` asks the same about the way between the fights. Its people cross every pit in the ship in both
+directions, with the machines that live there, and one of them plays on a phone and hits the wrong button in one of three
+tries. A pit is unfair if a beginner loses more than one life at it. It was written after somebody lost ten at one of them.
+
 The made-up people know the rules by heart and only stand in for real ones. They show that one machine is harder
 than another, not that a fight is fun. The first person to finish the game showed how far off they can be: the
 numbers said "about right", the person said "too easy", and had three hundred nuts left with nothing to buy. The
@@ -118,9 +125,10 @@ table and the prices are now set by that game.
   everything, lights every lamp, solves the puzzles, shops, gardens and beats both guardians. It knows
   where things are and may think between steps. In the two big fights it reacts slowly, like a person,
   and does not know what the guardian will do next.
-- One person has played an earlier version to its end, in 16 minutes on a real Steam Deck. Most of what is new
-  since then comes from that game. Nobody has played this version from start to end yet.
-- Phones, a tablet and the other controllers are simulated in a browser. No real ones were used.
+- One person has played an earlier version to its end, in 16 minutes on a real Steam Deck, and somebody new to games
+  like this has played a part of one on a phone. Most of what is new since then comes from those two games. Nobody has
+  played this version from start to end yet.
+- Phones, a tablet and the other controllers are simulated in a browser when a version is checked.
 
 ### Build and test
 
@@ -145,7 +153,10 @@ node tools/play/hunt.mjs                          # how fast the search is
 node tools/play/tune.mjs check                    # is every machine about as hard as it should be?
 node tools/play/tune.mjs sense                    # are hammering and stickers worth what they should be?
 node tools/play/tune.mjs all write                # look for new numbers, about half an hour on 28 cores
+node tools/play/cross.mjs                         # is every pit fair to a beginner, and on a phone?
 node tools/play/purse.mjs                         # what there is to earn, against the prices in the shop
+node tools/play/gates.mjs                         # which places open with a later move, for the marks on the map
+node tools/play/stuck.mjs                         # somebody jumps at each of those walls: does the game notice?
 node tools/play/trailer.mjs                       # a trailer from recorded runs, needs ffmpeg
 node tools/play/preview.mjs                       # the picture shown when the link is shared
 node tools/play/devices.mjs                       # phones, tablets, controllers, a Steam Deck, saving

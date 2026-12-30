@@ -57,7 +57,7 @@ test "a new game wakes at the start, whole, with the ship stocked" {
     assert g.hp == 4 && g.max_hp() == 4
     assert g.room == 0 && g.abilities == 0 && g.taken == 0
     assert g.finds.len() == 32
-    assert g.pods.len() == 5
+    assert g.pods.len() == 6
     let wardens: u64 = 0
     for f in g.foes { if f.kind == WARDEN { wardens += 1 } }
     assert wardens == 1
@@ -752,10 +752,11 @@ test "the shelf costs more than is given once, but nobody has to fight for hours
     let all: u32 = 0
     for thing in SHELF { all += thing.0 }
     assert all > once + machines * 3 / 2 && all <= once + machines * 5
-    // Nothing on it is small change, and the map, which everybody wants first, is no bargain.
+    // Nothing on it is small change, and the map, which everybody wants first, is no bargain. Only the dyes, which make
+    // nobody stronger, can be had on the first visit: else that one is for nothing, and people forget the place.
     let cheaper: u32 = 0
     for thing in SHELF {
-        assert thing.0 >= 50
+        assert thing.0 >= if thing.1 == DYES { 30 } else { 50 }
         if thing.0 < SHELF[0].0 { cheaper += 1 }
     }
     assert cheaper >= 3
@@ -3022,4 +3023,95 @@ test "a save that knows of a finished shift but of no pay for it opens all the s
     let old: [u32; 15] = [3, 0, 0, 1, 7, 900, 2, 0, OVERTIME, 0, 0b111, 1, 0, 0, 3]
     let .Some(k) = Game.load(old, 1) else { assert false; return }
     assert k.overtimes == 1
+}
+
+test "a station that came later is the last one, so that older saves wake where they rested" {
+    let g = fresh()
+    // The order of the five that were there first.
+    let before: [(u64, u64); 5] = [(83, 14), (171, 14), (64, 48), (56, 65), (144, 82)]
+    for i in 0..5u64 { assert g.pods[i].col == before[i].0 && g.pods[i].row == before[i].1 }
+    assert room_at(g.pods[5].col.to_f32() * TILE, g.pods[5].row.to_f32() * TILE) == ARCHIVE_ROOM
+    // It stands in front of the static, so that whoever wakes there has seen the way in.
+    let save: [u32; 15] = [3, 0, 1, 2, 7, 900, 2, 0, 0, 0, 0b111, 1, 0, 0, 4]
+    let .Some(back) = Game.load(save, 1) else { assert false; return }
+    assert back.room == 2
+}
+
+/// Above the spikes of the archive, with nobody else on the ship.
+priv fn over_the_pit() -> Game {
+    let g = fresh()
+    g.abilities = CLAWS | PHASE
+    g.put(98, 31)
+    g.foes.clear()
+    g.shots.clear()
+    g.hp = 4
+    g.body.x = 1640.0
+    g.body.y = 470.0
+    g.body.vx = 2.2
+    g.body.vy = 0.0
+    g.body.grounded = false
+    g
+}
+
+priv fn Game.shoot(mut g: Game, vx: f32) {
+    g.shots.push(Shot { x: g.body.x + 2.0 - vx, y: g.body.y + 4.0, vx, vy: 0.0, wave: false, drop: 0.0, life: 99, mine: false, swing: 0, left: 0, size: SHOT_SIZE })
+}
+
+test "a shot in the middle of a jump shakes, but does not throw back, and gives the dash back" {
+    let g = over_the_pit()
+    g.body.dash_ready = false
+    g.shoot(-2.4)
+    assert g.hold(RIGHT, 1, HURT) == 1
+    assert g.hp == 3
+    assert g.body.vx > 0.0
+    assert g.body.dash_ready
+}
+
+test "a fall into the spikes because of a blow costs nothing more, and any other fall does" {
+    let g = over_the_pit()
+    g.shoot(-2.4)
+    assert g.hold(0, 70, SPIKED) == 1
+    assert g.hp == 3
+    let h = over_the_pit()
+    assert h.hold(0, 70, SPIKED) == 1
+    assert h.hp == 3
+}
+
+test "whoever is put back after the spikes finds the air clear and gets a moment to stand up" {
+    let g = over_the_pit()
+    if Foe.from_mark(Mark { what: 't', col: 104, row: 25 }) is .Some(f) { g.foes.push(f) }
+    g.world.call_up(mut g.foes[0])
+    let back = 999u32
+    let first = 999u32
+    for i in 0..400u32 {
+        let was = g.spiked
+        g.tick(0)
+        if was > 0 && g.spiked == 0 && back == 999 {
+            back = i
+            for s in g.shots { assert s.mine }
+        }
+        if back != 999 && first == 999 && g.shots.len() > 0 { first = i }
+    }
+    assert back != 999 && first != 999
+    assert first - back > 80
+}
+
+test "a watcher of the night shift waits until its three shots are gone before it fires again" {
+    let g = fresh()
+    g.abilities = CLAWS | PHASE
+    g.put(98, 31)
+    g.foes.clear()
+    if Foe.from_mark(Mark { what: 't', col: 104, row: 25 }) is .Some(f) { g.foes.push(f) }
+    g.world.call_up(mut g.foes[0])
+    let volleys: u32 = 0
+    let most: u64 = 0
+    for _ in 0..900 {
+        // Nobody is hurt, so that it is all about the watcher.
+        g.mercy = 9
+        g.tick(0)
+        most = std.num.max(most, g.shots.len())
+        for e in g.events { if e.what == FIRED { volleys += 1 } }
+    }
+    assert most == 3
+    assert volleys >= 4
 }

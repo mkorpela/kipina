@@ -17,6 +17,7 @@ K.Meetings = {
     K.memory.set('cards', []);
     K.memory.set('seen', []);
     K.memory.set('tuuli', []);
+    this.ways.forget();
     this.remember();
   },
 
@@ -40,7 +41,7 @@ K.Meetings = {
         fx.bump(2.4);
         p.squash = 0.12;
         this.input.rumble(0.3, 0.9, 120);
-        if (!(s.abilities & 2)) { p.think('dash'); this.tip('field', K.TIP_FIELD[0]); } else this.tip('field2', K.TIP_FIELD[1]);
+        if (!(s.abilities & 2)) { p.think('dash', true); this.tip('field', K.TIP_FIELD[0]); } else this.tip('field2', K.TIP_FIELD[1]);
         return true;
       }
       case E.SPLASHED:

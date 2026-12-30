@@ -55,6 +55,10 @@ node tools/play/tune.mjs sense          # are hammering and stickers worth what 
   going dark by holding a button passed that check, and still felt too powerful to play with, so it went.
 - Try the laziest player too. Somebody who only runs forward and hammers one button must lose.
 - Things that get harder deeper in need a floor: measure the last deck as well, so that there is still time to dodge.
+- Fairness is not only in the fights. A blow in the middle of a jump over spikes costs twice, and the numbers of the
+  machine say nothing about it. `node tools/play/cross.mjs` measures each pit with the machines that live there. What
+  helped was to soften what follows a blow (half the push, the dash back in hand, a moment without shots after getting
+  up again), not to weaken the machine.
 - Fight a machine where it lives. One that hangs from a ceiling, or swims, tells nothing in an empty arena.
 
 ## What it does not tell you

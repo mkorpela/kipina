@@ -60,7 +60,7 @@ h1, h2 { margin: 0; line-height: 1; }
 /* Upright: words about the turn go under the controls, and the name of a room beside the meters, clear of the signs. */
 .tall:not(.open) #turn { display: block; position: fixed; left: 8px; right: 8px; bottom: calc(var(--safe-b) + 1.5vh); margin: 0; text-align: center; font-size: 14px; opacity: .65; }
 .tall #caption { top: 6%; left: auto; right: 2.5%; max-width: 54%; font-size: clamp(12px, 3.6vw, 20px); }
-[data-device=touch].tall #toast { left: auto; right: 2.5%; bottom: 6%; }
+[data-device=touch].tall #toast { left: auto; right: 2.5%; bottom: 6%; max-width: 95%; }
 .tall #tip { top: calc(var(--safe-t) + 56.25vw + 12px); }
 /* The voice of the ship. It is typed out, so the rest of the words hold their place unseen. */
 #speaker {
@@ -75,7 +75,8 @@ h1, h2 { margin: 0; line-height: 1; }
 #speaker i { visibility: hidden; font-style: normal; }
 .open #speaker { visibility: hidden; }
 [data-device=touch] #speaker { left: 58%; max-width: 41vw; font-size: clamp(13px, 1.75vw, 20px); }
-[data-device=touch] #toast { right: auto; left: 34%; }
+/* Between the stick and the buttons, not under them. */
+[data-device=touch] #toast { right: auto; left: 34%; max-width: calc(66% - 226px - var(--safe-r)); line-height: 1.2; }
 .tall #speaker { top: calc(var(--safe-t) + 56.25vw + 64px); left: 10px; right: 10px; max-width: none; translate: 0 0; font-size: 16px; }
 .tall #speaker.show { translate: 0 0; }
 kbd {
@@ -114,33 +115,37 @@ button.big { font: 400 26px/1 Bangers, Impact, sans-serif; background: var(--lam
 #stick.on { background: rgba(253, 246, 227, .15); border-color: rgba(253, 246, 227, .45); }
 #knob { position: absolute; inset: 33%; border-radius: 50%; background: var(--paper); border: 3px solid var(--ink); opacity: .5; }
 .on #knob { opacity: .8; }
-#buttons { right: calc(var(--safe-r) + 8px); bottom: calc(var(--safe-b) + 8px); width: 196px; height: 196px; transform-origin: 100% 100%; }
+#buttons { right: calc(var(--safe-r) + 8px); bottom: calc(var(--safe-b) + 8px); width: 200px; height: 226px; transform-origin: 100% 100%; }
 /* A near miss still counts. */
-#buttons::before { content: ''; position: absolute; inset: -30px; }
+#buttons::before { content: ''; position: absolute; inset: -36px; }
 .b {
   position: absolute; display: grid; place-items: center; width: 78px; height: 78px; border-radius: 50%;
   font: 400 19px/1 Bangers, Impact, sans-serif; color: var(--ink); background: var(--paper); border: 3px solid var(--ink); opacity: .72;
 }
 .b.on { opacity: 1; scale: .93; }
-#b-jump { right: 0; bottom: 18px; width: 88px; height: 88px; background: var(--lamp); }
-#b-strike { right: 92px; bottom: 0; background: #ff9b6b; }
-#b-dash { right: 14px; bottom: 114px; background: #86e6f5; }
-#b-spark { right: 106px; bottom: 88px; width: 66px; height: 66px; font-size: 17px; opacity: .4; }
+/* The three that are needed in one breath stand in a triangle, each as far from the other two. The one that can wait is out of the way. */
+#b-jump { right: 2px; bottom: 12px; width: 92px; height: 92px; background: var(--lamp); }
+#b-strike { right: 112px; bottom: 2px; width: 86px; height: 86px; background: #ff9b6b; }
+#b-dash { right: 70px; bottom: 104px; width: 86px; height: 86px; background: #86e6f5; }
+#b-spark { right: 5px; bottom: 164px; width: 62px; height: 62px; font-size: 17px; opacity: .4; }
 #b-spark.ready { opacity: .95; background: #b8f3c4; }
 /* The button a lesson is about. */
 [data-teach=move] #stick, [data-teach=jump] #b-jump, [data-teach=strike] #b-strike, [data-teach=spark] #b-spark, [data-teach=dash] #b-dash { animation: teach .9s ease-in-out infinite alternate; }
+[data-news=map] #t-map { animation: teach .9s ease-in-out infinite alternate; }
 @keyframes teach { from { box-shadow: 0 0 0 0 rgba(255, 210, 63, .9); } to { box-shadow: 0 0 0 16px rgba(255, 210, 63, 0); opacity: 1; } }
 .tall #stick { left: 20px; bottom: calc(var(--safe-b) + 12vh); width: 168px; height: 168px; }
 .tall #buttons { right: 14px; bottom: calc(var(--safe-b) + 12vh); }
-@media (max-width: 400px) and (orientation: portrait) { .tall #stick { left: 12px; width: 148px; height: 148px; } }
-@media (max-width: 350px) and (orientation: portrait) { .tall #stick { left: 8px; width: 128px; height: 128px; } .tall #buttons { right: 8px; scale: .84; } }
+@media (max-width: 400px) and (orientation: portrait) { .tall #stick { left: 10px; width: 138px; height: 138px; } .tall #buttons { right: 6px; bottom: calc(var(--safe-b) + 7.5vh); scale: .97; } }
+@media (max-width: 350px) and (orientation: portrait) { .tall #stick { left: 8px; width: 128px; height: 128px; } .tall #buttons { bottom: calc(var(--safe-b) + 6vh); scale: .77; } }
 /* Sideways with the browser's bars above, or on a very small phone. */
 @media (max-height: 300px) and (orientation: landscape) {
   #stick { width: 126px; height: 126px; }
-  #buttons { scale: .86; }
+  #buttons { scale: .86; bottom: calc(var(--safe-b) + 4px); width: 246px; height: 192px; }
+  #b-spark { right: 186px; bottom: 100px; }
   #corner button { min-height: 40px; }
 }
 @media (max-height: 260px) and (orientation: landscape) {
+  #buttons { scale: .74; }
   [data-device=touch] #caption { right: 16.5%; max-width: 38%; }
 }
 @media (max-width: 350px) { #how-list { font-size: 15px; column-gap: 10px; } }

@@ -155,7 +155,7 @@ const GUARDIAN_HURT: u8 = 24
 
 /// The shelf at the post office: a price in brass nuts and the ability it gives. Whoever finishes the
 /// story can buy about half of it, and all of it costs a little more than there is to earn on the way. See tools/play/purse.mjs.
-pub const SHELF: [(u32, u32); 7] = [(120, CHART), (50, BELL), (90, FAST), (100, THRIFTY), (150, SPARE), (50, DYES), (170, LANTERN)]
+pub const SHELF: [(u32, u32); 7] = [(120, CHART), (50, BELL), (100, FAST), (110, THRIFTY), (150, SPARE), (30, DYES), (170, LANTERN)]
 /// How far a swipe pushes back whoever has no weight.
 const RECOIL: f32 = 0.7
 const STRIKE_FRAMES: u8 = 13
@@ -178,6 +178,10 @@ pub const BY_SPIKES: u8 = 3
 pub const BY_GUARDIAN: u8 = 4
 pub const BY_WIND: u8 = 5
 const SPIKE_FRAMES: u8 = 26
+/// A blow that knocks into the spikes has been paid for: for so long the fall costs nothing more.
+const SHOVED: u8 = 75
+/// For so long nobody goes for whoever has just been put back.
+const HUSH: u8 = 80
 const LOOK_FRAMES: u8 = 28
 /// How long static bends before it throws anybody back, and how hard.
 const PRESS_FRAMES: u8 = 16
@@ -265,6 +269,10 @@ pub struct Game {
     /// Frames until waking up after death, or until being put back after spikes.
     dead: u8
     spiked: u8
+    /// Frames since a blow in which a fall into the spikes is the fault of that blow.
+    shoved: u8
+    /// Frames in which the machines let somebody get up again.
+    hush: u8
     /// How it went out, and frames of waking up at the station after it.
     how: u8
     waking: u8
@@ -394,6 +402,8 @@ pub fn Game.new(sturdy: bool, seed: u64) -> Game {
         freeze: 0,
         dead: 0,
         spiked: 0,
+        shoved: 0,
+        hush: 0,
         how: BY_BLOW,
         waking: 0,
         safe_x: 0.0,
@@ -592,6 +602,8 @@ pub fn Game.wake(mut g: Game) {
     g.hp = g.max_hp()
     g.dead = 0
     g.spiked = 0
+    g.shoved = 0
+    g.hush = 0
     g.strike = 0
     g.mending = 0
     g.mercy = 40
@@ -673,6 +685,7 @@ pub fn Game.tick(mut g: Game, input: u32) {
             g.body = Body.new(g.safe_x, g.safe_y)
             g.body.held = input
             g.mercy = MERCY
+            g.hold_fire()
         }
         g.aim_camera(0.12)
         return
@@ -688,6 +701,8 @@ pub fn Game.tick(mut g: Game, input: u32) {
     }
     g.frames += 1
     g.mercy = tick(g.mercy)
+    g.shoved = tick(g.shoved)
+    g.hush = tick(g.hush)
 
     g.move_body(input)
     g.swing_claws(input)
@@ -745,7 +760,7 @@ priv fn Game.move_body(mut g: Game, input: u32) {
 
     if g.body.on_spikes(g.world) {
         g.say(SPIKED, 0)
-        g.lose_bulbs(1)
+        if g.shoved == 0 { g.lose_bulbs(1) }
         if g.hp == 0 { g.die(BY_SPIKES) } else { g.spiked = SPIKE_FRAMES }
         return
     }
@@ -785,6 +800,18 @@ priv fn Game.lean_on_static(mut g: Game, input: u32) {
     g.body.lock = 9
     let x = if way > 0.0 { b.x + BODY_W } else { b.x }
     g.events.push(Event { what: REPELLED, x, y: b.y + BODY_H * 0.5, value: if way > 0.0 { 1 } else { 0 } })
+}
+
+/// Back on solid ground, with nothing in the air. Whatever was about to attack thinks again.
+priv fn Game.hold_fire(mut g: Game) {
+    g.hush = HUSH
+    g.shoved = 0
+    g.shots.retain { s => s.mine }
+    for i in 0..g.foes.len() {
+        let f = g.foes[i]
+        if f.hp == 0 || f.state != WIND_UP || f.kind == WARDEN || f.kind == STOKER || f.kind == CURFEW || room_at(f.home_x, f.home_y) != g.room { continue }
+        g.foes[i].enter(WANDER)
+    }
 }
 
 /// Remember solid ground well away from any edge or spikes, to come back to after spikes.
@@ -1144,7 +1171,7 @@ priv fn Game.run_foes(mut g: Game) {
             }
         }
         // Whoever cannot see the light looks right past the fox. A moth only minds the light.
-        let blind = g.misses(f, covered) || (f.kind == MOTH && !glows && f.state != CROUCH && !(f.night && g.world.friends) && g.room != CURFEW_ROOM)
+        let blind = g.misses(f, covered) || (g.hush > 0 && f.state == WANDER && !f.alive() && f.kind != CURFEW) || (f.kind == MOTH && !glows && f.state != CROUCH && !(f.night && g.world.friends) && g.room != CURFEW_ROOM)
         f.step(g.world, if blind { NOWHERE } else { px }, py, mut g.shots, mut g.events, mut g.rng)
         if f.kind == MOTH && f.night && f.state == RECOVER && f.clock == 0 && g.mercy == 0 && g.body.dash == 0 {
             // Wings as wide as a house make some wind.
@@ -1278,10 +1305,22 @@ priv fn Game.settle_contact(mut g: Game) {
         if s.mine || s.life == 0 { continue }
         if overlap(x, y, BODY_W - 2.0, BODY_H - 3.0, s.x + 1.0, s.y + 1.0, SHOT_SIZE - 2.0, SHOT_SIZE + 2.0) {
             if !s.wave { g.shots[i].life = 0 }
+            let (falling, was) = (!g.body.grounded, g.body.vx)
             g.take_hit(s.x - s.vx * 4.0, 1)
+            if falling && !s.wave && g.hp > 0 { g.soften(was) }
             return
         }
     }
+}
+
+/// A small thing that hits somebody in the middle of a jump shakes them, but does not throw them back to where
+/// they came from, and the paws get a hold of the air once more.
+priv fn Game.soften(mut g: Game, was: f32) {
+    g.body.vx = was * 0.6
+    g.body.vy = -2.6
+    g.body.lock = 4
+    g.body.dash_ready = true
+    g.body.flare_ready = true
 }
 
 /// So many bulbs less. Until the first lamp is lit everything is practice, and the last bulb holds. With
@@ -1323,6 +1362,7 @@ priv fn Game.take_hit(mut g: Game, from_x: f32, weight: u8) {
         return
     }
     g.mercy = MERCY
+    g.shoved = SHOVED
     g.freeze = 7
     g.body.vx = if x < from_x { -2.8 } else { 2.8 }
     g.body.vy = -3.2

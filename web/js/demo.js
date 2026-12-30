@@ -159,7 +159,39 @@
     // Static in the tail, as at a lamp.
     pips(x, y, have, all = 3) { for (let i = 0; i < all; i++) this.dot(x + (i - (all - 1) / 2) * 6, y, 2, have > i ? '#8af0ff' : '#2a3440', 1.1); }
 
-    bulbs(x, y, lit, all, high = 11) { for (let i = 0; i < all; i++) { const bx = x + (i - (all - 1) / 2) * high * 0.72; if (lit > i) this.glow(bx, y, high * 0.8, 'rgba(255,195,80,.5)'); this.put(lit > i ? 'bulb1' : 'bulb0', bx, y, high, { mid: true }); } }
+    // Health as it is in the corner of the picture: the fox behind its porthole, and a string of bulbs.
+    health(lit, all) {
+      if (this.ghost) return;
+      const g = this.g;
+      const [x, y] = [10 - this.w / 2, 15 - this.h];
+      const gap = Math.min(8.4, (this.w - 26) / all);
+      g.lineCap = 'round';
+      for (const [c, w] of [[K.INK, 2.4], ['#7d8b70', 0.9]]) { g.beginPath(); g.moveTo(x + 5, y - 5); g.quadraticCurveTo(x + 10 + (all * gap) / 2, y - 4, x + 12 + all * gap, y - 7); g.strokeStyle = c; g.lineWidth = w; g.stroke(); }
+      for (let i = 0; i < all; i++) { const bx = x + 13 + i * gap; if (lit > i) this.glow(bx, y + 1, 8, 'rgba(255,195,80,.5)'); this.put(lit > i ? 'bulb1' : 'bulb0', bx, y + 0.6, 10, { mid: true }); }
+      this.dot(x, y, 7.6, '#24485a', 0);
+      g.save();
+      g.beginPath();
+      g.arc(x, y, 7.4, 0, 7);
+      g.clip();
+      K.sprite(g, this.images.sprites, lit ? 'idle1' : 'hurt', x, y + 0.6, 0.082, 1, ...(lit ? [160, 92] : [104, 80]));
+      g.restore();
+      this.put('ring', x, y, 19, { mid: true });
+    }
+
+    // The glass over a station, with so many of its nine pieces full.
+    tube(x, low, each, lit) {
+      const g = this.g;
+      const top = low - each * 9;
+      for (const [w, c] of [[11.4, K.INK], [8.8, '#1b2838']]) { g.fillStyle = c; g.fillRect(x - w / 2, top - 30, w, low - top + 30); }
+      for (let i = 0; i < 9; i++) {
+        const y = low - i * each;
+        if (lit > i) { this.glow(x, y - each / 2, 13, 'rgba(255,190,80,.55)'); g.fillStyle = '#ffe39a'; g.fillRect(x - 4.2, y - each, 8.4, each); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(x - 2.4, y - each, 2.6, each); }
+        g.fillStyle = K.INK; g.fillRect(x - 6.4, y - each - 1.1, 12.8, 2.2);
+        g.fillStyle = '#a77d3a'; g.fillRect(x - 5.4, y - each - 0.5, 10.8, 1);
+      }
+      g.fillStyle = K.INK; g.fillRect(x - 8, low - 2.6, 16, 5.2);
+      g.fillStyle = '#b0843e'; g.fillRect(x - 7, low - 1.7, 14, 3.4);
+    }
 
     lamp(x, y, lit) {
       const g = this.g;
@@ -246,7 +278,7 @@
     }
   };
 
-  const extra = (d, t, n) => { d.floor(); const more = t > 46; d.fox(t > 46 && t < 90 ? 'look' : 'idle1', 0, 0); d.bulbs(0, -34, more ? n + 1 : n, n + 1); if (more) d.ring(n * 4, -34, (t - 46) * 0.6, `rgba(255,224,138,${1 - at(t, 46, 90)})`); };
+  const extra = (d, t, n) => { d.floor(); const more = t > 46; d.fox(t > 46 && t < 90 ? 'look' : 'idle1', 0, 0); d.health(more ? n + 1 : n, n + 1); if (more) d.ring(23 - d.w / 2 + n * Math.min(8.4, (d.w - 26) / (n + 1)), 15.6 - d.h, (t - 46) * 0.5, `rgba(255,224,138,${1 - at(t, 46, 90)})`); };
   const crawler = (d, x, face, o) => d.put(d.clock % 16 < 8 ? 'crawl1' : 'crawl2', x, 0, 15, { face, ...o });
   // Kipinä throws a spark, and something happens to it on its way.
   const thrower = (then, foe = 44) => ({
@@ -269,7 +301,21 @@
     swipe: { w: 100, h: 44, long: 84, draw(d, t) { d.floor(); d.key('strike', -14, -36, t > 26 && t < 36); if (!d.ghost) crawler(d, 24 + 9 * at(t, 34, 46), -1, t > 34 && t < 42 ? { turn: -0.25 } : {}); d.fox(t < 26 ? 'idle1' : t < 32 ? 'wind' : t < 40 ? 'swipe' : t < 52 ? 'follow' : 'idle1', -14, 0); d.swipe(-3, -11, 1, at(t, 31, 46)); } },
     run: { w: 130, h: 44, long: 150, draw(d, t) { d.floor(); const back = t > 75; const v = back ? at(t, 75, 150) : at(t, 0, 75); const full = at(t, 0, 130); d.pips(0, -35, full * 3.4); d.fox(d.stride(t), back ? mix(46, -46, v) : mix(-46, 46, v), 0, back ? -1 : 1, { charge: full }); } },
     spark: { w: 90, h: 50, long: 120, draw(d, t) { const lit = at(t, 52, 62); d.floor(); d.lamp(12, 0, lit * (t > 108 ? 1 - at(t, 108, 120) : 1)); d.key('spark', -14, -36, t > 40 && t < 52); d.fox(t > 42 && t < 62 ? 'mend' : 'idle1', -10, 0, 1, { charge: t < 52 ? 1 : 0.1 }); d.burst(18, -28, at(t, 50, 74), 24, '#ffe9a8'); } },
-    rest: { w: 100, h: 52, long: 150, draw(d, t) { d.floor(); if (!d.ghost) d.put(t > 44 ? 'station1' : 'station0', 10, 0, 40); if (t < 40) d.fox(d.stride(t), mix(-44, 0, at(t, 0, 40)), 0); else d.fox('sit', 0, 0); if (!d.ghost) d.bulbs(-22, -42, t < 44 ? 1 : 1 + Math.floor((t - 44) / 16), 4, 10); } },
+    rest: { w: 100, h: 58, long: 330, draw(d, t) {
+      // Plugged in, one is well again. And whoever goes out later wakes up here, not where it happened.
+      d.floor();
+      const back = t > 216;
+      if (!d.ghost) d.put(t > 44 ? 'station1' : 'station0', -14, 0, 36);
+      d.health(t < 44 ? 1 : t < 172 ? Math.min(4, 1 + Math.floor((t - 44) / 16)) : back ? Math.min(4, 1 + Math.floor((t - 236) / 14)) : 0, 4);
+      if (t < 40) d.fox(d.stride(t), mix(-54, -24, at(t, 0, 40)), 0);
+      else if (t < 112) d.fox('sit', -24, 0);
+      else if (t < 158) d.fox(d.stride(t), mix(-24, 34, at(t, 112, 158)), 0);
+      else if (t < 200) d.fox(t < 170 ? 'hurt' : 'sink', 34, 0, 1, { dim: t < 170 ? 1 : 1 - at(t, 176, 200) });
+      if (t > 162 && t < 184) d.burst(34, -10, at(t, 162, 184), 24, '#ff8a5a');
+      // A little light flies home.
+      if (t > 190 && t < 220) { const v = soft(at(t, 190, 220)); const [x, y] = [mix(34, -22, v), -10 - Math.sin(v * Math.PI) * 18]; d.glow(x, y, 12, 'rgba(255,215,130,.9)'); d.dot(x, y, 2, '#ffffff', 0); }
+      if (back) { d.ring(-24, -10, 30 * at(t, 216, 244), `rgba(255,224,138,${1 - at(t, 216, 246)})`); d.fox('sit', -24, 0, 1, { dim: at(t, 216, 226) }); }
+    } },
     kick: { w: 100, h: 82, long: 156, draw(d, t) {
       const [x, X] = [-30, 26];
       d.wall(-46, -82, 12); d.wall(34, -82, 12); d.floor(-34, 34);
@@ -328,11 +374,11 @@
 
     // ── What things do ───────────────────────────────────────────────────────
     express: { w: 120, h: 44, long: 90, draw(d, t) { d.floor(); d.key('strike', -36, -36, t > 26 && t < 36); crawler(d, 30 + 8 * at(t, 34, 46), -1, t > 34 && t < 42 ? { turn: -0.25 } : {}); d.fox(t < 26 ? 'idle1' : t < 32 ? 'wind' : t < 40 ? 'swipe' : t < 52 ? 'follow' : 'idle1', -30, 0); d.swipe(-14, -11, 1, at(t, 31, 50), 2.1); } },
-    fragile: { w: 100, h: 54, long: 160, draw(d, t) { d.floor(); d.lamp(0, 0, 1); const v = (t % 40) / 32; d.put('drop', 7, -14, 3 + 8 * Math.min(1, v), { mid: true, alpha: v < 1 ? 0.7 : 1 }); d.fox('idle1', -26, 0); d.bulbs(-26, -34, 1 + Math.floor(t / 40), 4, 9); } },
+    fragile: { w: 100, h: 54, long: 160, draw(d, t) { d.floor(); d.lamp(0, 0, 1); const v = (t % 40) / 32; d.put('drop', 7, -14, 3 + 8 * Math.min(1, v), { mid: true, alpha: v < 1 ? 0.7 : 1 }); d.fox('idle1', -26, 0); d.health(1 + Math.floor(t / 40), 4); } },
     airmail: { w: 150, h: 46, long: 110, draw(d, t) { d.floor(); const n = Math.min(2, Math.floor(t / 26)); const v = soft(at(t % 26, 6, 20)); d.key('dash', 0, -36, t < 78 && t % 26 > 2 && t % 26 < 10); const x = t > 78 ? 60 : -58 + (n + v) * 39.5; if (t < 78) d.streak(x, 0, 1, 1 - Math.abs(v - 0.5)); d.fox(t < 78 ? 'dash' : 'idle1', x, t < 78 ? -6 : 0, 1, { charge: 0.7 }); } },
     nose: { w: 120, h: 62, long: 120, draw(d, t) { d.put('mapItem', 14, -28, 62, { mid: true }); for (const o of [0, 40, 80]) { const v = ((t + o) % 120) / 120; d.ring(24, -34, 14 * v, `rgba(240,50,40,${1 - v})`, 2); } d.dot(24, -34, 3, '#f0402c'); d.fox('look', -42, 0); } },
     more: { w: 100, h: 48, long: 120, draw(d, t) { extra(d, t, 4); } },
-    card: { w: 100, h: 52, long: 160, draw(d, t) { d.floor(); const out = t > 40 && t < 78; const back = t >= 78; if (t > 34 && t < 48) d.burst(0, -34, at(t, 34, 52), 20, '#ff8a5a'); d.fox(out ? 'sink' : 'idle1', 0, 0, 1, { dim: out ? 0.6 : 1 }); d.bulbs(0, -36, out ? 0 : 1, 4); if (back) { d.ring(-12, -36, 22 * at(t, 78, 104), `rgba(255,224,138,${1 - at(t, 78, 106)})`); d.put('card', 32, -16, 22, { mid: true, turn: 0.15 }); } } },
+    card: { w: 100, h: 52, long: 160, draw(d, t) { d.floor(); const out = t > 40 && t < 78; const back = t >= 78; if (t > 34 && t < 48) d.burst(0, -34, at(t, 34, 52), 20, '#ff8a5a'); d.fox(out ? 'sink' : 'idle1', 0, 0, 1, { dim: out ? 0.6 : 1 }); d.health(out ? 0 : 1, 4); if (back) { d.ring(23 - d.w / 2, 15.6 - d.h, 16 * at(t, 78, 104), `rgba(255,224,138,${1 - at(t, 78, 106)})`); d.put('card', 32, -16, 22, { mid: true, turn: 0.15 }); } } },
     dust: { w: 110, h: 50, long: 110, draw(d, t) { d.floor(); d.fox(t < 20 ? 'idle1' : t < 26 ? 'wind' : t < 34 ? 'swipe' : t < 44 ? 'follow' : 'idle1', -20, 0, 1, { charge: at(t, 50, 78) }); d.swipe(-9, -11, 1, at(t, 25, 40)); if (t < 30) crawler(d, 20, -1); d.burst(20, -8, at(t, 30, 52), 26, '#ffb347'); for (let i = 0; i < 7; i++) { const v = at(t, 38 + i * 2, 66 + i * 2); if (v > 0 && v < 1) d.dot(mix(20 + i * 3, -32, v), -8 - Math.sin(v * 3) * (12 + i * 3), 1.7, '#e6f6ff', 0.8); } d.pips(-20, -36, at(t, 54, 84) * 3.3); } },
     ember: { w: 100, h: 54, long: 130, draw(d, t) { d.floor(); const v = at(t, 50, 100); d.key('spark', -26, -38, t > 34 && t < 46); d.fox(t > 36 && t < 100 ? 'mend' : 'idle1', -22, 0); const g = d.g; g.globalAlpha = 1 - v; g.beginPath(); g.roundRect(6, -44 + 40 * v, 26, 44 - 40 * v, 5); g.fillStyle = '#a9def5'; g.fill(); g.strokeStyle = K.INK; g.lineWidth = 1.8; g.stroke(); g.strokeStyle = '#f4fcff'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(12, -34 + 30 * v); g.lineTo(18, -24 + 20 * v); g.lineTo(14, -12 + 10 * v); g.stroke(); g.globalAlpha = 1; if (t > 40) { d.glow(-6, -13, 16, 'rgba(255,140,60,.7)'); d.put('ember', -6, -13, 13, { mid: true }); } for (let i = 0; i < 3 && v > 0 && v < 1; i++) { const w = (t * 0.03 + i / 3) % 1; d.dot(18 + i * 5 - 5, -30 - w * 22, 2.4 + w * 2, `rgba(240,248,250,${0.8 * (1 - w)})`, 0); } } },
     nightlight: { w: 90, h: 50, long: 150, draw(d, t) { d.floor(); const v = at(t, 20, 120); d.fox('sit', 0, 0, 1, { charge: v }); d.pips(0, -36, v * 3.3); d.put('nightlight', 30, 0, 20); d.glow(30, -10, 18, 'rgba(255,220,130,.5)'); } },
@@ -432,21 +478,20 @@
       d.put(hid ? 'moth3' : d.clock % 14 < 7 ? 'moth1' : 'moth2', mx, my, 13, { mid: true });
     } },
     post: { w: 300, h: 124, long: 420, draw(d, t) {
-      // Nine lamps, and the light of them runs into the stations.
-      d.floor(-300, 300, 4);
-      const lit = Math.min(9, Math.floor(t / 11));
+      // Nine lamps, and the light of them climbs the glass over every station until it is full.
       const [a, b] = [-86, 86];
-      const open = t > 116;
-      const g = d.g;
-      for (let i = 0; i < 9; i++) { const w = (i / 9) * 6.283 - 1.57; const [x, y] = [Math.cos(w) * 24, -84 + Math.sin(w) * 24]; if (lit > i) d.glow(x, y, 12, 'rgba(255,196,90,.8)'); d.dot(x, y, 4, lit > i ? '#fff1bd' : '#3a4453', 1.4); }
-      const run = at(t, 100, 118);
-      if (run > 0 && run < 1) for (const s of [-1, 1]) { d.glow(s * mix(26, 84, run), mix(-78, -50, run), 18, 'rgba(255,220,130,.9)'); d.dot(s * mix(26, 84, run), mix(-78, -50, run), 3, '#ffffff', 0); }
-      const pipe = (x) => { const h = 66 * at(t, 124, 140); g.fillStyle = 'rgba(160,205,222,.65)'; g.fillRect(x - 5, -64 - h, 10, h); g.fillStyle = K.INK; g.fillRect(x - 6.4, -64 - h, 1.5, h); g.fillRect(x + 5, -64 - h, 1.5, h); };
-      if (open) { pipe(a); pipe(b); }
+      const each = 12;
+      const v = t < each * 9 ? (t % each) / each : 1;
+      const open = t > 124;
+      for (const x of [a, b]) d.tube(x, open ? -52 : -56, 6.6, Math.min(9, Math.floor(t / each)));
+      d.floor(-300, 300, 4);
+      d.lamp(-6, 4, Math.min(1, v * 2));
+      if (v < 1) for (const s of [-1, 1]) { const x = -6 + s * mix(6, 88, v); d.glow(x, 4, 16, 'rgba(255,220,130,.9)'); d.dot(x, 4, 2.4, '#ffffff', 0); }
       const inside = t > 216 && t < 312;
-      d.put(open ? (inside && t < 262 ? 'stop2' : 'stop1') : 'station1', a, 4, open ? 66 : 56);
-      d.put(open ? (t > 286 && t < 314 ? 'stop2' : 'stop1') : 'station1', b, 4, open ? 66 : 56);
-      d.key('spark', a, -78, t > 200 && t < 212);
+      d.put(open ? (inside && t < 262 ? 'stop2' : 'stop1') : 'station1', a, 4, open ? 62 : 54);
+      d.put(open ? (t > 286 && t < 314 ? 'stop2' : 'stop1') : 'station1', b, 4, open ? 62 : 54);
+      for (const x of [a, b]) d.burst(x, -44, at(t, 122, 146), 34, '#ffe9a8');
+      d.key('spark', a + 34, -78, t > 200 && t < 212);
       if (t < 150) d.fox('look', -136, 4); else if (t < 190) d.fox(d.stride(t), mix(-136, a, at(t, 150, 190)), 4); else if (t <= 216) d.fox('idle1', a, 4);
       if (t > 226 && t < 248) d.put('capsule', a, mix(-68, -130, at(t, 226, 248)), 10, { mid: true, turn: -1.57 });
       if (t > 270 && t < 292) d.put('capsule', b, mix(-130, -68, at(t, 270, 292)), 10, { mid: true, turn: 1.57 });

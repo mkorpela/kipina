@@ -316,6 +316,7 @@
         const shake = jolt || (lit && s.resting && this.idle < 50 ? Math.sin(this.time * 1.9) * 0.4 : 0);
         const open = this.stops?.[i] || 0;
         // The same point of the boiler, whichever picture it is.
+        this.drawTube(p, i, s, x, y, open);
         if (open < 0.3) K.sprite(this.g, this.art.images.sprites, name, x + (open ? Math.sin(this.time * 2.1) * 0.8 : shake), y, k, 1, lit ? 154 : 172, 313);
         // Once the tube post runs, a station that has been used unfolds into a stop.
         else this.drawStop(p, i, s, x, y);
@@ -365,7 +366,7 @@
         const y = m.row * 16 + 16;
         if (!this.sees(x, y - 44, 0, 44, 90)) return;
         const lit = this.lampLight[i];
-        if (!m.low) this.drawLampPost(x, y, lit);
+        if (!m.low) { this.drawLampPost(x, y, lit); this.drawGauge(x, y, s, i, lit); }
         const sway = m.low ? 0 : Math.sin(this.time * 0.03 + i * 2) * 0.05;
         const a = K.ATLAS.lantern;
         const hold = m.low ? K.foot('lantern') : [a[4] + a[2] / 2, a[5] + 8];

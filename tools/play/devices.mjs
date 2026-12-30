@@ -47,6 +47,28 @@ async function phone(name, width, height) {
   await page.tap('#b-strike');
   await pause(page, 60);
   check((await state(page)).strike > 0, `${name}: swipes`);
+  // A thumb in a hurry, without looking. The first person who played on a phone kept hitting the wrong button. In the
+  // layout of that day this thumb went wrong 5 to 7 times in a hundred, and a dash with a swipe was no single press at all.
+  const thumb = await page.evaluate(() => {
+    const dash = $('b-dash');
+    const was = dash.hidden;
+    dash.hidden = false;
+    let roll = 7;
+    const rnd = () => ((roll = (Math.imul(roll, 1103515245) + 12345) >>> 0) >>> 8) / 16777216;
+    const off = (size) => { const r = size * Math.sqrt(-2 * Math.log(rnd() + 1e-9)); const a = rnd() * 6.283; return [Math.cos(a) * r, Math.sin(a) * r]; };
+    const at = (id) => { const b = $(id).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+    const pad = K.app.pad;
+    const press = ([x, y], size) => { const [a, b] = off(size); const e = { clientX: x + a, clientY: y + b }; return pad.under ? pad.under(e) : +pad.nearest(e)?.dataset.bit || 0; };
+    const B = K.BUTTON;
+    const n = 4000;
+    const wrong = ['jump', 'strike', 'dash'].map((id) => { const bit = B[id.toUpperCase()]; let c = 0; for (let i = 0; i < n; i++) { const got = press(at(`b-${id}`), 24); if (!(got & bit) || (id !== 'jump' && got & B.JUMP)) c++; } return c / n; });
+    const [a, b] = [at('b-strike'), at('b-dash')];
+    let both = 0;
+    for (let i = 0; i < n; i++) if ((press([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], 9) & (B.STRIKE | B.DASH)) === (B.STRIKE | B.DASH)) both++;
+    dash.hidden = was;
+    return { wrong, both: both / n };
+  });
+  check(Math.max(...thumb.wrong) < 0.055 && thumb.both > 0.35, `${name}: a hurried thumb misses jump, swipe and dash in ${thumb.wrong.map((v) => `${(v * 100).toFixed(1)}`).join(', ')} % of presses, and gets dash and swipe at once in ${(thumb.both * 100).toFixed(0)} %`);
   await page.tap('#t-map'); await pause(page, 300); await shot('map');
   check((await state(page)).screen === 'map', `${name}: the map button works`);
   const wide = await page.evaluate(() => [...document.querySelectorAll('#map *, #pad .b, #corner button')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.left < -1); }).map((e) => e.id || e.tagName));

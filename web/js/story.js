@@ -122,6 +122,7 @@ K.DRAINED = 'All four are open, and the last of the water runs away. Without it 
 K.VALVED = 'The water sinks a little, and the old float tank sinks with it. Three more wheels, in any order you like.';
 K.RUMBLE = 'Far below, somebody very helpful has lit the big one.';
 
+K.PINNED = 'Some ways that were shut for you are open now. They are golden on the map: {map}';
 K.FIRST_LAMP = 'Drops of light grow at a lamp, and each one mends a bulb. Far above, something heavy turns its head.';
 
 // Tuuli, once she is out of bed, and Courier 17, once it is wound up.
@@ -442,7 +443,7 @@ K.LESSONS_TOUCH = { jump: 'Press {jump}', high: 'Hold {jump} for longer', swipe:
 }
 
 K.TIPS = [
-  { id: 'station', text: 'Plugged in, rested and saved. If you fall, you wake up here.' },
+  { id: 'station', text: 'Saved. If your light goes out, you wake up here. Lamps only mend.' },
   { id: 'drop', room: 2, from: [60, 40], to: [90, 50], text: 'Hold down and press {jump} to drop through a ledge.' },
   { id: 'bounce', room: 3, from: [30, 40], to: [48, 50], text: 'In the air, hold down and press {strike} to bounce off machines.' },
 ];
@@ -464,10 +465,10 @@ K.BACKSTAGE = {
   played: 'A test player made of code. In one run it found everything on the ship, lit every lamp, beat both guardians and reached the ending, in less than thirteen minutes of play. It knows where things are and thinks as long as it likes between steps, so expect to need longer. In the two big fights it reacts slowly and cannot see what comes. One person has finished an earlier version, on a Steam Deck. Whether this one is fair, and fun, is for you to say.',
   wrong: 'That person found it too easy, had three hundred nuts left and nothing to spend them on, and asked where the girl from the story was. The numbers had said that all was well. So now she can be met, water is there to swim in, most fights are harder, and machines run out of nuts. Late one night the test player had landed the last blow on a guardian and the rules stopped dead. Blood named the exact line, and a test now guards it. Phones have only been tested in a simulated browser.',
   list: [
-    ['Rules', '5,800 lines of Blood and a map drawn in 810 lines of text. Together they are a 153 KB WebAssembly file.'],
-    ['Tests', '146. The largest search in them goes through 16 million situations.'],
+    ['Rules', '5,800 lines of Blood and a map drawn in 810 lines of text. Together they are a 155 KB WebAssembly file.'],
+    ['Tests', '151. The largest search in them goes through 16 million situations.'],
     ['Difficulty', 'Three made-up players fight every machine thousands of times, and a search called CMA-ES moves its numbers until the fights go as planned. One more only hammers the button, and must not get far.'],
-    ['Page', '9,600 lines of plain JavaScript, with no libraries.'],
+    ['Page', '9,900 lines of plain JavaScript, with no libraries.'],
     ['Pictures', '163 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
     ['Music', '33 pieces ordered from lyria-4. 19 are in the game.'],
     ['Sound effects', 'No recordings. Each one is a few lines of code.'],

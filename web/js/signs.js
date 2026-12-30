@@ -6,7 +6,7 @@
   // Lessons that are played out in the ship, and what is at 0,0 of their stage. The others get a stage in the sign.
   const IN_SHIP = new Set(['walk', 'jump', 'high', 'swipe', 'run', 'spark', 'rest', 'dash', 'flare', 'again']);
   // Where the loop ends for the see-through one, which has nothing to land on up there.
-  const CUT = { flare: 90, again: 90, dash: 80, swipe: 70 };
+  const CUT = { rest: 112, flare: 90, again: 90, dash: 80, swipe: 70 };
   const THOUGHT = 190;
 
   Object.assign(K.Painter.prototype, {
@@ -68,7 +68,7 @@
         case 'swipe': return { x: m.x + (s.x < m.x ? -24 : 24), y: floor, face: s.x < m.x ? 1 : -1 };
         case 'run': return s.room === 0 ? { x: lamp - 20, y: floor, face: 1 } : null;
         case 'spark': return s.room === 0 ? { x: lamp - 12, y: floor, face: 1 } : null;
-        case 'rest': return { x: near16(e.stations).col * 16 - 2, y: floor, face: 1 };
+        case 'rest': return { x: near16(e.stations).col * 16 + 22, y: floor, face: 1 };
         case 'dash': return s.grounded ? { x: s.x + 5 + 44 * face, y: s.y + 14, face } : null;
         default: return s.grounded ? { x: s.x + 5 + 30 * face, y: s.y + 14, face } : null;
       }
@@ -178,8 +178,9 @@
 
     // ── What Kipinä is thinking of ─────────────────────────────────────────
 
-    // `what` is the name of a demo, or a list of pictures with whether it has them.
-    think(what) { this.thought = { what, at: this.time }; },
+    // `what` is the name of a demo, or a list of pictures with whether it has them. What is `missing` cannot be
+    // done yet: then somebody else does it, as a shadow, and there is no button for it.
+    think(what, missing = false) { this.thought = { what, missing, at: this.time }; },
 
     drawThought(s, px, py) {
       const o = this.thought;
@@ -216,11 +217,29 @@
         g.roundRect(x - w / 2, y - h / 2, w, h, 8);
         g.fillStyle = '#22304a';
         g.fill();
+        g.save();
         g.clip();
         g.translate(x, y + h / 2 - 8 * 0.66 * k);
         g.scale(0.66 * k, 0.66 * k);
-        demo.bare = false;
+        demo.bare = !!o.missing;
         demo.play(g, age);
+        g.restore();
+        if (o.missing) {
+          g.globalAlpha = 0.38 * out;
+          g.fillStyle = '#22304a';
+          g.fillRect(x - w / 2, y - h / 2, w, h);
+          g.globalAlpha = out;
+          const beat = 1 + 0.08 * Math.sin(this.time * 0.12);
+          g.font = `${22 * k * beat}px Bangers, Impact, sans-serif`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.lineWidth = 4;
+          g.lineJoin = 'round';
+          g.strokeStyle = K.INK;
+          g.strokeText('?', x + w / 2 - 11 * k, y - h / 2 + 13 * k);
+          g.fillStyle = '#ffd23f';
+          g.fillText('?', x + w / 2 - 11 * k, y - h / 2 + 13 * k);
+        }
       } else {
         o.what.forEach(([name, has], i) => {
           const ix = x + (i - (o.what.length - 1) / 2) * 22 * k;
@@ -290,6 +309,9 @@
     spark: 'M13.500 1L4 13.500h6.500L9 23 20 9.500h-7z',
     bulb: 'M12 1a7.500 7.500 0 0 0-4.300 13.600c.8.700 1.300 1.500 1.300 2.400h6c0-.9.500-1.700 1.300-2.400A7.500 7.500 0 0 0 12 1zM9 18.500h6V20H9zM10 21.300h4V23h-4z',
   };
+  GLYPHS.claws = 'M6.500 2C5 8 4 14 1.500 21 6 16 9 9 9.500 2zM13 2c-1 7-2 13-4.500 20C13 17 16 9 16.500 2zM20 3c-.500 6-2 12-4.500 18C20 16 22.500 10 23 3z';
+  GLYPHS.twice = 'M12 0l8 8h-4.500v3h-7V8H4zM12 11l8 8h-4.500v4h-7v-4H4z';
+  K.glyphPath = (name) => new Path2D(GLYPHS[name]);
   K.glyph = (name) => {
     const NS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(NS, 'svg');

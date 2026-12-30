@@ -55,7 +55,6 @@ K.Art = class {
       this.findForces();
       this.findFriends();
       this.findLight();
-      this.findWreaths();
     }
 
     // Once the pictures are here: each of them again in plain white, for the flash when something is hit.
@@ -175,7 +174,7 @@ K.Art = class {
       this.stepWake(s);
       this.stepBody(s);
       this.stepLight(s);
-      this.stepWreaths();
+      this.stepGlass();
       this.prepare(s);
       // Kneel for a moment when a spark is given.
       if (this.tending > 0) this.tending--;
@@ -362,14 +361,13 @@ K.Art = class {
       this.drawWind(s);
       this.fx.draw(g, blend);
       this.fx.drift(g, s.room, camX, camY, this.time + blend);
-      this.drawWreaths(s);
       this.darkness(px, py - 8, s);
       this.drawLamplight(s);
       this.drawAbove();
+      this.drawPour();
       this.drawDrops(s);
       this.drawBurst();
       this.drawArrival(s);
-      if (!s.dead && !s.waking) this.drawString(s, px, py);
       this.drawGhost(s);
       this.drawThought(s, px, py);
       this.drawWaySigns(s);
@@ -1315,6 +1313,7 @@ K.Art = class {
       const g = canvas.getContext('2d');
       // The tube post needs some room at the edges, for its stations stick out.
       const k = Math.min(canvas.width / (bare ? 3060 : 2920), canvas.height / (bare ? 1800 : 1672));
+      this.lastAbilities = s.abilities;
       this.mapFit = [k, (canvas.width - 2880 * k) / 2, (canvas.height - 1632 * k) / 2 + (bare ? 48 * k : 0)];
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, canvas.width, canvas.height);
@@ -1391,7 +1390,20 @@ K.Art = class {
         g.stroke();
       });
       const put = (name, m, high) => { const a = K.ATLAS[name]; K.sprite(g, this.art.images.sprites, name, m.col * 16 + 8, m.row * 16 + 20, high / a[3], 1, a[4] + a[2] / 2, a[5] + a[3]); };
-      if (!bare) for (const p of this.engine.stations) if (known(p) || chart) put('station1', p, 96);
+      // The station where one wakes up shines. The others have not been used, or not lately.
+      if (!bare) this.engine.stations.forEach((p, i) => {
+        if (!known(p) && !chart) return;
+        const mine = i === s.pod && s.stops & (1 << i);
+        if (mine) {
+          const [x, y] = [p.col * 16 + 8, p.row * 16 - 40];
+          const o = g.createRadialGradient(x, y, 10, x, y, 150);
+          o.addColorStop(0, 'rgba(255,214,120,.95)');
+          o.addColorStop(1, 'rgba(255,190,90,0)');
+          g.fillStyle = o;
+          g.fillRect(x - 150, y - 150, 300, 300);
+        }
+        put(mine ? 'station1' : 'station0', p, mine ? 128 : 92);
+      });
       if (known(this.engine.post) || chart) put('lokero', this.engine.post, 104);
       this.engine.finds.forEach((f, i) => {
         if ((!known(f) && !chart) || s.taken & (1 << i)) return;
@@ -1402,6 +1414,7 @@ K.Art = class {
         g.restore();
       });
       if (bare) return;
+      for (const p of this.pins || []) this.drawPin(g, p, s);
       const x = s.x + 5;
       const y = s.y;
       g.beginPath();
@@ -1418,14 +1431,54 @@ K.Art = class {
       this.mapStill.getContext('2d').drawImage(canvas, 0, 0);
     }
 
-    // A ring that breathes around the next goal, over a still copy of the map.
+    // A place where Kipinä could not get on, with what opens it. Gold means that it is in the bag by now.
+    drawPin(g, [move, col, row], s, beat = 0) {
+      const [id, bit] = K.Ways.MOVES[move];
+      const has = !!(s.abilities & bit);
+      const [x, y] = [col * 16 + 8, row * 16 + 6];
+      g.save();
+      g.translate(x, y);
+      g.scale(1 + beat, 1 + beat);
+      g.beginPath();
+      g.arc(0, -76, 50, Math.PI * 0.78, Math.PI * 2.22);
+      g.lineTo(0, 0);
+      g.closePath();
+      g.lineJoin = 'round';
+      g.strokeStyle = K.INK;
+      g.lineWidth = 22;
+      g.stroke();
+      g.fillStyle = has ? '#ffd23f' : '#9fb0bd';
+      g.fill();
+      g.beginPath();
+      g.arc(0, -76, 38, 0, 7);
+      g.fillStyle = has ? '#fff8dc' : '#dbe3e8';
+      g.fill();
+      if (id === 'ember') this.pinIcon(g, 'ember', has);
+      else { g.translate(-31, -107); g.scale(2.6, 2.6); g.fillStyle = has ? '#c2401c' : '#4d5d6b'; g.fill(K.glyphPath({ kick: 'claws', dash: 'dash', flare: 'twice' }[id])); }
+      g.restore();
+    }
+
+    pinIcon(g, name, has) { const a = K.ATLAS[name]; K.sprite(g, this.art.images.sprites, name, 0, -76, 62 / a[3], 1, ...K.mid(name), { alpha: has ? 1 : 0.6 }); }
+
+    // Rings that breathe around the next goal, and everything that beckons, over a still copy of the map.
     pulseMap(canvas, now) {
-      if (!this.mapGoal || !this.mapStill) return;
+      const open = (this.pins || []).filter(([move]) => this.lastAbilities & K.Ways.MOVES[move][1]);
+      const buys = this.canBuy?.length;
+      if (!(this.mapGoal || open.length || buys) || !this.mapStill) return;
       const g = canvas.getContext('2d');
       const [k, left, top] = this.mapFit;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.drawImage(this.mapStill, 0, 0);
       g.setTransform(k, 0, 0, k, left, top);
+      for (const [i, p] of open.entries()) this.drawPin(g, p, { abilities: this.lastAbilities }, 0.12 + 0.12 * Math.sin(now * 0.006 + i));
+      if (buys) {
+        const { post } = this.engine;
+        const a = K.ATLAS.nut;
+        const [bx, by] = [post.col * 16 + 60, post.row * 16 - 92 + Math.abs(Math.sin(now * 0.004)) * -16];
+        g.beginPath(); g.arc(bx, by, 44, 0, 7); g.fillStyle = '#ffd23f'; g.fill(); g.lineWidth = 12; g.strokeStyle = K.INK; g.stroke();
+        K.sprite(g, this.art.images.sprites, 'nut', bx, by, 56 / a[3], 1, ...K.mid('nut'));
+      }
+      if (!this.mapGoal) return;
       const x = this.mapGoal[0] * 16 + 8;
       const y = this.mapGoal[1] * 16 + 4;
       const r = 62 + Math.sin(now * 0.005) * 12;

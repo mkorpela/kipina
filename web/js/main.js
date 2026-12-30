@@ -36,10 +36,11 @@ K.App = class {
     this.told = K.memory.get('told');            // how many log pages the last ending had, or null
     Object.assign(K.options, K.memory.get('options') || {});
     K.setKeys();
+    this.ways = new K.Ways(this);
     this.remember();
     this.painter.onStop = (name) => this.sound.fxPlay(name);
     this.painter.onNut = () => this.sound.fxPlay('nut');
-    // Every bulb in the ring has its own note, each higher than the one before.
+    // Every piece of the glass has its own note, each higher than the one before.
     this.painter.onBulb = (nth) => { this.sound.note(nth); this.input.rumble(0.1, 0.3, 60); };
     this.painter.onBlaze = () => { this.sound.fxPlay('blaze'); this.painter.fx.bump(3); this.input.rumble(0.5, 0.7, 500); };
     this.painter.onCalm = () => this.sound.fxPlay('calm');
@@ -88,7 +89,7 @@ K.App = class {
     this.now = this.engine.read();
     const s = this.now;
     s.lookUp = !!(bits & K.BUTTON.UP) && s.grounded && Math.abs(s.vx) < 0.3;
-    for (const e of s.events) { this.lessons.event(e, s); this.react(e, s); }
+    for (const e of s.events) { this.lessons.event(e, s); this.ways.event(e, s); this.react(e, s); }
     this.lessons.step(s);
     this.speaker.step(s);
     this.painter.step(s);
@@ -102,7 +103,7 @@ K.App = class {
     const due = this.later.filter((l) => l.wait <= 0);
     this.later = this.later.filter((l) => l.wait > 0);
     for (const l of due) l.run();
-    if (s.frames % 15 === 0) { this.tipsNow(s); this.lookAround(s); }
+    if (s.frames % 15 === 0) { this.tipsNow(s); this.lookAround(s); this.ways.look(s); }
     this.sound.under(s.wet, K.plight(s) === 3 && !s.waking);
     if (s.frames % 6 === 0) {
       $('b-dash').hidden = !(s.abilities & 2);
@@ -579,7 +580,7 @@ K.App = class {
     this.input.rumble(0.2, 0.6, 120);
     const n = K.count(s.lamps);
     (this.painter.poured ||= [])[e.value] = this.painter.time;
-    this.painter.pulseRings(e.value, n);
+    this.painter.pour(e.value, n);
     if (n === 1) this.note(K.FIRST_LAMP, 300, 'drop');
     if (!s.done) this.speaker.say({ 1: 'first', 5: 'five', 14: 'fourteen' }[n]);
     this.keep();
@@ -827,8 +828,9 @@ K.App = class {
     Object.assign(this.painter, { pet: null, melted: this.now.thawed ? 1 : 0, tuuliAt: 'post', wokeUp: 0, stirred: null, floats: undefined, looseWas: null, stops: null, trip: null, eyes: null });
     this.painter.lights = [];
     this.painter.newHall();
-    Object.assign(this.painter, { string: null, hadHp: undefined, loot: [], poured: [], pulse: null, dark: undefined, darkIn: undefined, reach: undefined, blaze: 0, burst: null, end: null, over: [] });
+    Object.assign(this.painter, { loot: [], poured: [], pulse: null, dark: undefined, darkIn: undefined, reach: undefined, blaze: 0, burst: null, end: null, over: [] });
     Object.assign(this.painter, { hadNuts: false, bulbs: undefined, wentOut: undefined, held: undefined, thought: null, shows: null });
+    this.ways.recall();
     this.speaker.clear();
     $('tip').classList.remove('show');
     if (this.painter) this.painter.noteEnds = 0;
@@ -1043,6 +1045,7 @@ K.App = class {
     const d = Math.min(window.devicePixelRatio || 1, 2);
     c.width = Math.max(1, Math.round(box.width * d));
     c.height = Math.max(1, Math.round(box.height * d));
+    document.body.dataset.news = '';
     this.painter.drawMap(c, s);
     const words = document.createElement('span');
     words.append(...this.rich(this.goal(s)));

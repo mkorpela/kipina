@@ -461,7 +461,12 @@ priv fn Foe.watch(mut f: Foe, w: World, px: f32, py: f32, mut shots: Vec<Shot>, 
     let near = distance(px - x) < 210.0 && distance(py - y) < 150.0 && w.clear_line(x, y, px, py)
     let skill = w.skill(f)
     match f.state {
-        WANDER => if near && f.clock > skill.rest { f.enter(WIND_UP) }
+        WANDER => {
+            // Three at once fill the air. The next three have to wait until these are gone, so that there is
+            // always a moment to jump in.
+            if f.night { for s in shots { if !s.mine && !s.wave && s.life > 0 { f.clock = 0 } } }
+            if near && f.clock > skill.rest { f.enter(WIND_UP) }
+        }
         WIND_UP => {
             f.face = sign(px - x)
             if f.clock > skill.warn {

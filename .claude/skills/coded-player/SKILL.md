@@ -51,9 +51,19 @@ and what else could break it? Then write that down as a test.
 - "People who do not read English should be able to play it" became a way to look: with `#nowords` in the address the
   page hides its words, and whatever then makes no sense needs a picture. `words.mjs` checks that every lesson, card,
   gift and thing in the shop has a loop that shows it.
+- "I died ten times at the machine with the three shots" became `cross.mjs`: made-up people cross every pit both ways,
+  and one of them plays on a phone and hits the wrong button in one of three tries. It found the same pit at once, and
+  then showed that no number of the machine was wrong. A blow took away the way back, and whoever came back to life was
+  shot at again before the feet were on the floor.
+- "I kept trying to get over a wall" became `gates.mjs`, which writes down every place that only a later move opens,
+  and `stuck.mjs`, in which somebody jumps at each of them until the page shows what is missing.
+- "I kept hitting the wrong button" became a thumb in `devices.mjs` that lands a little beside where it was meant to.
+  Move the buttons, let it press four thousand times, and compare.
 - "I would rather see it in the world than on a meter" meant health in the fox's eyes and walk, charge in the light of
-  its tail, and rings on the walls that fill with bulbs. Photograph each state from full to empty, side by side. If two
-  of them cannot be told apart at the size they are played at, the state is not shown.
+  its tail, and light that climbs the glass over a charging station. Photograph each state from full to empty, side by side. If two
+  of them cannot be told apart at the size they are played at, the state is not shown. A sign that hangs beside a
+  thing is still a meter. Our first try was a ring on the wall, and it lay over the lamp it was about: the second is the
+  pipe of the machine itself.
 
 ## What to watch for
 

@@ -349,8 +349,8 @@ K.TouchPad = class {
     const press = (e) => {
       e.preventDefault();
       input.use('touch');
-      const at = this.nearest(e);
-      if (at) this.held.set(e.pointerId, +at.dataset.bit);
+      const bits = this.under(e);
+      if (bits) this.held.set(e.pointerId, bits);
       this.sum();
     };
     zone.addEventListener('pointerdown', (e) => { e.target.releasePointerCapture?.(e.pointerId); this.held.set(e.pointerId, 0); press(e); });
@@ -360,15 +360,22 @@ K.TouchPad = class {
     for (const type of ['touchstart', 'touchmove', 'touchend']) root.addEventListener(type, (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
   }
 
-  // The button under a finger, or the closest one if it just missed.
-  nearest(e) {
-    let best = null;
-    let gap = 28;
+  // The button under a finger, or the closest one if it just missed. Between the swipe and its neighbour a thumb
+  // presses both: a swipe costs nothing, and dashing or jumping with a swipe is one move and not two.
+  under(e) {
+    const { STRIKE, DASH, JUMP } = K.BUTTON;
+    const off = {};
+    let best = 0;
+    let gap = 34;
     for (const el of this.buttons) {
       const b = el.getBoundingClientRect();
-      const off = Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2) - b.width / 2;
-      if (b.width && off < gap) { gap = off; best = el; }
+      if (!b.width) continue;
+      const bit = +el.dataset.bit;
+      off[bit] = Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2) - b.width / 2;
+      if (off[bit] < gap) { gap = off[bit]; best = bit; }
     }
+    const both = (a, b) => (best === a || best === b) && Math.max(off[a], off[b]) < 18;
+    for (const other of [DASH, JUMP]) if (both(STRIKE, other)) return STRIKE | other;
     return best;
   }
 
