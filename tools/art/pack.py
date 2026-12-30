@@ -8,7 +8,7 @@ Where a frame's feet, neck and tail are is in web/js/poses.js, read off the draw
 """
 import concurrent.futures, hashlib, json, os, pickle, re, sys
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '../..'))
@@ -284,8 +284,40 @@ def tail():
 MIRRORED = {'get-diver'}
 
 
+def outside(im):
+    """The foxes in the dark of end-red. The model drew about thirty-five of them, as small as stickers. The story
+    says seventy-eight eyes, so they are counted out here: one in front, four behind it, and then all the others."""
+    k = im.width / 2720
+    a = np.asarray(im).astype(np.float32)
+    # First they go out, and leave the black that is around them.
+    x0, x1, y0, y1 = (round(v * k) for v in (2062, 2672, 280, 560))
+    a[y0:y1, x0:x1] = np.median(a[y1:y1 + round(120 * k), x0:x1].reshape(-1, 3), axis=0)
+    im = Image.fromarray(a.astype(np.uint8))
+    big = 4
+    heads = Image.new('L', (im.width * big, im.height * big))
+    eyes = Image.new('L', heads.size)
+    h, e = ImageDraw.Draw(heads), ImageDraw.Draw(eyes)
+    # How many, where the first and the last of the row stand, how high, and how large.
+    for n, left, right, y, r in [(12, 2110, 2660, 330, 17), (11, 2125, 2645, 405, 20), (11, 2115, 2655, 492, 23), (4, 2190, 2580, 620, 33), (1, 2385, 2385, 800, 52)]:
+        for i in range(n):
+            x = left + (right - left) * (i / (n - 1) if n > 1 else 0)
+            q = lambda *v: [c * k * big for c in v]
+            h.rounded_rectangle(q(x - r * 0.52, y + r * 0.4, x + r * 0.52, y + r * 2.1), q(r * 0.4)[0], fill=105)
+            h.ellipse(q(x - r, y - r * 0.8, x + r, y + r * 0.8), fill=215)
+            for side in (-1, 1): h.polygon(q(x + side * r * 0.95, y - r * 0.2, x + side * r * 0.85, y - r * 1.7, x + side * r * 0.15, y - r * 0.7), fill=215)
+            for side in (-1, 1): e.ellipse(q(x + side * r * 0.42 - r * 0.2, y - r * 0.24, x + side * r * 0.42 + r * 0.2, y + r * 0.24), fill=255)
+    heads, eyes = (np.asarray(m.resize(im.size, Image.LANCZOS)).astype(np.float32)[..., None] / 255 for m in (heads, eyes))
+    glow = np.asarray(Image.fromarray((eyes[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(13 * k))).astype(np.float32)[..., None] / 255
+    a = np.asarray(im).astype(np.float32)
+    a = a * (1 - heads * 0.9) + np.float32([20, 25, 38]) * heads * 0.9
+    a = a + np.float32([255, 30, 20]) * glow * 1.5
+    a = a * (1 - eyes) + np.float32([255, 58, 44]) * eyes
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
 def small(name, wide, quality=80, soften=0):
     im = Image.open(os.path.join(RAW, name + '.jpg')).convert('RGB')
+    if name == 'end-red': im = outside(im)
     if name in MIRRORED: im = im.transpose(Image.FLIP_LEFT_RIGHT)
     if im.width > wide:
         im = im.resize((wide, round(im.height * wide / im.width)), Image.LANCZOS)
@@ -303,7 +335,8 @@ def places():
 
 
 # Drawn again with everybody in the right size: the file with a b at the end of its name is the one in use.
-AGAIN = {'page-1', 'page-2', 'page-5', 'end-3', 'end-letter'}
+# The foxes of end-39 came home laughing. Now they stand outside, in end-red.
+AGAIN = {'page-1', 'page-2', 'page-5', 'end-3', 'end-letter', 'end-39', 'end-window'}
 
 
 def story():

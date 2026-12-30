@@ -1,0 +1,51 @@
+{
+ "style": "",
+ "jobs": [
+  {
+   "name": "end-red",
+   "prompt": "The same gigantic starship as in the FIRST reference image, from the same camera, in the same place in the picture and with all its windows lit warm yellow, but later in the night and much quieter. There are NO foxes on moths, no river of little lights, no small ships and no letters any more. All the big gentle violet and pink moths have settled on the left side of the picture, on the roofs and around the lit windows of the ship, and every one of them has turned its back to the right side. The right third of the picture is deep black empty space with hardly any stars. In that blackness, far away, thirty-nine small dark fox robots stand in four very neat straight rows, exactly side by side like letters in a rack. They can hardly be seen: only black silhouettes with pointed ears against the black, no light on them, no glowing tails. All that shines are their eyes: every one has a pair of small round glowing RED eyes, looking straight at us. In the foreground, on the edge of the roof at the bottom, seen from behind and small, Kipinä, the white fox robot of the SECOND reference image with the orange scarf and the big glowing orange tail, waves to them with one arm raised high. A wide black gap lies between Kipinä and the rows. Calm, silent and eerie, but suitable for children. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes, no dots and no raster. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "end-39",
+    "fox-ref"
+   ],
+   "plain": true
+  },
+  {
+   "name": "end-window",
+   "prompt": "Inside the control bridge of the starship of the FIRST reference image, the same hall with the same big round window with its brass ring, but now thawed, tidy and lit warm yellow by many burning lamps, with a few potted roses. Outside, close behind the glass of the round window, in the black of space, stands one small old fox robot, very still and very upright, looking in. It has exactly the head, ears and body of Kipinä, the fox robot of the THIRD reference image, but it is worn and dull grey with scratches, its round eyes glow RED, its neck is bare without any scarf, and its tail is dark grey, unlit and held close to the body. In both paws it holds an old yellowed envelope whose red wax seal is broken in two. It looks calm, tidy and polite, not wild. In the foreground, inside, the Warden of the SECOND reference image, the gigantic knight robot with the blue cape and the kind light-blue visor, shrinks back from the window in fright, bent away, one huge arm raised in front of its face, the other hand behind it holding on to a desk. Its small watering can has just fallen on the floor and water spills out of it. The window is in the middle of the picture so that the small fox in it is seen at once. The point of the picture is how tiny the one outside is, and how enormous the one who is afraid of it: the fox is only as tall as the Warden's lower leg. Nobody else is in the picture. Tense but suitable for children. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes, no dots and no raster. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "page-6",
+    "end-3b",
+    "fox-ref",
+    "height-chart"
+   ],
+   "plain": true
+  },
+  {
+   "name": "end-hatch",
+   "prompt": "A tall old corridor inside a gothic brass and steel starship at night, lit by warm yellow wall lamps. At its end is a huge round airlock door of dark steel with a big wheel in the middle, closed. The camera is low, close to the floor, behind a little girl who runs away from us towards the door as fast as she can, one arm stretched out to the wheel: Tuuli, the four-year-old girl of the FIRST reference image, seen from behind, with two dark pigtails flying, yellow raincoat, blue trousers and red rubber boots, one boot in the air. She is happy and in a hurry. The door shakes from a knock on the other side: dust falls from its rim and short bold comic impact lines stand around it. Small round window in the door, and behind it only black with two tiny round RED lights close together. At the left edge, in front, very big and only partly in the picture, the huge armoured hand and forearm of the Warden, the knight robot of the FIRST and SECOND reference images, reaches after her with open fingers, too late. Tuuli, one metre tall, only reaches the knee of the Warden. Funny and scary at the same time, suitable for children. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes, no dots and no raster. No text, no letters, no numbers, no sound words, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "height-chart",
+    "end-3b"
+   ],
+   "plain": true
+  },
+  {
+   "name": "end-window-b",
+   "prompt": "Redraw the FIRST reference image as exactly the same scene with the same camera, the same hall, the same lamps, the same roses, the same falling watering can and the same big knight robot in the same pose. Change only the fox outside the round window, and the light around it. The new fox stands outside in the black of space, in the exact middle of the inner brass ring of the window, close behind the glass and looking in, seen from the front, upright and very still. Its feet stand on the lower edge of the inner ring and the tips of its ears reach two thirds of the way up the inner ring, so it is about three times as tall as the fox in the FIRST reference image. It has the same head, ears and body as the fox robot of the SECOND reference image, but it is very old: its shell is dull dark grey, scratched and stained, one ear has a notch. Its black face visor shows two round glowing RED eyes, bright red like warning lamps, the brightest red in the picture. NO yellow in its eyes. Its neck is bare, with no scarf. Its tail is dark charcoal grey all over, with no white tip and no glow. In both paws it holds up an old yellowed envelope that has been torn open: the flap stands up and the red wax seal is broken into two halves with a gap between them. It looks calm, tidy and polite, not wild. Behind it there is only black space with a few stars. A faint red shine from its eyes lies on the glass. One single full-bleed illustration, no panel borders, no frame.\n\nStyle: match the reference images' modern European science-fiction comic album look: confident black ink outlines of varying weight, flat cel colours with one shadow tone, crisp clean silhouettes, no dots and no raster. No text, no letters, no numbers, no logos, no watermark.",
+   "aspect": "16:9",
+   "size": "2K",
+   "refs": [
+    "end-window",
+    "fox-ref"
+   ],
+   "plain": true
+  }
+ ]
+}

@@ -38,8 +38,25 @@ const bridge = async (taken, flags) => {
 const click = async () => { let n = 0; let last = ''; while ((await state()).screen === 'story' && n < 12) { last = await page.textContent('#panel-text'); await page.click('#next'); await wait(450); n++; } return { n, last }; };
 await page.evaluate(() => { K.app.told = null; });
 check(await bridge(false, 26) === 'story', 'the first ending plays');
+// The end after the happy end: the music stops, somebody knocks, and the last screen says where to write.
+await page.evaluate(() => { window.played = []; const { sound } = K.app; const fx = sound.fxPlay.bind(sound); sound.fxPlay = (n) => { window.played.push(n); fx(n); }; });
 const first = await click();
+check(/I will get it/.test(first.last), `Tuuli has the last word (${first.last.trim().slice(0, 40)})`);
+check(await page.evaluate(() => window.played.includes('knocks') && !K.app.sound.now), 'three knocks, and no music');
+const asked = await page.evaluate(() => {
+  const real = window.open;
+  const to = [];
+  window.open = (url) => { to.push(url); return null; };
+  document.getElementById('write').click();
+  window.open = real;
+  return { to, says: document.getElementById('end-where').textContent, first: document.activeElement.id, screen: K.app.screen };
+});
+check(asked.to.length === 1 && asked.to[0] === 'https://github.com/mkorpela/kipina/issues', `"Write back" goes to ${asked.to}`);
+check(/kept that page shut.*github.com.mkorpela.kipina.issues/.test(asked.says) && asked.screen === 'end', 'and says the address when the browser opens nothing');
+check(asked.first === 'again' || asked.first === 'write', 'the game goes on unless somebody chooses to write');
 check((await state()).screen === 'end' && await page.isVisible('#end-hint'), `it ends on the last screen, which tells what is missing (${first.n} panels)`);
+await page.click('#again'); await wait(700);
+check(await page.evaluate(() => K.app.playing && !!K.app.sound.now), 'the music comes back for whoever stays');
 check(await bridge(false, 30) === null, 'after that it is only a visit');
 check(await bridge(true, 30) === 'story', 'with the whole log the ending plays again');
 const second = await click();

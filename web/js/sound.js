@@ -295,6 +295,7 @@ K.FX = {
   angry: (s) => { s.tone('sawtooth', 70, 210, 1.1, 0.3, { attack: 0.2, echo: 1 }); s.tone('sawtooth', 104, 300, 1.1, 0.2, { attack: 0.2 }); s.noise('bandpass', 300, 1800, 1.1, 0.3, { q: 1, attack: 0.3 }); },
   freed: (s) => { s.tone('sine', 220, 55, 2.4, 0.3, { echo: 1 }); s.tune([-9, null, -2, null, 3, null, 7, null, 10], 0.24, 'sine', 0.18, 1.8); },
   fluff: (s, p) => { s.noise('lowpass', 900 * p, 260, 0.16, 0.3); s.tone('sine', 520 * p, 760 * p, 0.12, 0.08, { echo: 1 }); },
+  knocks: (s) => { for (let i = 0; i < 3; i++) { const at = 0.45 + i * 0.46; s.tone('sine', 118, 44, 0.3, 0.62, { at, echo: 1 }); s.noise('lowpass', 900, 110, 0.13, 0.55, { at, echo: 1 }); s.tone('triangle', 236, 120, 0.1, 0.14, { at }); } },
   bat: (s, p) => { s.tone('sine', 210 * p, 70, 0.2, 0.4); s.tone('triangle', 640 * p, 320, 0.12, 0.16); s.noise('bandpass', 1500, 500, 0.08, 0.3, { q: 2 }); },
   sizzle: (s) => s.noise('highpass', 3400, 6500, 0.34, 0.16, { echo: 1 }),
   rumble: (s) => { s.noise('lowpass', 160, 320, 2.2, 0.8, { attack: 0.5 }); s.tone('sawtooth', 38, 62, 2.1, 0.3, { attack: 0.5 }); },

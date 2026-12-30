@@ -556,7 +556,7 @@ K.App = class {
   // What the loudspeakers have to say about a room.
   overheard(room, s) {
     const say = (id) => this.speaker.say(id);
-    if (s.done) { say('morning'); if (room === 3) say('water'); return; }
+    if (s.done) { say('morning'); if (room === 3) say('water'); if (room === 13) this.soon(150, () => say('again')); return; }
     if (room === 13 && s.abilities & 4 && !s.freed && !this.hatchTold) { this.hatchTold = true; this.soon(40, () => this.note(this.goal(this.now), 480, K.goalDemo(this.now))); }
     if (room === 13) { this.soon(150, () => say('knock')); if (s.moths && !(s.abilities & K.GOT.FRIENDS)) this.soon(400, () => say('bigmoth')); }
     if (room === 2 && s.abilities & 4) say('dent');
@@ -953,7 +953,9 @@ K.App = class {
     const { panels, at } = this.story;
     const p = panels[at];
     const fig = $('panel');
-    fig.className = p.letter ? 'letter' : p.page ? 'page' : p.gift ? 'gift' : '';
+    if (p.hush) this.sound.play(null, 2);
+    if (p.knock) this.sound.fxPlay('knocks');
+    fig.className = p.letter ? 'letter' : p.page ? 'page' : p.gift ? 'gift' : p.knock ? 'knock' : p.aside ? 'aside' : '';
     $('story').dataset.kind = fig.className;
     $('story').scrollTop = 0;
     fig.hidden = true;
@@ -995,6 +997,7 @@ K.App = class {
       const words = foxes ? K.SECRET_17 : K.SECRET.text;
       panels.push({ ...K.SECRET, text: this.has(s, 'M') ? words.replace('We are keeping', `${K.SECRET_UNTO}We are keeping`) : words });
     }
+    panels.push(...K.OUTSIDE);
     this.tell(panels, () => this.theEnd(s, pages));
   }
 
@@ -1105,7 +1108,7 @@ K.App = class {
       const { first, voice, nose, hello, after, bell, tuuli } = K.LOKERO;
       const lost = !this.has(s, 'i');
       const more = [...hello, ...(lost ? [nose] : []), ...(s.abilities & K.GOT.BELL ? [] : [bell]), ...(s.abilities & K.GOT.NIGHT_LIGHT ? [tuuli] : [])];
-      words = s.done ? after : this.met === 0 ? first : this.met === 1 ? voice : lost && this.met === 2 ? nose : pick(more);
+      words = s.done ? this.nextLine('lokero+', after) : this.met === 0 ? first : this.met === 1 ? voice : lost && this.met === 2 ? nose : pick(more);
       K.memory.set('met', ++this.met);
       this.sound.fxPlay('hello');
     }
@@ -1426,6 +1429,9 @@ K.App = class {
     on('boss', () => this.bossDone?.());
     on('again', yes(() => this.goOn(this.saved)));
     on('home', yes(() => this.quit()));
+    // A button of a controller does not count as a click for every browser, and then no new page opens. The game
+    // stays where it is in any case, and says where to go.
+    on('write', yes(() => { const page = window.open(K.WRITE_BACK, '_blank'); if (page) page.opener = null; else { $('end-where').textContent = `Your browser kept that page shut. It is at ${K.WRITE_BACK.replace('https://', '')}`; $('end-where').className = 'goal'; } }));
     on('t-pause', () => this.menu('pause'));
     on('t-map', () => this.menu('map'));
     const option = (id, read) => $(id).addEventListener('input', () => { read($(id)); K.memory.set('options', K.options); this.sound.level(); });

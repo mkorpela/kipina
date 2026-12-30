@@ -11,7 +11,7 @@ K.ROOMS = [
   { name: 'Coolant Works', line: 'Do not drink. Do not swim. Do not fall.', wall: 'coolant', bg: 'coolant', music: 'coolant', haze: '#1f5560', edge: '#5fd0cf', mote: 'bubble' },
   { name: 'Cryo Gallery', line: 'Shh. Nine thousand people are sleeping.', after: 'Nine thousand unmade beds.', wall: 'cryo', bg: 'cryo', music: 'cryo', haze: '#6d8ba4', edge: '#dff3ff', mote: 'snow' },
   { name: 'The Archive', line: 'Everything anybody wanted to remember.', wall: 'archive', bg: 'archive', music: 'archive', haze: '#5a3432', edge: '#e0a868', mote: 'paper' },
-  { name: 'The Observatory', line: 'Something out there is still circling.', after: 'Something out there is waving.', wall: 'bridge', bg: 'observatory', music: 'observatory', haze: '#1f3148', edge: '#d1b26a', mote: 'dust' },
+  { name: 'The Observatory', line: 'Something out there is still circling.', after: 'Something out there is waving. Something behind it is not.', wall: 'bridge', bg: 'observatory', music: 'observatory', haze: '#1f3148', edge: '#d1b26a', mote: 'dust' },
   { name: 'Bridge Stair', line: 'Somebody has been counting.', after: 'Nobody is counting any more.', wall: 'bridge', bg: 'stair', music: 'bridge', haze: '#2a4a48', edge: '#c9aa62', mote: 'snow' },
   { name: 'The Bridge', line: 'Somebody is still awake.', after: 'Somebody is humming.', wall: 'bridge', bg: 'arena', music: 'bridge', haze: '#1c2c36', edge: '#c9aa62', mote: 'snow' },
   { name: 'Boiler Deck', line: 'Still warm. Somebody has been shovelling.', wall: 'boilers', bg: 'boilers', music: 'boilers', haze: '#4a2c22', edge: '#e0905a', mote: 'ember' },
@@ -31,7 +31,7 @@ K.INTRO = [
   { art: 'intro-1', text: 'The starship Revontuli left for a new sun with nine thousand people on board. Every Sunday it sent a letter home.' },
   { art: 'intro-2', text: 'Then one night it put out every light it had. The last letter home was very short: "Something is following us."' },
   { art: 'intro-order', text: 'The Warden, who looks after the ship, gave the machines one last order: "Put out every light." Nobody ever told them to stop.' },
-  { art: 'intro-5', text: 'So home wrote back, and built couriers to carry the answer. Forty of them went out to look. Forty places stayed empty.' },
+  { art: 'intro-5', text: 'So home wrote back, and built a courier to carry the letter. Then another letter, and another courier. Forty of them went out to look. Forty places stayed empty.' },
   { art: 'intro-3', text: 'A hundred years later, number forty-one found the ship. Not very gently.' },
   { art: 'intro-4', text: 'Courier 41 is called Kipinä, which means "spark". The job is one letter, addressed: "To whoever is still awake."' },
   { art: 'intro-6', text: 'The machines still follow that order. And Kipinä is a light. But an order has to come from somebody. So somebody must be in.' },
@@ -85,9 +85,9 @@ K.PAGES = [
   { art: 'page-3', head: "Warden's log, day 1,304", text: 'Something has found us. Many somethings. The biggest have wings as wide as houses, and they make no sound. Whenever we light a window, they turn towards it. The passengers are frightened. I was not built to be frightened. I have checked the locks eleven times.' },
   { art: 'page-4', head: "Warden's log, day 1,310", text: 'Everyone will sleep until it is safe. The captain stays up, because captains do. "Keep them dark, old friend," she said. "Keep them hidden. When it is over, they will send us a letter." I asked how long that takes. She said, "Oh, not long."' },
   { art: 'page-5b', head: "Warden's log, day 1,311", text: 'I put the lights out myself, so that it would be done quietly. Tuuli asked me to leave one on. I said no. I have thought about that every day since.' },
-  { art: 'page-6', head: "Warden's log, day twenty thousand and something", text: 'The captain is under the roses now. I give them a little water. I have run out of wall to count on. There is no letter.' },
+  { art: 'page-6', head: "Warden's log, day twenty thousand and something", text: 'The captain is under the roses now. I give them a little water. I have run out of wall to count on. Once I lit a lamp, because Tuuli had asked for one. Something came to the window and knocked until I put it out. It was not a moth. There is no letter.' },
   { art: 'page-7', head: "Warden's log", text: 'Something is glowing on the lower decks. No lights. That is the rule. I do not remember who made it. I do not remember what is in the round glass beds. I only remember: no lights.' },
-  { art: 'page-8', head: 'Courier 41, first memory', text: '"Forty couriers went looking," he said, and tied the scarf twice so that it would hold. "You can\'t find a ship that has no lights. But somebody else never lost it. They have been circling it for a hundred years. So don\'t look for the ship, little spark. Follow the moths."' },
+  { art: 'page-8', head: 'Courier 41, first memory', text: '"Forty couriers went looking," he said, and tied the scarf twice so that it would hold. "The first one only had it tied once. We always do it twice now. You can\'t find a ship that has no lights. But somebody else never lost it. They have been circling it for a hundred years. So don\'t look for the ship, little spark. Follow the moths."' },
 ];
 
 // Papers that nobody was meant to find.
@@ -100,11 +100,11 @@ K.GARDEN_PAGE = { art: 'page-garden', head: "Captain's log, last page", text: 'M
 
 K.WARDEN = {
   meet: 'NO LIGHTS.',
-  warn: { 1: ['STAND STILL.', 'BACK TO THE DARK.'], 4: ['QUIET.', 'THEY WILL SEE.'], 6: ['PUT IT OUT.', 'GO OUT.'] },
+  warn: { 1: ['STAND STILL.', 'BACK TO THE DARK.'], 4: ['QUIET.', 'THEY WILL SEE.', 'NOT YOU AGAIN.'], 6: ['PUT IT OUT.', 'GO OUT.'] },
   angry: 'THEY WILL SEE YOU. THEY WILL FOLLOW YOU IN.',
-  freed: '...what was I guarding?',
+  freed: '...your eyes are not red. ...What was I guarding?',
   dazzled: ['TOO BRIGHT!', 'MY EYES!', 'NOT THE LAMP!'],
-  visit: ['I have read it nine times now. It is still good.', 'Tuuli says I should smile. I am smiling.', 'I left a lamp on for you. I left all of them on.', 'Mind your thumb around that one. She bites.'],
+  visit: ['I am still afraid of them. I have left every lamp on anyway.', 'I have read it nine times now. It is still good.', 'Tuuli says I should smile. I am smiling.', 'I left a lamp on for you. I left all of them on.', 'Mind your thumb around that one. She bites.'],
 };
 K.STOKER = {
   talk: ['Nine thousand pairs of feet, and every one of them warm. You are welcome.', 'There is somebody small in the ice, up in the gallery. My ember will see to that.', 'I sing when nobody is listening. You were not listening, were you?', 'The one upstairs stopped laughing first. The lamps came later.', 'You fight like a spark plug. That is a compliment.'],
@@ -130,6 +130,7 @@ K.TUULI = {
   up: ['Is it morning? It is still dark.', 'Oh! You are a fox. Hello, fox.', 'I am going down to Lokero now, to look at the stamps. Come and visit!'],
   // What she has to say about what has happened, each of them once. When it fits, and the lines.
   news: {
+    knock: [(s) => s.done, 'Somebody knocked, and I was nearly there!', 'Did you know that the Warden can RUN?'],
     ouch: [(s) => s.hp <= 1, 'Your lights are nearly out! Sit down here. I will guard you.', 'I am very good at guarding. Nobody has ever taken this stool.'],
     light: [() => true, 'You came! That is my night light in your tail. It looks better on you.', 'You may give it back when you are big.'],
     ember: [(s) => s.abilities & 1 << 21, 'Did you melt all that ice with your nose?', '...With an ember. That is nearly a nose.'],
@@ -181,6 +182,7 @@ K.TUULI = {
     ['I am not scared of the dark any more. The dark is only the Warden with the lights off.', 'I am still a bit scared of the porridge bus.'],
   ],
   later: [
+    ['The Warden asked me to leave a light on last night.', 'I said yes. I said it very loudly.'],
     ['The roses got too much water again.', 'The Warden did it on purpose. I laughed so much that I had to sit down.'],
     ['Unto waved! With all the wings!', 'I waved back with both boots.'],
     ['I am allowed to stay up late now. I have slept for a hundred years.', 'My mother says that it does not work like that. The Warden says that it does.'],
@@ -196,8 +198,9 @@ K.TUULI = {
 K.COURIER = {
   stir: 'One ear moves. It has been asleep for a very, very long time.',
   lacks: ['something loud', 'a new spring', 'a drop of oil'],
-  talk: ['I knocked for nine days. Then I thought: somebody ought to sit where the next one can see me.', 'The other thirty-nine? Still out there in the dark, tails lit, looking. The moths keep them company.', 'I counted moths to stay awake. I got to ten thousand.', 'Light the lamps, little one. The others will see them from very far away.'],
-  later: ['Thirty-nine letters, all with the same words. The Warden is reading every one of them.', 'I think I will sit here a little longer. The view is so much better now.'],
+  // The second line is what it says as soon as it is awake.
+  talk: ['I knocked for nine days. I could hear somebody behind the door, holding it shut.', 'The other thirty-nine? Still out there. You will not see their tails. Ask yourself why.', 'On the tenth day I read my letter. Then I was glad that the door had stayed shut.', 'How did I find the ship? I asked the moths. They cannot answer, but they all looked the same way.', 'When the others go past, the moths sit down on my tail. Then there is nobody here.', 'Light the lamps, little one. The others will see them too. Light them anyway.'],
+  later: ['They stand quite still out there. I know that way of standing. I did it for a very long time.', 'I will sit here a little longer, with my tail on. One of them might look up.'],
 };
 // The moths. They have no mouths, so nobody can ask them anything.
 K.MOTHS = {
@@ -287,7 +290,7 @@ K.DOORMAN = ['NO ENTRY!', 'WE ARE CLOSED!', 'NOT TODAY!', 'STAFF ONLY!', 'DONK!'
 K.INK_STAMPS = ['LATE', 'FRAGILE', 'OOPS', 'VOID', 'APPROVED', 'RETURN'];
 
 K.LOKERO = {
-  first: 'A customer! Take a number, please. Forty-one? What a coincidence.',
+  first: 'A customer! Take a number, please. Forty-one? Then there are forty before you.',
   hello: ['Next, please! Oh. Just you.', 'Nothing for you today. Nothing for anybody, really.', 'Do mind the queue.', 'I have sorted everything twice. By colour, then by smell.'],
   thanks: ['Stamped, sealed, yours.', 'No refunds. I have lost the form.', 'A pleasure. Do come again. Please.'],
   dyed: 'Very smart. The post has never looked better.',
@@ -297,7 +300,7 @@ K.LOKERO = {
   voice: 'That voice? That is the Warden. It used to read bedtime stories over those loudspeakers.',
   bell: 'The bell? It hung at the old front door. It can wake anybody. It woke me, once.',
   tuuli: 'She licks the stamps. I have stopped asking her not to.',
-  after: 'A letter going OUT? I have practised for a hundred years. ...Where does the stamp go?',
+  after: ['A letter going OUT? I have practised for a hundred years. ...Where does the stamp go?', 'Thirty-nine outside, and not one appointment. I told them to take a number. They HAVE numbers.'],
 };
 // In the order of SHELF in engine/game.blood, which knows the prices.
 K.SHELF = [
@@ -323,14 +326,13 @@ K.ENDING = [
   { art: 'end-2', text: 'The Warden read it twice. "She said it would not be long," it said. Its own lamp had been out for a hundred years. It only needed a spark.' },
   { art: 'end-eyes', text: 'Then it spoke to every deck at once. "The order about the lights is withdrawn. Thank you. That will be all." And one after another, all over the ship, red eyes turned blue.' },
   { art: 'end-moths', text: 'And out in the dark, ten thousand lost things saw a lamp in a window, and came home.' },
-  { art: 'end-39', text: 'Behind the moths came small lights. One, then five, then thirty-nine. Every one of them had a letter, and every one of them was late.' },
   { art: 'end-3b', head: "Warden's log, day 1", text: 'Passengers awake: 9,012. One of them bit my thumb. I have decided to leave the lights on.' },
 ];
-// Comes before the last panel if Courier 17 was found.
-K.ENDING_17 = { art: 'end-foxes', text: '"Signed for," said the Warden, and tied the blue scarf twice so that it would hold. "You were never late. We were."' };
+// Comes before the last of these if Courier 17 was found.
+K.ENDING_17 = { art: 'end-foxes', text: 'They thawed number seventeen by the stove. It would not let go of its letter. "Not this one," it said. The Warden tied the blue scarf twice so that it would hold. "You were never late," it said. "I heard you knock. I was afraid that you were one of the others."' };
 
 // The same if number seventeen had woken up by then, and the last panel if Tuuli had.
-K.ENDING_17_AWAKE = { art: 'end-foxes', text: 'Number seventeen brought its letter down from the roof itself. "Signed for," said the Warden, and tied the blue scarf twice so that it would hold. "You were never late. We were."' };
+K.ENDING_17_AWAKE = { art: 'end-foxes', text: 'Number seventeen came down from the roof by itself, with its letter behind its back. "Not this one," it said. The Warden tied the blue scarf twice so that it would hold. "You were never late," it said. "I heard you knock. I was afraid that you were one of the others."' };
 K.ENDING_TUULI = 'Passengers awake: 9,012. One of them had been up for hours and was sitting on the stamps. She bit my thumb. I have decided to leave the lights on.';
 
 K.LETTER = [
@@ -339,12 +341,20 @@ K.LETTER = [
   'They were never hunting you. They were lost in the dark, and you were the only lamp in it.',
   'So please put the lamps back on. They are only moths.',
   'With love from everybody at home',
-  'P.S. This is copy number 41. We will keep sending it until somebody writes back.',
+  'P.S. This is letter number 41. We will keep writing until somebody writes back. If any of the first forty still arrive, please do not open them. We were afraid when we wrote those.',
 ];
 
 K.SECRET = { art: 'end-letter-b', text: '"Dear Earth. Thank you for your letter. The moths are very polite. We are keeping the fox."' };
 K.SECRET_17 = '"Dear Earth. Thank you for your letters. The moths are very polite. We are keeping the foxes."';
 K.SECRET_UNTO = 'Unto still has no mouth. We checked. ';
+// And then, whatever was found: who has been outside all the time. The music stops before the first of them.
+K.OUTSIDE = [
+  { art: 'end-red', hush: true, aside: true, text: 'That night, small red lights came out of the dark. Two, then ten, then seventy-eight, always in pairs. Moths go to every light there is. Not one of them went to these. Kipinä waved. Nobody waved back.' },
+  { art: 'end-window-b', aside: true, text: 'The first of them came up to the glass. It had no scarf, and its letter had been torn open. "No lights," it said. The Warden dropped its watering can. It had heard that voice once before, at this window, and it had been afraid ever since.' },
+  { art: 'end-hatch', knock: true, boom: 'KNOCK! KNOCK! KNOCK!', text: '"I will get it!" shouted Tuuli.' },
+];
+// Where whoever wants to know more can say so.
+K.WRITE_BACK = 'https://github.com/mkorpela/kipina/issues';
 K.SECRET_HINT = 'One letter home still has to be written. The Warden wants its whole log first: {n} missing.';
 
 K.CREDITS = 'Kipinä is Finnish for "spark". The Finnish word for the northern lights, revontulet, means "fox fires": in an old story a fox paints them on the sky with its tail. The rules of the game are written in Blood, a new programming language, and compiled to WebAssembly. Art and music were made with Gemini models.';
@@ -375,12 +385,13 @@ K.SPEAKER = {
   tight: 'THE AIR STAYS IN AGAIN. I NO LONGER KNOW WHO IT IS FOR, BUT SOMEBODY WILL WANT IT. THANK YOU. ...NOW PUT OUT THAT TAIL.',
   bus: 'THE POT ON LEGS IS THE SCHOOL BUS. PLEASE DO NOT SHAKE IT. THEY ALL GET OFF AT ONCE.',
   singing: 'THE STOKER IS SINGING. THAT IS NOT ALLOWED. ...HOW DOES THE SECOND VERSE GO?',
-  knock: 'SOMEBODY KNOCKED ON THIS HATCH ONCE. I DID NOT OPEN. THAT IS ALSO THE RULE.',
-  fourteen: 'FOURTEEN LAMPS. PUT THEM OUT. ...YOU MAY LEAVE ONE ON. SOMEBODY ASKED ME, ONCE.',
+  knock: 'SOMEBODY KNOCKED ON THIS HATCH FOR NINE DAYS. I HELD IT SHUT. I KNOW WHAT KNOCKS.',
+  fourteen: 'FOURTEEN LAMPS. PUT THEM OUT. ...I LEFT ONE ON, ONCE, BECAUSE SOMEBODY ASKED ME. THEN SOMETHING KNOCKED.',
   dent: 'THERE IS A SMALL DENT IN MY THUMB. IT LOOKS LIKE TEETH. WHY AM I FOND OF IT?',
   back: 'GO BACK, LITTLE LIGHT. I HAVE ONE RULE LEFT. I DO NOT KNOW WHAT I AM WITHOUT IT.',
   morning: 'GOOD MORNING. THIS IS YOUR WARDEN. THE LIGHTS ARE ON. PLEASE DO NOT BITE ANYBODY.',
   water: 'THE ROSES MAY HAVE AS MUCH WATER AS THEY LIKE. I HAVE BEEN TOLD.',
+  again: 'THEY ARE KNOCKING AGAIN. PLEASE DO NOT OPEN. ...THE LIGHTS STAY ON.',
 };
 
 // What to do next: shown on the map, and once after each new move.
@@ -469,7 +480,7 @@ K.BACKSTAGE = {
     ['Tests', '151. The largest search in them goes through 16 million situations.'],
     ['Difficulty', 'Three made-up players fight every machine thousands of times, and a search called CMA-ES moves its numbers until the fights go as planned. One more only hammers the button, and must not get far.'],
     ['Page', '9,900 lines of plain JavaScript, with no libraries.'],
-    ['Pictures', '163 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
+    ['Pictures', '167 ordered from gemini-nano-banana-3, then chosen, cut and corrected.'],
     ['Music', '33 pieces ordered from lyria-4. 19 are in the game.'],
     ['Sound effects', 'No recordings. Each one is a few lines of code.'],
     ['Price', 'About 67 euros for the pictures and music, by our own estimate. The work of the agent itself is not counted.'],

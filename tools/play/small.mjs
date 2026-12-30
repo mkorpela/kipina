@@ -85,7 +85,7 @@ async function size(phone, [width, height, sides = 0, bottom = 0]) {
   const panels = await page.evaluate(async () => {
     const gift = (g) => ({ ...g, head: g.name, boom: g.sound, gift: true });
     window.panels = [...K.INTRO.map((p, i) => [`intro${i + 1}`, p]), ...Object.entries(K.GIFTS).filter(([, g]) => g.art).map(([k, g]) => [`gift-${k}`, gift(g)]), ...Object.entries(K.GAVE).filter(([, g]) => g.art).map(([k, g]) => [`gave-${k}`, gift(g)]), ...K.PAGES.map((p, i) => [`page${i + 1}`, { ...p, page: `Page ${i + 1} of 8` }]),
-      ...K.ENDING.map((p, i) => [`end${i + 1}`, p]), ['foxes', K.ENDING_17], ['foxes-awake', K.ENDING_17_AWAKE], ['end-tuuli', { ...K.ENDING.at(-1), text: K.ENDING_TUULI }], ['secret', { ...K.SECRET, text: K.SECRET_17.replace('We are keeping', `${K.SECRET_UNTO}We are keeping`) }], ['letter', { letter: true }]];
+      ...K.ENDING.map((p, i) => [`end${i + 1}`, p]), ['foxes', K.ENDING_17], ['foxes-awake', K.ENDING_17_AWAKE], ['end-tuuli', { ...K.ENDING.at(-1), text: K.ENDING_TUULI }], ...K.OUTSIDE.map((p, i) => [`outside${i + 1}`, p]), ['secret', { ...K.SECRET, text: K.SECRET_17.replace('We are keeping', `${K.SECRET_UNTO}We are keeping`) }], ['letter', { letter: true }]];
     await Promise.all(window.panels.map(([, p]) => p.art && K.app.art.get(p.art)));
     return window.panels.map(([n]) => n);
   });
