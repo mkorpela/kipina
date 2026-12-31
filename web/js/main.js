@@ -674,7 +674,7 @@ K.App = class {
       // Paused while the picture was on its way: wait for the game to go on.
       if (this.screen) { this.soon(1, () => this.meetGuardian(stoker)); return; }
       if (!this.now.fighting) return;
-      $('boss-art').src = `art/${art}.webp`;
+      $('boss-art').src = K.file(`art/${art}.webp`);
       $('boss-name').textContent = name;
       this.open('boss');
       this.sound.play(tune, 0.5);
@@ -829,7 +829,7 @@ K.App = class {
     this.painter.lights = [];
     this.painter.newHall();
     Object.assign(this.painter, { loot: [], junk: [], hung: null, pulse: null, dark: undefined, darkIn: undefined, reach: undefined, blaze: 0, burst: null, end: null, over: [] });
-    Object.assign(this.painter, { hadNuts: false, bulbs: undefined, wentOut: undefined, wentOn: undefined, sockets: undefined, rail: 0, held: undefined, thought: null, shows: null });
+    Object.assign(this.painter, { hadNuts: false, bulbs: undefined, wentOut: undefined, wentOn: undefined, held: undefined, thought: null, shows: null });
     this.ways.recall();
     this.speaker.clear();
     $('tip').classList.remove('show');
@@ -914,6 +914,7 @@ K.App = class {
     $('go-on').classList.toggle('first', !$('go-on').hidden);
     this.open('title');
     this.sound.play('title');
+    window.KIPINA?.look();   // is there a newer version?
   }
 
   // The game that would be lost, as a small picture with a line through it.
@@ -963,7 +964,7 @@ K.App = class {
       if (!this.story || this.story.panels[this.story.at] !== p) return;
       fig.hidden = false;
       $('panel-art').hidden = !!p.letter;
-      if (p.art) { $('panel-art').src = `art/${p.art}.webp`; $('panel-art').alt = ''; }
+      if (p.art) { $('panel-art').src = K.file(`art/${p.art}.webp`); $('panel-art').alt = ''; }
       $('boom').textContent = p.boom || '';
       const cap = $('panel-text');
       cap.innerHTML = '';
@@ -1188,7 +1189,7 @@ K.App = class {
       b.className = 'leaf';
       if (p) {
         const im = document.createElement('img');
-        im.src = `art/${p.art}.webp`;
+        im.src = K.file(`art/${p.art}.webp`);
         im.alt = p.head;
         b.append(im);
         b.onclick = () => this.tell([{ ...p, page }], () => this.log());
@@ -1480,11 +1481,16 @@ K.App = class {
     const [stage, stick, buttons] = ['stage', 'stick', 'buttons'].map((id) => $(id).getBoundingClientRect());
     const part = (px) => Math.min(120, Math.max(0, (px / stage.width) * K.VIEW_W));
     this.painter.cover = stick.width && !document.body.classList.contains('tall') ? { left: part(stick.right - stage.left), right: part(stage.right - buttons.left) } : null;
+    // The bulbs of health always show. Boxes of words go below them, or on a touch screen beside them.
+    const words = parseFloat(getComputedStyle(document.body).getPropertyValue('--words'));
+    this.painter.railEnds = words ? ((words / 100) * innerWidth - stage.left) / stage.width : 1;
+    const low = this.painter.railSize(1).low * this.painter.small * (stage.width / K.VIEW_W);
+    document.body.style.setProperty('--rail', `${Math.ceil(stage.top + low) + 6}px`);
   }
 
   away(hidden) {
     this.sound.hold(hidden);
-    if (!hidden) return;
+    if (!hidden) { if (this.screen === 'title') window.KIPINA?.look(); return; }
     if (this.playing) this.keep();
     if (this.playing && !this.screen && !this.now.dead) this.pause();
   }

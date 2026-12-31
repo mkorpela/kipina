@@ -20,8 +20,13 @@ it does not depend on who remembers what. Never go around it with `--no-verify`:
    screen.
 5. **Push, then start the workflow** "Publish the game" by hand. Find the run that belongs to your commit and wait for it.
 6. **Check the public address**, not the workflow: `node tools/play/site.mjs https://pabot.org/kipina/` asks for every file
-   and starts the game.
+   and starts the game. Run it in a clean copy of the commit that was published.
 7. **Say what was not checked.** Simulated phones and controllers are not real ones, and a coded player is not a person.
+
+What goes online is not `web/` but what `tools/publish.mjs` makes of it: every file has a mark of its content in its
+name. Browsers keep files one by one, and once somebody got a new sheet of pictures with the old list of what is where on
+it. So ask for files only through `K.file()`, and never publish a file that changes under a name that stays the same.
+`tools/play/cached.mjs` plays through a release that comes while somebody is loading or playing.
 
 ## When a new kind of mistake gets through
 

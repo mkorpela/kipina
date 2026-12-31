@@ -53,7 +53,7 @@ const GROUPS = {
     }],
   },
   page: {
-    files: ['tools/play', 'web'],
+    files: ['tools/play', 'tools/publish.mjs', 'web'],
     checks: [{
       opening: play('opening', 'out/runs/story.json', 'out/opening'),
       small: play('small', 'out/small'),
@@ -61,6 +61,7 @@ const GROUPS = {
       corners: play('corners'),
       tour: play('tour'),
       folder: play('folder'),
+      cached: play('cached'),
     }, {
       slow: play('slow'),
       music: play('music'),

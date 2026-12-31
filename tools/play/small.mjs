@@ -143,12 +143,39 @@ async function size(phone, [width, height, sides = 0, bottom = 0]) {
       const all = { Map: $('t-map').getBoundingClientRect(), Pause: $('t-pause').getBoundingClientRect(), 'the stick': $('stick').getBoundingClientRect(), Jump: $('b-jump').getBoundingClientRect(), Swipe: $('b-strike').getBoundingClientRect(), Dash: $('b-dash').getBoundingClientRect(), Spark: $('b-spark').getBoundingClientRect(), 'the health': { left: st.left, top: st.top, right: st.left + 88 * k, bottom: st.top + 24 * k } };
       const bad = b.left < 0 || b.right > innerWidth || b.top < 0 ? ['sticks out'] : [];
       for (const [n, r] of Object.entries(all)) if (r.right > r.left && Math.min(b.right, r.right) - Math.max(b.left, r.left) > 1 && Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 1) bad.push(`lies on ${n} (${[b.left, b.right, b.top, b.bottom, r.left, r.right, r.top, r.bottom].map(Math.round)})`);
+      const rail = K.app.painter.railSize(14);
+      if (!document.body.classList.contains('tall') && b.left < st.left + rail.right * k && b.top < st.top + rail.low * k) bad.push('lies on the bulbs of health');
       if (b.height > innerHeight * 0.52) bad.push(`is ${Math.round(b.height)} of ${innerHeight} high`);
       return bad;
     }, id));
     if (['drop', 'crackle'].includes(id)) await shot(`hint-${id}`);
   }
   await page.evaluate(() => { K.app.tipUntil = 0; $('tip').classList.remove('show'); });
+  // The same for the longest thing that the loudspeakers say, with as many bulbs as there can be.
+  say('the loudspeaker', await page.evaluate(async () => {
+    const a = K.app;
+    const e = $('speaker');
+    e.style.transition = 'none';
+    const s = { ...a.now, hp: 9, maxHp: 14 };
+    a.painter.frame(s, s, 1);
+    e.querySelector('b').textContent = Object.values(K.SPEAKER).sort((p, q) => q.length - p.length)[0];
+    e.querySelector('i').textContent = '';
+    e.classList.add('show');
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    const b = e.getBoundingClientRect();
+    const bad = b.left < 0 || b.right > innerWidth || b.top < 0 ? ['sticks out'] : [];
+    for (const id of ['t-map', 't-pause', 'b-dash', 'b-jump', 'b-strike', 'b-spark', 'stick']) {
+      const r = $(id).getBoundingClientRect();
+      if (r.right > r.left && Math.min(b.right, r.right) - Math.max(b.left, r.left) > 1 && Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 1) bad.push(`lies on ${id}`);
+    }
+    const st = $('stage').getBoundingClientRect();
+    const k = (st.width / K.VIEW_W) * a.painter.small;
+    const rail = a.painter.railSize(14);
+    if (!document.body.classList.contains('tall') && b.left < st.left + rail.right * k && b.top < st.top + rail.low * k) bad.push('lies on the bulbs of health');
+    return bad;
+  }));
+  await shot('speaker');
+  await page.evaluate(() => { $('speaker').classList.remove('show'); });
   // The fox is in sight at both ends of the first room, and not under the controls.
   if (width > height) {
     for (const end of ['start', 'end']) {

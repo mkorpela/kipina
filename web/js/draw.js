@@ -1,6 +1,10 @@
 // Puts each frame together: background, room, machines, Kipinä, effects, light and the meters.
 'use strict';
 
+// Online every file has a mark of its content in its name, so that an old one is never taken for a new one: see
+// tools/publish.mjs. Everywhere else it is called what it is called here.
+K.file = (path) => window.KIPINA?.files[path] ?? path;
+
 K.Art = class {
   constructor() { this.images = {}; }
 
@@ -17,11 +21,12 @@ K.Art = class {
         const im = new Image();
         im.onload = () => { this.images[name] = im; ok(im); };
         im.onerror = () => {
+          window.KIPINA?.look();   // perhaps it is gone because there is a newer version
           if (tries) { setTimeout(ask, 1200, tries - 1); return; }
           console.error('missing picture', name);
           ok(null);
         };
-        im.src = `art/${name}.webp`;
+        im.src = K.file(`art/${name}.webp`);
       };
       ask(3);
     });
@@ -1013,7 +1018,7 @@ K.Art = class {
 
       // How much static there is: Kipinä's own tail, looking in from the side of the picture.
       this.tailMeter(s, -3, 33.5);
-      this.bulbRail(s, u);
+      this.bulbRail(s);
 
       // Brass nuts, once there are any.
       if (s.nuts || this.hadNuts) {
@@ -1189,25 +1194,28 @@ K.Art = class {
       } else this.shown = undefined;
     }
 
-    // Health shows on Kipinä. How much of it is left exactly is only asked when it changes: then a brass rail with
-    // a bulb for each point comes down from the edge of the picture, and goes back up after a while.
-    bulbRail(s, u) {
+    // How far apart the bulbs hang on the rail, how long it is and where it ends, all in the units of the meters.
+    // It ends before the buttons in the corner, and on a touch screen also before the boxes of words.
+    railSize(n) {
+      const all = this.canvas.width / (this.scale * this.small);
+      const end = Math.min(all - (this.small > 1 ? 70 : 56), all * (this.railEnds ?? 1) - 3);
+      const gap = Math.min(11, (end - 18) / n);
+      const wide = n * gap + 9;
+      return { gap, wide, right: 9 + wide, low: 27 };
+    }
+
+    // Health shows on Kipinä, and exactly on a brass rail at the edge of the picture, with a bulb for each point.
+    bulbRail(s) {
       const g = this.g;
       const n = s.maxHp;
-      if (this.bulbs === undefined) { this.bulbs = s.hp; this.railUntil = this.time + 260; }
-      if (s.hp > this.bulbs) { this.wentOn = [this.bulbs, this.time]; this.bulbs = s.hp; this.railUntil = this.time + 150; }
-      if (s.hp < this.bulbs) { this.wentOut = [this.bulbs, this.time]; this.bulbs = s.hp; this.railUntil = this.time + 190; }
-      if (n !== this.sockets) { this.sockets = n; this.railUntil = this.time + 260; }
-      // Whoever looks up for a while wants to know.
-      if (s.lookUp && this.idle > 40) this.railUntil = this.time + 40;
-      if (this.railStep !== this.time) { this.railStep = this.time; this.rail = (this.rail ?? 0) + ((this.time < this.railUntil && !s.waking ? 1 : 0) - (this.rail ?? 0)) * 0.16; }
-      if (this.rail < 0.02) return;
+      this.bulbs ??= s.hp;
+      if (s.hp > this.bulbs) { this.wentOn = [this.bulbs, this.time]; this.bulbs = s.hp; }
+      if (s.hp < this.bulbs) { this.wentOut = [this.bulbs, this.time]; this.bulbs = s.hp; }
       const im = this.art.images.sprites;
-      // On a small phone the rail has to end before the buttons in the corner.
-      const gap = Math.min(11, (this.canvas.width / u - (this.small > 1 ? 74 : 60) - 14) / n);
-      const wide = n * gap + 9;
+      const { gap, wide } = this.railSize(n);
+      const size = 0.122 * Math.min(1, gap / 9);
       g.save();
-      g.translate(9, -25 * (1 - this.rail));
+      g.translate(9, 0);
       for (const x of [5, wide - 5]) { g.fillStyle = K.INK; g.fillRect(x - 1.3, -4, 2.6, 8); g.fillStyle = '#8f8369'; g.fillRect(x - 0.5, -4, 1, 8); }
       g.beginPath();
       g.roundRect(0, 2.6, wide, 5, 2.5);
@@ -1234,7 +1242,7 @@ K.Art = class {
           g.fillRect(x - 14, 2, 28, 28);
         }
         const turn = out < 60 ? Math.sin(out * 0.35) * 0.3 * (1 - out / 60) : 0;
-        K.sprite(g, im, lit ? 'bulb1' : 'bulb0', x, 5.4, 0.122, 1, a[4] + a[2] / 2, a[5] + 4, { turn });
+        K.sprite(g, im, lit ? 'bulb1' : 'bulb0', x, 5.4, size, 1, a[4] + a[2] / 2, a[5] + 4, { turn });
       }
       g.restore();
     }

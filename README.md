@@ -24,8 +24,9 @@ Play at [pabot.org/kipina](https://pabot.org/kipina/), or download the project a
 there is nothing to install or build, and it works straight from the disk.
 
 To put a copy of your own online, serve the `web` folder from any static host. On GitHub Pages, start the
-workflow "Publish the game" by hand. Put your address in `og:url` and `og:image` in `web/index.html`, which
-other sites read when somebody shares the link.
+workflow "Publish the game" by hand. It gives every file a mark of its content in its name, so that no browser mixes
+files of two versions. `node tools/publish.mjs <folder>` makes the same folder for any other host. Put your address in
+`og:url` and `og:image` in `web/index.html`, which other sites read when somebody shares the link.
 
 | | Keyboard | Xbox | PlayStation | Nintendo | Touch |
 |---|---|---|---|---|---|
@@ -40,8 +41,8 @@ other sites read when somebody shares the link.
 
 Every key can be changed under Controls. The first room teaches the basics by having you do them.
 How the fox is doing can be seen on the fox: the eyes and the way it walks tell its health, and the light of
-its tail how much static is in it. That tail is often the only light in the room. A string of bulbs comes down from
-the top of the picture whenever one of them goes out or on, and leaves again.
+its tail how much static is in it. That tail is often the only light in the room. A string of bulbs at the top of
+the picture shows exactly how much health is left.
 
 Running charges it, and a spark from it lights lamps. A drop of light falls from a lamp when it is lit, and one more
 every ten seconds. Each drop mends one bulb of health. Its light also runs along the floor and climbs into the glass over every charging

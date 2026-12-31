@@ -48,12 +48,15 @@ h1, h2 { margin: 0; line-height: 1; }
 #toast { position: absolute; right: 2.5%; bottom: 6%; padding: .3em .9em; font-size: clamp(14px, 1.5vw, 18px); box-shadow: 3px 3px 0 var(--ink); }
 #toast.show { animation: caption 3s ease-out; }
 #tip {
-  position: fixed; left: 50%; translate: -50% -12px; top: calc(var(--safe-t) + 5vh); width: max-content; max-width: min(92vw, 540px);
+  position: fixed; left: 50%; translate: -50% -12px; top: max(calc(var(--safe-t) + 5vh), var(--rail, 0px)); width: max-content; max-width: min(92vw, 540px);
   padding: .5em 1em; border-radius: 14px; text-align: center; font-size: clamp(15px, 1.7vw, 20px); transition: opacity .25s, translate .25s; z-index: 2;
 }
 #tip.show { opacity: 1; translate: -50% 0; }
 .open #tip, .open #caption, .open #toast { visibility: hidden; }
-[data-device=touch] #tip { left: 58%; max-width: 40vw; }
+/* Where the boxes of words begin, in hundredths of the width: the rail of bulbs ends before that. */
+[data-device=touch] { --words: 37.5; }
+[data-device=touch].tall { --words: 0; }
+[data-device=touch] #tip { left: 58%; top: calc(var(--safe-t) + 5vh); max-width: 40vw; }
 /* On a phone the left side is full of meters and signs, so the name of a room goes to the right, below Map and Pause. */
 [data-device=touch] #caption { left: auto; right: 8%; top: 20%; max-width: 36%; font-size: clamp(11px, 4.1vh, 20px); }
 #turn { display: none; }
@@ -64,7 +67,7 @@ h1, h2 { margin: 0; line-height: 1; }
 .tall #tip { top: calc(var(--safe-t) + 56.25vw + 12px); }
 /* The voice of the ship. It is typed out, so the rest of the words hold their place unseen. */
 #speaker {
-  position: fixed; left: 50%; translate: -50% -14px; top: calc(var(--safe-t) + 4vh); width: max-content; max-width: min(92vw, 540px); z-index: 2;
+  position: fixed; left: 50%; translate: -50% -14px; top: max(calc(var(--safe-t) + 4vh), var(--rail, 0px)); width: max-content; max-width: min(92vw, 540px); z-index: 2;
   display: flex; gap: .7em; align-items: center; padding: .5em 1em .5em .8em; background: #1b1416; color: #ffb39c; border: 3px solid #ff5a3c; border-radius: 4px;
   box-shadow: 0 0 0 3px var(--ink); font-size: clamp(16px, 1.75vw, 22px); line-height: 1.2; opacity: 0; pointer-events: none; transition: opacity .25s, translate .25s;
 }
@@ -74,10 +77,11 @@ h1, h2 { margin: 0; line-height: 1; }
 #speaker b { font-weight: 400; }
 #speaker i { visibility: hidden; font-style: normal; }
 .open #speaker { visibility: hidden; }
-[data-device=touch] #speaker { left: 58%; max-width: 41vw; font-size: clamp(13px, 1.75vw, 20px); }
+[data-device=touch] #speaker { left: 58%; top: calc(var(--safe-t) + 4vh); max-width: 41vw; font-size: clamp(13px, 1.75vw, 20px); }
 /* Between the stick and the buttons, not under them. */
 [data-device=touch] #toast { right: auto; left: 34%; max-width: calc(66% - 226px - var(--safe-r)); line-height: 1.2; }
-.tall #speaker { top: calc(var(--safe-t) + 56.25vw + 64px); left: 10px; right: 10px; max-width: none; translate: 0 0; font-size: 16px; }
+/* Beside Map and Pause, as the hints. */
+.tall #speaker { top: calc(var(--safe-t) + 56.25vw + 12px); left: 10px; max-width: calc(100vw - 150px); translate: 0 0; font-size: 13px; line-height: 1.12; padding: .4em .7em .4em .5em; gap: .5em; }
 .tall #speaker.show { translate: 0 0; }
 kbd {
   display: inline-block; white-space: nowrap; padding: 0 .45em; margin: 0 .1em; border: 2px solid var(--ink); border-radius: 7px;
@@ -496,16 +500,21 @@ canvas.demo { display: block; background: #22304a; border: 3px solid var(--ink);
   #till-nuts canvas { width: 24px; height: 24px; }
   #shop-leave { min-height: 41px; padding-block: .1em; }
   /* Between the lamps of health and the two buttons in the corner. */
-  [data-device=touch] #tip { left: 62%; max-width: 33vw; padding: .4em .7em; gap: .6em; font-size: 14px; line-height: 1.2; }
+  [data-device=touch] { --words: 44.5; }
+  [data-device=touch] :is(#tip, #speaker) { left: 62%; max-width: 33vw; }
+  [data-device=touch] #tip { padding: .4em .7em; gap: .6em; font-size: 14px; line-height: 1.2; }
+  [data-device=touch] #speaker { padding: .4em .6em .4em .5em; gap: .5em; font-size: 12.5px; line-height: 1.1; }
   #tip canvas.demo { width: 74px; }
   .b > span { font-size: 12px; }
   #log-own canvas.demo { width: 84px; }
 }
 @media (max-width: 350px) and (orientation: portrait) {
+  .tall #speaker { max-width: calc(100vw - 134px); font-size: 11.5px; line-height: 1.08; }
   .tall #tip { max-width: calc(100vw - 136px); font-size: 12px; line-height: 1.08; gap: .4em; padding: .3em .5em; }
   #tip canvas.demo { width: 46px; }
 }
 @media (max-height: 260px) and (orientation: landscape) {
+  [data-device=touch] #speaker { top: 6px; font-size: 12px; }
   [data-device=touch] #tip { left: 61.4%; top: 4px; max-width: 33vw; font-size: 12.5px; gap: .4em; padding: .3em .5em; }
   #tip canvas.demo { width: 52px; }
 }
